@@ -78,7 +78,15 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
     <ThemeProvider defaultTheme="dark" storageKey="vite-ui-theme">
       <QueryClientProvider client={queryClient}>
         <RouterProvider router={router} />
-        <Toaster richColors closeButton />
+        <Toaster
+          closeButton
+          visibleToasts={4}
+          duration={5000}
+          gap={10}
+          position="top-right"
+          offset={{ top: 72, right: 16 }}
+          mobileOffset={{ top: 72, right: 16, left: 16 }}
+        />
       </QueryClientProvider>
     </ThemeProvider>
   </StrictMode>,

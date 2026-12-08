@@ -348,3 +348,72 @@ html[data-ui-font-size="extra-large"] {
 .page-enter {
   animation: page-enter 200ms ease-out backwards;
 }
+
+/* Toasts (copied from BMIRMS): one calm card per message with a coloured edge
+   and icon, coloured from the theme tokens. Sonner's "rich colors" are not used. */
+[data-sonner-toast].app-toast {
+  --toast-green: oklch(0.58 0.13 155);
+  --toast-amber: oklch(0.7 0.14 75);
+  --toast-blue: oklch(0.55 0.15 255);
+  --toast-accent: var(--muted-foreground);
+  --normal-bg: color-mix(in oklab, var(--toast-accent) 9%, var(--popover));
+  --normal-border: color-mix(in oklab, var(--toast-accent) 35%, var(--border));
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px 12px 14px;
+  border-left: 4px solid var(--toast-accent);
+  box-shadow:
+    0 8px 24px -8px rgb(0 0 0 / 0.25),
+    0 2px 6px rgb(0 0 0 / 0.08);
+  --toast-close-button-start: unset;
+  --toast-close-button-end: 0;
+  --toast-close-button-transform: translate(35%, -35%);
+  cursor: pointer;
+}
+.dark [data-sonner-toast].app-toast {
+  --toast-green: oklch(0.74 0.13 155);
+  --toast-amber: oklch(0.8 0.13 80);
+  --toast-blue: oklch(0.72 0.13 255);
+}
+[data-sonner-toast].app-toast[data-type="success"] {
+  --toast-accent: var(--toast-green);
+}
+[data-sonner-toast].app-toast[data-type="error"] {
+  --toast-accent: var(--destructive);
+}
+[data-sonner-toast].app-toast[data-type="warning"] {
+  --toast-accent: var(--toast-amber);
+}
+[data-sonner-toast].app-toast[data-type="info"] {
+  --toast-accent: var(--toast-blue);
+}
+[data-sonner-toast].app-toast [data-icon] {
+  margin: 0;
+  color: color-mix(
+    in oklab,
+    var(--toast-accent) 78%,
+    var(--popover-foreground)
+  );
+}
+[data-sonner-toast].app-toast [data-title] {
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--popover-foreground);
+}
+[data-sonner-toast].app-toast [data-description] {
+  margin-top: 2px;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: color-mix(in oklab, var(--popover-foreground) 78%, transparent);
+}
+[data-sonner-toast].app-toast [data-close-button] {
+  border-color: var(--border);
+  background: var(--popover);
+  color: var(--popover-foreground);
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-sonner-toast].app-toast {
+    transition: none;
+  }
+}
