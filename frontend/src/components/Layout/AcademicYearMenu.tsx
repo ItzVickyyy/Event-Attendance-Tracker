@@ -99,7 +99,7 @@ export function AcademicYearMenu() {
           align="end"
           sideOffset={8}
           collisionPadding={8}
-          className="w-[min(18rem,calc(100vw-1.5rem))] overflow-hidden p-0"
+          className="w-[min(15rem,calc(100vw-1.5rem))] overflow-hidden p-0"
         >
           <div className="border-b border-t-2 border-t-brand px-3 py-2.5">
             <DropdownMenuLabel className="p-0 text-sm font-semibold">
