@@ -70,7 +70,7 @@ export function NotificationBell({ ownerId }: { ownerId: string }) {
         text={bubble.text}
         visible={bubble.visible}
         testId="notification-bubble"
-        align="left"
+        placement="below-center"
         phoneTop="top-[7rem]"
         hideOnReducedMotion
       />

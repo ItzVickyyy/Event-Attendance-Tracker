@@ -40,8 +40,11 @@ type HeaderBubbleProps = {
   text: string
   visible: boolean
   testId: string
-  /** Which edge of its button the bubble lines up with (it grows the other way). */
-  align: "right" | "left"
+  /**
+   * `left`: beside the button, on its left. `below-center`: under the button,
+   * centred on it.
+   */
+  placement: "left" | "below-center"
   /** Phone only: the bubble sits under the top bar, so each one needs its own row. */
   phoneTop: string
   /** True for the looping bubble: it is not drawn at all for "reduce motion". */
@@ -49,34 +52,49 @@ type HeaderBubbleProps = {
 }
 
 /**
- * A small dark bubble under a top bar button, like the BMIRMS one. The parent
+ * A small dark bubble by a top bar button, like the BMIRMS one. The parent
  * must be `relative`. On phones it is fixed under the bar instead.
  */
 export function HeaderBubble({
   text,
   visible,
   testId,
-  align,
+  placement,
   phoneTop,
   hideOnReducedMotion = false,
 }: HeaderBubbleProps) {
-  const edge =
-    align === "right" ? "sm:right-0 sm:left-auto" : "sm:left-0 sm:right-auto"
-  const arrowEdge = align === "right" ? "right-3.5" : "left-3.5"
+  const isLeft = placement === "left"
+  // The outer box only positions; the inner one animates, so the two
+  // translations never fight.
+  const position = isLeft
+    ? "sm:absolute sm:right-full sm:top-1/2 sm:mr-3 sm:-translate-y-1/2"
+    : "sm:absolute sm:left-1/2 sm:top-full sm:mt-3 sm:-translate-x-1/2"
+  const hidden = isLeft ? "translate-x-1 opacity-0" : "-translate-y-1 opacity-0"
   return (
     <div
       aria-hidden="true"
       data-testid={testId}
       data-visible={visible ? "true" : "false"}
-      className={`pointer-events-none fixed right-3 ${phoneTop} z-20 w-max max-w-[min(16rem,calc(100vw-1.5rem))] origin-top transition-all duration-300 ease-out sm:absolute sm:top-full sm:mt-3 sm:max-w-48 md:max-w-64 ${edge} ${
+      data-placement={placement}
+      className={`pointer-events-none fixed right-3 ${phoneTop} z-20 w-max max-w-[min(16rem,calc(100vw-1.5rem))] sm:right-auto sm:max-w-48 md:max-w-64 ${position} ${
         hideOnReducedMotion ? "motion-reduce:hidden" : ""
-      } ${visible ? "translate-y-0 opacity-100" : "-translate-y-1 opacity-0"}`}
+      }`}
     >
-      <div className="relative rounded-md bg-foreground px-3 py-1.5 text-xs font-medium text-background shadow-md">
-        <span
-          className={`absolute -top-1 hidden size-2 rotate-45 bg-foreground sm:block ${arrowEdge}`}
-        />
-        <span className="block truncate">{text}</span>
+      <div
+        className={`transition-all duration-300 ease-out ${
+          visible ? "translate-x-0 translate-y-0 opacity-100" : hidden
+        }`}
+      >
+        <div className="relative rounded-md bg-foreground px-3 py-1.5 text-xs font-medium text-background shadow-md">
+          <span
+            className={`absolute hidden size-2 rotate-45 bg-foreground sm:block ${
+              isLeft
+                ? "-right-1 top-1/2 -translate-y-1/2"
+                : "-top-1 left-1/2 -translate-x-1/2"
+            }`}
+          />
+          <span className="block truncate">{text}</span>
+        </div>
       </div>
     </div>
   )
