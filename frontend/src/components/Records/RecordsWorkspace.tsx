@@ -16,6 +16,7 @@ import {
   EventsService,
 } from "@/client"
 import { attendanceColumns } from "@/components/Attendance/columns"
+import { attendanceSelection } from "@/components/Attendance/selection"
 import { DataTable } from "@/components/Common/DataTable"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -263,7 +264,11 @@ export function RecordsWorkspace({
         </Card>
       ) : (
         <>
-          <DataTable columns={attendanceColumns} data={attendance} />
+          <DataTable
+            columns={attendanceColumns}
+            data={attendance}
+            selection={attendanceSelection}
+          />
           <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">
             <p className="text-sm text-muted-foreground">
               Loaded {allAttendance.length.toLocaleString()} of{" "}

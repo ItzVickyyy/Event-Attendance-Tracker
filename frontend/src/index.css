@@ -55,6 +55,8 @@
   --popover-foreground: oklch(0.2 0.03 26);
   --primary: oklch(0.438 0.158 25.8);
   --brand: oklch(0.438 0.158 25.8);
+  --action-green: oklch(0.6 0.12 155);
+  --action-violet: oklch(0.55 0.15 295);
   --primary-foreground: oklch(0.99 0.005 26);
   --secondary: oklch(0.905 0.01 26);
   --secondary-foreground: oklch(0.26 0.05 26);
@@ -92,6 +94,8 @@
   --popover-foreground: oklch(0.96 0.0054 26);
   --primary: oklch(0.5 0.1232 26);
   --brand: oklch(0.78 0.088 26);
+  --action-green: oklch(0.78 0.12 155);
+  --action-violet: oklch(0.78 0.11 295);
   --primary-foreground: oklch(0.99 0.005 26);
   --secondary: oklch(0.31 0.027 26);
   --secondary-foreground: oklch(0.96 0.0054 26);
@@ -496,9 +500,61 @@ tr:focus-within > .row-hover-cell {
     animation: none;
     box-shadow: none;
   }
-  .card-head-cards { display: block; }
-  .card-head-cards tr { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.5rem; padding: 0.25rem 1rem; }
-  .card-head-cards th { display: none; }
-  .card-head-cards th:has(button) { display: flex; align-items: center; gap: 0.5rem; padding: 0; width: auto; min-width: 0; min-height: 2.75rem; }
-  .card-head-cards th button:not([role="checkbox"]) { margin: 0; min-height: 2.75rem; padding-left: 0.5rem; }
+  .card-head-cards {
+    display: block;
+  }
+  .card-head-cards tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 0.5rem;
+    padding: 0.25rem 1rem;
+  }
+  .card-head-cards th {
+    display: none;
+  }
+  .card-head-cards th:has(button) {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0;
+    width: auto;
+    min-width: 0;
+    min-height: 2.75rem;
+  }
+  .card-head-cards th button:not([role="checkbox"]) {
+    margin: 0;
+    min-height: 2.75rem;
+    padding-left: 0.5rem;
+  }
+  .card-head-cards [data-page-text] {
+    display: inline;
+    white-space: nowrap;
+  }
+}
+
+/* Selection tools slide in (BMIRMS 290) and the floating "N selected" pill rises in (292). */
+@keyframes selection-in {
+  from {
+    opacity: 0;
+    transform: translateX(2rem);
+  }
+}
+.animate-selection-in {
+  animation: selection-in 240ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+@keyframes count-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+}
+.animate-count-in {
+  animation: count-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-selection-in,
+  .animate-count-in {
+    animation: none;
+  }
 }

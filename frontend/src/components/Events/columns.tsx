@@ -7,6 +7,26 @@ import DeleteEvent from "./DeleteEvent"
 import EditEvent from "./EditEvent"
 import EventRosterDialog from "./EventRosterDialog"
 
+// Batch selection: what Export and Print give for the ticked events.
+export const eventsSelection = {
+  getRowId: (row: EventPublic) => row.id,
+  getRowLabel: (row: EventPublic) => row.event_name,
+  csvName: "events",
+  csvRows: (rows: EventPublic[]) => [
+    ["Event name", "Date", "Start", "End", "Mode", "Status"],
+    ...rows.map((row) => [
+      row.event_name,
+      row.event_date,
+      row.start_time ?? "",
+      row.end_time ?? "",
+      row.attendance_mode === "time_in_time_out"
+        ? "Time-In & Time-Out"
+        : "Time-In Only",
+      row.status ?? "draft",
+    ]),
+  ],
+}
+
 export const eventsColumns: ColumnDef<EventPublic>[] = [
   {
     accessorKey: "event_name",

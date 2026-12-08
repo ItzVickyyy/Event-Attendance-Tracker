@@ -7,6 +7,11 @@ import {
 } from "@tanstack/react-table"
 import { useMemo } from "react"
 import { EmptyState } from "@/components/Common/FeedbackState"
+import {
+  PageCheckbox,
+  RowCheckbox,
+  SelectionBar,
+} from "@/components/Common/SelectionControls"
 import { SortLabel } from "@/components/Common/SortLabel"
 import { TablePagination } from "@/components/Common/TablePagination"
 import {
@@ -18,6 +23,8 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { cardTable } from "@/lib/cardTable"
+import type { SelectionCell } from "@/lib/selectionFiles"
+import { useRowSelection } from "@/lib/useRowSelection"
 import { type SortValue, useSort } from "@/lib/useSort"
 import { cn } from "@/lib/utils"
 
@@ -27,7 +34,9 @@ import { cn } from "@/lib/utils"
 // is labelled with its column's text `header`, the first cell is the card's
 // title line, Actions comes last. A column sorts when it has an `accessorKey`
 // or `accessorFn` and a plain text `header`; set `enableSorting: false` on it
-// to opt out. Actions (no accessor) never sorts.
+// to opt out. Actions (no accessor) never sorts. Pass `selection` for BMIRMS
+// batch selection: a checkbox column, "select page", and Export (CSV) / Print
+// of the ticked rows (`SelectionControls.tsx`).
 type SortableColumn = {
   id?: string
   accessorKey?: unknown
@@ -76,6 +85,13 @@ interface DataTableProps<TData, TValue> {
   data: TData[]
   emptyTitle?: string
   emptyDescription?: string
+  selection?: {
+    getRowId: (row: TData) => string
+    getRowLabel: (row: TData) => string
+    csvName: string
+    /** The first row is the headings. */
+    csvRows: (rows: TData[]) => SelectionCell[][]
+  }
 }
 
 export function DataTable<TData, TValue>({
@@ -83,6 +99,7 @@ export function DataTable<TData, TValue>({
   data,
   emptyTitle,
   emptyDescription,
+  selection,
 }: DataTableProps<TData, TValue>) {
   const sort = useSort(data, buildAccessors(columns))
   // `sorted` is a new array on every render while a sort is active; the table
@@ -97,9 +114,23 @@ export function DataTable<TData, TValue>({
     initialState: { pagination: { pageIndex: 0, pageSize: 10 } },
   })
   const { pageIndex, pageSize } = table.getState().pagination
+  const pageRows = table.getRowModel().rows.map((row) => row.original)
+  const pick = useRowSelection(
+    pageRows,
+    (row) => selection?.getRowId(row) ?? "",
+    selection ? data.map(selection.getRowId) : [],
+  )
 
   return (
     <div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-card">
+      {selection ? (
+        <SelectionBar
+          count={pick.count}
+          onClear={pick.clear}
+          csvName={selection.csvName}
+          csvRows={() => selection.csvRows(pick.pick(data))}
+        />
+      ) : null}
       <Table
         containerClassName={cn("rounded-none border-0", cardTable.box)}
         className={cardTable.table}
@@ -107,6 +138,15 @@ export function DataTable<TData, TValue>({
         <TableHeader className={cardTable.head}>
           {table.getHeaderGroups().map((headerGroup) => (
             <TableRow key={headerGroup.id} className="hover:bg-transparent">
+              {selection ? (
+                <TableHead className="w-11 pl-5 pr-0">
+                  <PageCheckbox
+                    all={pick.allOnPage}
+                    some={pick.someOnPage}
+                    onChange={pick.togglePage}
+                  />
+                </TableHead>
+              ) : null}
               {headerGroup.headers.map((header) => (
                 <TableHead
                   key={header.id}
@@ -140,8 +180,23 @@ export function DataTable<TData, TValue>({
           {table.getRowModel().rows.map((row) => (
             <TableRow
               key={row.id}
-              className={cn("hover:bg-muted", cardTable.row)}
+              className={cn(
+                "hover:bg-muted",
+                cardTable.row,
+                selection && cardTable.selectRow,
+              )}
             >
+              {selection ? (
+                <TableCell className={cn("w-11 pl-5 pr-0", cardTable.select)}>
+                  <RowCheckbox
+                    checked={pick.isSelected(selection.getRowId(row.original))}
+                    onChange={() =>
+                      pick.toggle(selection.getRowId(row.original))
+                    }
+                    label={selection.getRowLabel(row.original)}
+                  />
+                </TableCell>
+              ) : null}
               {row.getVisibleCells().map((cell, index) => {
                 const header = cell.column.columnDef.header
                 const label = typeof header === "string" ? header : undefined
@@ -156,7 +211,10 @@ export function DataTable<TData, TValue>({
                             cardTable.actions,
                           )
                         : index === 0
-                          ? cardTable.full
+                          ? cn(
+                              cardTable.full,
+                              selection && cardTable.selectName,
+                            )
                           : label
                             ? cardTable.labelled
                             : cardTable.cell

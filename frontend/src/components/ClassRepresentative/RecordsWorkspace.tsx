@@ -3,6 +3,7 @@ import { AlertCircle, ClipboardList, Download, Loader2 } from "lucide-react"
 import { toast } from "sonner"
 import type { AttendancePublic } from "@/client"
 import { attendanceColumns } from "@/components/Attendance/recordsColumns"
+import { attendanceSelection } from "@/components/Attendance/selection"
 import { DataTable } from "@/components/Common/DataTable"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -146,7 +147,11 @@ export function ClassRepresentativeRecordsWorkspace() {
             </div>
           ) : (
             <>
-              <DataTable columns={attendanceColumns} data={records} />
+              <DataTable
+                columns={attendanceColumns}
+                data={records}
+                selection={attendanceSelection}
+              />
               <div className="mt-4 flex flex-col items-center justify-between gap-3 sm:flex-row">
                 <p className="text-sm text-muted-foreground">
                   Loaded {records.length.toLocaleString()} of{" "}

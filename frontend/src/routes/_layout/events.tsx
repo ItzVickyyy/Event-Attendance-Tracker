@@ -5,7 +5,7 @@ import { Suspense, useState } from "react"
 import { EventsService } from "@/client"
 import { DataTable } from "@/components/Common/DataTable"
 import AddEvent from "@/components/Events/AddEvent"
-import { eventsColumns } from "@/components/Events/columns"
+import { eventsColumns, eventsSelection } from "@/components/Events/columns"
 import PendingEvents from "@/components/Pending/PendingEvents"
 import { useAcademicYear } from "@/context/AcademicYearContext"
 
@@ -94,7 +94,13 @@ function EventsTableContent({ search }: { search: string }) {
     )
   }
 
-  return <DataTable columns={eventsColumns} data={filtered} />
+  return (
+    <DataTable
+      columns={eventsColumns}
+      data={filtered}
+      selection={eventsSelection}
+    />
+  )
 }
 
 function Events() {
