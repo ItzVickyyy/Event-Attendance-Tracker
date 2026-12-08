@@ -211,3 +211,26 @@ html[data-ui-font-size="extra-large"] {
   outline-width: 3px;
   outline-offset: 3px;
 }
+
+/* Sign-in page backdrop (AppBackdrop): one solid colour (the primary, at a low opacity) cut
+   into a dot grid or a plus sign with a mask, so it follows the theme. */
+@layer components {
+  .app-backdrop-dots {
+    background-color: color-mix(in oklab, var(--primary) 14%, transparent);
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20'%3E%3Ccircle cx='3' cy='3' r='1.6'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20'%3E%3Ccircle cx='3' cy='3' r='1.6'/%3E%3C/svg%3E");
+  }
+  .dark .app-backdrop-dots {
+    background-color: color-mix(in oklab, var(--primary) 16%, transparent);
+  }
+  .app-backdrop-plus {
+    background-color: color-mix(in oklab, var(--primary) 14%, transparent);
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M4 0h2v4h4v2H6v4H4V6H0V4h4z'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M4 0h2v4h4v2H6v4H4V6H0V4h4z'/%3E%3C/svg%3E");
+    -webkit-mask-size: 100% 100%;
+    mask-size: 100% 100%;
+  }
+  .dark .app-backdrop-plus {
+    background-color: color-mix(in oklab, var(--primary) 16%, transparent);
+  }
+}
