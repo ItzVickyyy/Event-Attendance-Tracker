@@ -151,7 +151,7 @@ function NotificationRow({
 }
 
 export const HEADER_BUTTON_CLASS =
-  "icon-react size-9 shrink-0 border-border bg-card text-foreground shadow-xs hover:bg-muted"
+  "icon-react size-9 shrink-0 border-border bg-card text-foreground shadow-xs hover:bg-muted dark:border-input dark:bg-input/30 dark:hover:bg-input/50"
 
 function patchCache(
   queryClient: QueryClient,
