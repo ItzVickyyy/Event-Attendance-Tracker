@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
+import type { ColumnDef } from "@tanstack/react-table"
 import {
   Archive,
   CheckCircle2,
@@ -13,6 +14,7 @@ import {
 } from "lucide-react"
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
+import { DataTable } from "@/components/Common/DataTable"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
@@ -25,14 +27,6 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
 import { useAcademicYear } from "@/context/AcademicYearContext"
 import { classRepresentativeStudentRelatedQueryKeys } from "@/lib/studentQueryKeys"
 
@@ -365,8 +359,94 @@ export function ClassRepresentativeSectionWorkspace() {
   }
 
   const filtered = students.data?.data ?? []
-  const totalPages = Math.ceil((students.data?.filtered_count ?? 0) / pageSize)
   const section = assignment.data
+  const studentColumns: ColumnDef<any>[] = [
+    { accessorKey: "student_number", header: "Student Number" },
+    {
+      id: "name",
+      header: "Name",
+      accessorFn: (student) =>
+        [student.last_name, student.first_name, student.middle_name]
+          .filter(Boolean)
+          .join(", "),
+    },
+    {
+      id: "email",
+      header: "Email",
+      accessorFn: (student) => student.email ?? "",
+    },
+    {
+      id: "card",
+      header: "Card UID",
+      accessorFn: (student) => (student.card_uid_registered ? 1 : 0),
+      cell: ({ row }) =>
+        row.original.card_uid_registered ? (
+          <span className="inline-flex items-center gap-1 text-sm text-emerald-700 dark:text-emerald-400">
+            <CheckCircle2 className="size-4" /> Registered
+          </span>
+        ) : (
+          <span className="text-sm text-muted-foreground">Not registered</span>
+        ),
+    },
+    { accessorKey: "student_status", header: "Status" },
+    {
+      id: "actions",
+      header: "Actions",
+      cell: ({ row }) => {
+        const student = row.original
+        return (
+          <div className="flex items-center gap-1">
+            <Button
+              variant="outline"
+              size="sm"
+              title="Register Card UID"
+              disabled={student.card_uid_registered}
+              onClick={() => openCardRegistration(student)}
+            >
+              <CreditCard />
+              <span className="hidden lg:inline">Register Card</span>
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              title="QR Code"
+              onClick={() => void openStudentQr(student)}
+            >
+              <QrCode />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              title="Edit student"
+              onClick={() => {
+                setEditing(student)
+                setForm({
+                  student_number: student.student_number,
+                  first_name: student.first_name,
+                  middle_name: student.middle_name ?? "",
+                  last_name: student.last_name,
+                  extension: student.extension ?? "",
+                  email: student.email ?? "",
+                  contact_number: student.contact_number ?? "",
+                })
+                setDialogOpen(true)
+              }}
+            >
+              <Pencil />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              title="Archive student"
+              onClick={() => void archive(student)}
+            >
+              <Archive />
+            </Button>
+          </div>
+        )
+      },
+    },
+  ]
 
   return (
     <div className="space-y-6">
@@ -450,139 +530,45 @@ export function ClassRepresentativeSectionWorkspace() {
             <p className="py-8 text-center text-sm text-muted-foreground">
               Loading students…
             </p>
-          ) : filtered.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">
-              No students found.
-            </p>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>#</TableHead>
-                  <TableHead>Student Number</TableHead>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Email</TableHead>
-                  <TableHead>Card UID</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filtered.map((student: any, index: number) => (
-                  <TableRow key={student.id}>
-                    <TableCell>{page * pageSize + index + 1}</TableCell>
-                    <TableCell>{student.student_number}</TableCell>
-                    <TableCell>
-                      {[
-                        student.last_name,
-                        student.first_name,
-                        student.middle_name,
-                      ]
-                        .filter(Boolean)
-                        .join(", ")}
-                    </TableCell>
-                    <TableCell>{student.email ?? ""}</TableCell>
-                    <TableCell>
-                      {student.card_uid_registered ? (
-                        <span className="inline-flex items-center gap-1 text-sm text-emerald-700 dark:text-emerald-400">
-                          <CheckCircle2 className="size-4" /> Registered
-                        </span>
-                      ) : (
-                        <span className="text-sm text-muted-foreground">
-                          Not registered
-                        </span>
-                      )}
-                    </TableCell>
-                    <TableCell>{student.student_status}</TableCell>
-                    <TableCell className="text-right">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        title="Register Card UID"
-                        disabled={student.card_uid_registered}
-                        onClick={() => openCardRegistration(student)}
-                      >
-                        <CreditCard />
-                        <span className="hidden lg:inline">Register Card</span>
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        title="QR Code"
-                        onClick={() => void openStudentQr(student)}
-                      >
-                        <QrCode />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        title="Edit student"
-                        onClick={() => {
-                          setEditing(student)
-                          setForm({
-                            student_number: student.student_number,
-                            first_name: student.first_name,
-                            middle_name: student.middle_name ?? "",
-                            last_name: student.last_name,
-                            extension: student.extension ?? "",
-                            email: student.email ?? "",
-                            contact_number: student.contact_number ?? "",
-                          })
-                          setDialogOpen(true)
-                        }}
-                      >
-                        <Pencil />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        title="Archive student"
-                        onClick={() => void archive(student)}
-                      >
-                        <Archive />
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-          {students.data && (
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-sm text-muted-foreground">
-                {students.data.filtered_count === 0
-                  ? "Showing 0 students"
-                  : `Showing ${page * pageSize + 1}–${Math.min(
-                      page * pageSize + filtered.length,
-                      students.data.filtered_count,
-                    )} of ${students.data.filtered_count} matching students`}
-              </p>
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={page === 0 || students.isFetching}
-                  onClick={() => setPage((value) => Math.max(0, value - 1))}
-                >
-                  Previous
-                </Button>
-                <span className="text-sm text-muted-foreground">
-                  Page {totalPages === 0 ? 0 : page + 1} of {totalPages}
-                </span>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={
-                    totalPages === 0 ||
-                    page + 1 >= totalPages ||
-                    students.isFetching
-                  }
-                  onClick={() => setPage((value) => value + 1)}
-                >
-                  Next
-                </Button>
-              </div>
-            </div>
+            <DataTable
+              columns={studentColumns}
+              data={filtered}
+              emptyTitle="No students found"
+              emptyDescription="Try a different search."
+              manual={{
+                total: students.data?.filtered_count ?? 0,
+                pageIndex: page,
+                pageSize,
+                onPageChange: setPage,
+              }}
+              selection={{
+                getRowId: (row: any) => row.id,
+                getRowLabel: (row: any) =>
+                  `${row.last_name}, ${row.first_name}`,
+                csvName: "section-students",
+                csvRows: (rows: any[]) => [
+                  [
+                    "Student number",
+                    "Last name",
+                    "First name",
+                    "Middle name",
+                    "Email",
+                    "Card",
+                    "Status",
+                  ],
+                  ...rows.map((row) => [
+                    row.student_number,
+                    row.last_name,
+                    row.first_name,
+                    row.middle_name ?? "",
+                    row.email ?? "",
+                    row.card_uid_registered ? "Registered" : "Not registered",
+                    row.student_status,
+                  ]),
+                ],
+              }}
+            />
           )}
         </CardContent>
       </Card>
