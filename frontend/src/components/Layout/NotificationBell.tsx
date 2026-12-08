@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router"
 import { Bell, BellOff, CheckCheck } from "lucide-react"
 import { useState } from "react"
 
+import { HeaderBubble, useBubbleLoop } from "@/components/Layout/HeaderBubble"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -40,6 +41,18 @@ export function NotificationBell({ ownerId }: { ownerId: string }) {
   const items = bell.data?.data ?? []
   const isUnread = (occurredAt: string) => Date.parse(occurredAt) > seenAt
   const unread = items.filter((item) => isUnread(item.occurred_at)).length
+  const [menuOpen, setMenuOpen] = useState(false)
+  // The newest unread notices, a few words each, in the bubble under the bell.
+  const bubble = useBubbleLoop(
+    items
+      .filter((item) => isUnread(item.occurred_at))
+      .slice(0, 3)
+      .map(
+        (item) =>
+          `${activityTitle(item)} · ${item.actor_name ?? "Removed account"}`,
+      ),
+    menuOpen,
+  )
 
   const markAllRead = () => {
     const latest = items[0] ? Date.parse(items[0].occurred_at) : Date.now()
@@ -52,97 +65,109 @@ export function NotificationBell({ ownerId }: { ownerId: string }) {
   }
 
   return (
-    <DropdownMenu
-      onOpenChange={(open) => {
-        if (open) void bell.refetch()
-      }}
-    >
-      <DropdownMenuTrigger asChild>
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          data-testid="notification-bell"
-          className={`${HEADER_BUTTON_CLASS} icon-bell relative`}
-          aria-label={
-            unread > 0 ? `Notifications, ${unread} unread` : "Notifications"
-          }
-          title="Notifications"
-        >
-          <Bell className="size-4" aria-hidden="true" />
-          {unread > 0 ? (
-            <span
-              data-testid="notification-badge"
-              aria-hidden="true"
-              className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold leading-none text-white tabular-nums"
-            >
-              {unread}
-            </span>
-          ) : null}
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="end"
-        sideOffset={8}
-        collisionPadding={8}
-        className="max-h-[min(34rem,var(--radix-dropdown-menu-content-available-height))] w-[min(25rem,calc(100vw-1.5rem))] overflow-y-auto p-0"
+    <div className="relative">
+      <HeaderBubble
+        text={bubble.text}
+        visible={bubble.visible}
+        testId="notification-bubble"
+        align="left"
+        phoneTop="top-[7rem]"
+        hideOnReducedMotion
+      />
+      <DropdownMenu
+        open={menuOpen}
+        onOpenChange={(open) => {
+          setMenuOpen(open)
+          if (open) void bell.refetch()
+        }}
       >
-        <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-t-2 border-t-brand bg-popover px-3 py-2.5">
-          <DropdownMenuLabel className="p-0">
-            <span className="block text-sm font-semibold">Notifications</span>
-            <span className="block text-xs font-normal text-muted-foreground">
-              {unread > 0 ? `${unread} unread` : "You are all caught up"}
-            </span>
-          </DropdownMenuLabel>
+        <DropdownMenuTrigger asChild>
           <Button
             type="button"
-            variant="ghost"
-            size="sm"
-            className="gap-1.5 px-2 text-xs"
-            disabled={unread === 0}
-            onClick={markAllRead}
+            variant="outline"
+            size="icon"
+            data-testid="notification-bell"
+            className={`${HEADER_BUTTON_CLASS} icon-bell relative`}
+            aria-label={
+              unread > 0 ? `Notifications, ${unread} unread` : "Notifications"
+            }
+            title="Notifications"
           >
-            <CheckCheck className="size-4" aria-hidden="true" />
-            Mark all read
-          </Button>
-        </div>
-        {items.length === 0 ? (
-          <div className="flex flex-col items-center gap-2 px-4 py-8 text-center">
-            <BellOff
-              className="size-6 text-muted-foreground"
-              aria-hidden="true"
-            />
-            <p className="text-sm font-medium">
-              {bell.isError
-                ? "Notifications could not be loaded"
-                : "No notifications"}
-            </p>
-          </div>
-        ) : (
-          <ul>
-            {items.map((item) => (
-              <li
-                key={item.id}
-                className={`border-b px-3 py-2.5 last:border-b-0 ${
-                  isUnread(item.occurred_at) ? "bg-brand/5" : ""
-                }`}
+            <Bell className="size-4" aria-hidden="true" />
+            {unread > 0 ? (
+              <span
+                data-testid="notification-badge"
+                aria-hidden="true"
+                className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold leading-none text-white tabular-nums"
               >
-                <p className="break-words text-sm font-medium leading-5">
-                  {activityTitle(item)}
-                </p>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  {item.actor_name ?? "Removed account"} ·{" "}
-                  {formatActivityTime(item.occurred_at)}
-                </p>
-              </li>
-            ))}
-          </ul>
-        )}
-        <DropdownMenuSeparator className="m-0" />
-        <DropdownMenuItem asChild className="justify-center py-2.5">
-          <Link to="/activity-log">Open Activity Log</Link>
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+                {unread}
+              </span>
+            ) : null}
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          align="end"
+          sideOffset={8}
+          collisionPadding={8}
+          className="max-h-[min(34rem,var(--radix-dropdown-menu-content-available-height))] w-[min(25rem,calc(100vw-1.5rem))] overflow-y-auto p-0"
+        >
+          <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-t-2 border-t-brand bg-popover px-3 py-2.5">
+            <DropdownMenuLabel className="p-0">
+              <span className="block text-sm font-semibold">Notifications</span>
+              <span className="block text-xs font-normal text-muted-foreground">
+                {unread > 0 ? `${unread} unread` : "You are all caught up"}
+              </span>
+            </DropdownMenuLabel>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="gap-1.5 px-2 text-xs"
+              disabled={unread === 0}
+              onClick={markAllRead}
+            >
+              <CheckCheck className="size-4" aria-hidden="true" />
+              Mark all read
+            </Button>
+          </div>
+          {items.length === 0 ? (
+            <div className="flex flex-col items-center gap-2 px-4 py-8 text-center">
+              <BellOff
+                className="size-6 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <p className="text-sm font-medium">
+                {bell.isError
+                  ? "Notifications could not be loaded"
+                  : "No notifications"}
+              </p>
+            </div>
+          ) : (
+            <ul>
+              {items.map((item) => (
+                <li
+                  key={item.id}
+                  className={`border-b px-3 py-2.5 last:border-b-0 ${
+                    isUnread(item.occurred_at) ? "bg-brand/5" : ""
+                  }`}
+                >
+                  <p className="break-words text-sm font-medium leading-5">
+                    {activityTitle(item)}
+                  </p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    {item.actor_name ?? "Removed account"} ·{" "}
+                    {formatActivityTime(item.occurred_at)}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+          <DropdownMenuSeparator className="m-0" />
+          <DropdownMenuItem asChild className="justify-center py-2.5">
+            <Link to="/activity-log">Open Activity Log</Link>
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
   )
 }

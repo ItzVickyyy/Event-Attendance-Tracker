@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { CalendarDays, Check } from "lucide-react"
 import { toast } from "sonner"
 
+import { HeaderBubble } from "@/components/Layout/HeaderBubble"
 import { HEADER_BUTTON_CLASS } from "@/components/Layout/NotificationBell"
 import { Button } from "@/components/ui/button"
 import {
@@ -72,66 +73,76 @@ export function AcademicYearMenu() {
     : "Academic Year"
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          data-testid="top-nav-academic-year"
-          className={`${HEADER_BUTTON_CLASS} icon-grow`}
-          aria-label={label}
-          title={label}
-          disabled={isLoading || academicYears.length === 0}
+    <div className="relative">
+      {/* Stays on screen: it says which academic year the pages are showing. */}
+      <HeaderBubble
+        text={label}
+        visible={Boolean(activeAcademicYear)}
+        testId="academic-year-bubble"
+        align="right"
+        phoneTop="top-[4.25rem]"
+      />
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            data-testid="top-nav-academic-year"
+            className={`${HEADER_BUTTON_CLASS} icon-grow`}
+            aria-label={label}
+            title={label}
+            disabled={isLoading || academicYears.length === 0}
+          >
+            <CalendarDays className="size-4" aria-hidden="true" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          align="end"
+          sideOffset={8}
+          collisionPadding={8}
+          className="w-56"
         >
-          <CalendarDays className="size-4" aria-hidden="true" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="end"
-        sideOffset={8}
-        collisionPadding={8}
-        className="w-56"
-      >
-        <DropdownMenuLabel>Academic Year</DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        <DropdownMenuRadioGroup
-          value={activeAcademicYear?.id ?? ""}
-          onValueChange={setActiveAcademicYearId}
-        >
-          {academicYears.map((year) => (
-            <DropdownMenuRadioItem
-              key={year.id}
-              value={year.id}
-              onSelect={(event) => event.preventDefault()}
-            >
-              {year.label}
-              {year.id === currentAcademicYear?.id && (
-                <span className="ml-auto text-xs text-muted-foreground">
-                  Default
-                </span>
-              )}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-        {user.role === "super_admin" &&
-          activeAcademicYear &&
-          activeAcademicYear.id !== currentAcademicYear?.id && (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                disabled={setDefault.isPending}
-                onSelect={(event) => {
-                  event.preventDefault()
-                  setDefault.mutate()
-                }}
+          <DropdownMenuLabel>Academic Year</DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          <DropdownMenuRadioGroup
+            value={activeAcademicYear?.id ?? ""}
+            onValueChange={setActiveAcademicYearId}
+          >
+            {academicYears.map((year) => (
+              <DropdownMenuRadioItem
+                key={year.id}
+                value={year.id}
+                onSelect={(event) => event.preventDefault()}
               >
-                <Check className="size-4" />
-                Make {activeAcademicYear.label} default
-              </DropdownMenuItem>
-            </>
-          )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+                {year.label}
+                {year.id === currentAcademicYear?.id && (
+                  <span className="ml-auto text-xs text-muted-foreground">
+                    Default
+                  </span>
+                )}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+          {user.role === "super_admin" &&
+            activeAcademicYear &&
+            activeAcademicYear.id !== currentAcademicYear?.id && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  disabled={setDefault.isPending}
+                  onSelect={(event) => {
+                    event.preventDefault()
+                    setDefault.mutate()
+                  }}
+                >
+                  <Check className="size-4" />
+                  Make {activeAcademicYear.label} default
+                </DropdownMenuItem>
+              </>
+            )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
   )
 }
