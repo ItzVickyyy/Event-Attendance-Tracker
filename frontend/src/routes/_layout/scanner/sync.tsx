@@ -72,11 +72,9 @@ function SyncQueuePage() {
     <div className="mx-auto max-w-5xl space-y-6">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold">Scanner Sync</h1>
-          <p className="text-sm text-muted-foreground">
-            Review queued, rejected, duplicate, and synchronized attendance
-            records.
-          </p>
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+            Scanner Sync
+          </h1>
         </div>
         <Button onClick={runSync} disabled={!online || syncing}>
           <RefreshCw

@@ -14,7 +14,6 @@ import {
 
 import { UsersService } from "@/client"
 import { AuditLogsPanel } from "@/components/Developer/AuditLogsPanel"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -136,20 +135,9 @@ function DeveloperDashboard() {
     <div className="w-full space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-              System Workspace
-            </p>
-            <Badge variant="outline">Developer access</Badge>
-          </div>
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
             Developer System Dashboard
           </h1>
-          <p className="max-w-2xl text-sm text-muted-foreground">
-            Read-only runtime health and system diagnostics. Business
-            operations, user administration, and attendance management remain
-            separate permissions.
-          </p>
         </div>
         <Button
           type="button"

@@ -116,10 +116,9 @@ function SessionsPage() {
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold">Attendance Sessions</h1>
-        <p className="text-sm text-muted-foreground">
-          Scanners automatically use the active open session.
-        </p>
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+          Attendance Sessions
+        </h1>
       </div>
       <Card>
         <CardHeader>

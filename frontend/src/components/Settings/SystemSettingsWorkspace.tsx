@@ -30,12 +30,9 @@ export function SystemSettingsWorkspace() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
           System Settings
         </h1>
-        <p className="text-sm text-muted-foreground">
-          Organization-wide attendance and system configuration.
-        </p>
       </div>
       <div className="grid gap-4 md:grid-cols-3">
         {items.map(({ to, title, description, icon: Icon }) => (

@@ -16,10 +16,9 @@ export function AccountWorkspace({
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">My Account</h1>
-          <p className="text-sm text-muted-foreground">
-            Manage your profile and account security.
-          </p>
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+            My Account
+          </h1>
         </div>
         <Button variant="outline" onClick={logout}>
           <LogOut />

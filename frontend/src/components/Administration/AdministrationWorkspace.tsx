@@ -122,19 +122,10 @@ export function AdministrationWorkspace() {
 
   return (
     <div className="w-full space-y-8 pb-8">
-      <header className="space-y-2">
-        <p className="text-sm font-medium text-muted-foreground">
-          Workspace / Administration
-        </p>
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight">
-            Administration
-          </h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-            Manage accounts, access, attendance oversight, and system activity
-            from one place.
-          </p>
-        </div>
+      <header>
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+          Administration
+        </h1>
       </header>
 
       <section

@@ -502,7 +502,6 @@ function Scanner() {
       (await EventsService.readEvents({ query: { skip: 0, limit: 100 } })).data,
   })
   const events = eventsResponse?.data ?? []
-  const currentEvent = events.find((e) => e.id === eventId)
 
   const [scanning, setScanning] = useState(false)
   const [nfcUid, setNfcUid] = useState("")
@@ -992,14 +991,9 @@ function Scanner() {
     <div className="mx-auto grid w-full max-w-5xl grid-cols-1 gap-6 lg:grid-cols-2">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
             Attendance Scanner
           </h1>
-          <p className="text-muted-foreground">
-            {currentEvent
-              ? `Recording attendance for "${currentEvent.event_name}"`
-              : "Select an event to start recording attendance"}
-          </p>
         </div>
         <div className="flex items-center gap-2">
           <Select

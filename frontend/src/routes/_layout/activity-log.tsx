@@ -49,23 +49,13 @@ function ActivityLog() {
   const rows = activity.data?.data ?? []
   const count = activity.data?.count ?? 0
   const pages = Math.max(1, Math.ceil(count / PAGE_SIZE))
-  const seesEveryone = Boolean(
-    user?.is_superuser ||
-      user?.role === "super_admin" ||
-      user?.role === "admin" ||
-      user?.is_developer,
-  )
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold">Activity Log</h1>
-        <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
-          {seesEveryone
-            ? "Changes made in the system by every account, newest first."
-            : "Changes made with your account, newest first."}{" "}
-          Signing in and viewing pages are not recorded.
-        </p>
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+          Activity Log
+        </h1>
       </div>
 
       <fieldset className="flex flex-wrap gap-2">

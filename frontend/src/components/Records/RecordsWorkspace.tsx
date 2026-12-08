@@ -177,14 +177,6 @@ export function RecordsWorkspace({
         : mode === "export"
           ? "Export / Print"
           : "Attendance Records"
-  const description =
-    mode === "incomplete"
-      ? "Records where a student tapped in but has no recorded time-out."
-      : mode === "history"
-        ? "Historical attendance records with event and attendance context."
-        : mode === "export"
-          ? "Export attendance records using the project's supported CSV export."
-          : "Operational attendance records from the existing attendance API."
 
   const queryFailed = eventsQuery.isError || attendanceQuery.isError
   const retryQueries = () => {
@@ -196,8 +188,9 @@ export function RecordsWorkspace({
     <div className="space-y-6">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+            {title}
+          </h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Select value={eventId} onValueChange={setEventId}>

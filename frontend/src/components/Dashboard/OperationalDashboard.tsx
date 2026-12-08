@@ -132,11 +132,9 @@ export function OperationalDashboard() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Dashboard</h1>
-        <p className="text-muted-foreground">
-          Operational overview for events, attendance activity, and
-          synchronization status.
-        </p>
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+          Dashboard
+        </h1>
       </div>
 
       <section aria-labelledby="overview-heading">

@@ -111,10 +111,9 @@ function Events() {
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Events</h1>
-          <p className="text-muted-foreground">
-            Manage events and attendance sessions
-          </p>
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+            Events
+          </h1>
         </div>
         <AddEvent />
       </div>

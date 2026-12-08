@@ -20,13 +20,10 @@ function Sections() {
 
   return (
     <div className="space-y-8">
-      <header className="space-y-2">
-        <p className="text-sm font-medium text-muted-foreground">Students</p>
-        <h1 className="text-3xl font-semibold tracking-tight">Students</h1>
-        <p className="max-w-2xl text-muted-foreground">
-          Browse sections and manage student enrollments for the selected
-          academic year.
-        </p>
+      <header>
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+          Students
+        </h1>
       </header>
       <StudentSearch />
       <SectionList />

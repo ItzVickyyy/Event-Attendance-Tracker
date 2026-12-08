@@ -18,10 +18,9 @@ function ScannerEventSelection() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Scanner</h1>
-        <p className="text-sm text-muted-foreground">
-          Select an event before opening the scanning workspace.
-        </p>
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+          Scanner
+        </h1>
       </div>
       <Card>
         <CardHeader>
