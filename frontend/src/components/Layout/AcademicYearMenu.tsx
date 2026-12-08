@@ -1,3 +1,4 @@
+import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { CalendarDays, Check } from "lucide-react"
 import { toast } from "sonner"
@@ -10,9 +11,6 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { useAcademicYear } from "@/context/AcademicYearContext"
@@ -101,46 +99,61 @@ export function AcademicYearMenu() {
           align="end"
           sideOffset={8}
           collisionPadding={8}
-          className="w-56"
+          className="w-[min(18rem,calc(100vw-1.5rem))] overflow-hidden p-0"
         >
-          <DropdownMenuLabel>Academic Year</DropdownMenuLabel>
-          <DropdownMenuSeparator />
-          <DropdownMenuRadioGroup
+          <div className="border-b border-t-2 border-t-brand px-3 py-2.5">
+            <DropdownMenuLabel className="p-0 text-sm font-semibold">
+              Academic Year Session
+            </DropdownMenuLabel>
+          </div>
+          <DropdownMenuPrimitive.RadioGroup
             value={activeAcademicYear?.id ?? ""}
             onValueChange={setActiveAcademicYearId}
+            className="flex max-h-72 flex-col gap-0.5 overflow-y-auto p-1.5"
           >
             {academicYears.map((year) => (
-              <DropdownMenuRadioItem
+              <DropdownMenuPrimitive.RadioItem
                 key={year.id}
                 value={year.id}
                 onSelect={(event) => event.preventDefault()}
+                className="group flex cursor-default items-center gap-3 rounded-md border border-transparent px-2.5 py-1.5 text-sm outline-hidden select-none focus:bg-muted data-[state=checked]:border-brand/30 data-[state=checked]:bg-brand/5 data-[state=checked]:focus:bg-brand/10"
               >
-                {year.label}
-                {year.id === currentAcademicYear?.id && (
-                  <span className="ml-auto text-xs text-muted-foreground">
-                    Default
+                <span className="flex min-w-0 flex-1 items-center gap-2">
+                  <span className="font-semibold tabular-nums group-data-[state=checked]:text-brand">
+                    {year.label}
                   </span>
-                )}
-              </DropdownMenuRadioItem>
-            ))}
-          </DropdownMenuRadioGroup>
-          {user.role === "super_admin" &&
-            activeAcademicYear &&
-            activeAcademicYear.id !== currentAcademicYear?.id && (
-              <>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  disabled={setDefault.isPending}
-                  onSelect={(event) => {
-                    event.preventDefault()
-                    setDefault.mutate()
-                  }}
+                  {year.id === currentAcademicYear?.id ? (
+                    <span className="rounded-sm bg-muted px-1.5 py-0.5 text-[11px] font-medium leading-none text-muted-foreground">
+                      Default
+                    </span>
+                  ) : null}
+                </span>
+                <span
+                  aria-hidden="true"
+                  className="flex size-4.5 shrink-0 items-center justify-center rounded-full border border-border text-transparent group-data-[state=checked]:border-brand group-data-[state=checked]:bg-brand group-data-[state=checked]:text-background"
                 >
-                  <Check className="size-4" />
-                  Make {activeAcademicYear.label} default
-                </DropdownMenuItem>
-              </>
-            )}
+                  <Check className="size-2.5" strokeWidth={3} />
+                </span>
+              </DropdownMenuPrimitive.RadioItem>
+            ))}
+          </DropdownMenuPrimitive.RadioGroup>
+          {user.role === "super_admin" &&
+          activeAcademicYear &&
+          activeAcademicYear.id !== currentAcademicYear?.id ? (
+            <div className="border-t p-1.5">
+              <DropdownMenuItem
+                disabled={setDefault.isPending}
+                className="justify-center gap-2 py-1.5 font-medium"
+                onSelect={(event) => {
+                  event.preventDefault()
+                  setDefault.mutate()
+                }}
+              >
+                <Check className="size-4" />
+                Make {activeAcademicYear.label} default
+              </DropdownMenuItem>
+            </div>
+          ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
