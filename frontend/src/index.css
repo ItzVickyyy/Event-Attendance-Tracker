@@ -123,6 +123,33 @@
   html {
     text-size-adjust: 100%;
     -webkit-text-size-adjust: 100%;
+    /* Always reserve the page scrollbar's width, so centred content does not
+       shift sideways when a page becomes long enough (or short enough) to scroll.
+       On a computer with a classic scrollbar this leaves the same quiet strip at
+       the right edge that BMIRMS has. */
+    scrollbar-gutter: stable;
+  }
+
+  /* A pop-up locks the page scroll and its library then adds padding to the body to make up for
+     the scrollbar it hides. The gutter above already keeps that space, so the extra padding pushed
+     the whole page sideways every time a pop-up opened. */
+  html body[data-scroll-locked] {
+    /* biome-ignore lint/complexity/noImportantStyles: must beat the library's own !important inline rule */
+    padding-right: 0 !important;
+    /* biome-ignore lint/complexity/noImportantStyles: must beat the library's own !important inline rule */
+    margin-right: 0 !important;
+  }
+
+  /* Slim scrollbars for wide tables and long lists, as in BMIRMS. This also makes the reserved
+     strip at the right edge slimmer. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(
+        in oklab,
+        var(--muted-foreground) 40%,
+        transparent
+      )
+      transparent;
   }
 
   body {
