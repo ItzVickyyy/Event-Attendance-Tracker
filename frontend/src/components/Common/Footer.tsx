@@ -13,6 +13,8 @@ type Popup = "version" | "devNote" | "terms" | "privacy" | null
 const authLink =
   "rounded-sm text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 
+const footerLink = authLink.replace("text-xs", "text-sm")
+
 const LINKS: { id: Exclude<Popup, null>; label: string }[] = [
   { id: "version", label: "Version" },
   { id: "devNote", label: "Dev Note" },
@@ -20,17 +22,45 @@ const LINKS: { id: Exclude<Popup, null>; label: string }[] = [
   { id: "privacy", label: "Privacy Policy" },
 ]
 
-/** In-app footer (unchanged). */
+/** In-app footer, laid out like BMIRMS: copyright on the left, version and links on the right. */
 export function Footer() {
   const currentYear = new Date().getFullYear()
+  const [popup, setPopup] = useState<Popup>(null)
+  const close = (open: boolean) => {
+    if (!open) setPopup(null)
+  }
 
   return (
-    <footer className="border-t py-4 px-6">
-      <div className="flex flex-col items-center justify-between gap-4 sm:flex-row">
-        <p className="text-muted-foreground text-sm">
-          Event Attendance Tracker - {currentYear}
+    <footer className="border-t px-4 py-4 sm:px-6">
+      <div className="flex flex-col gap-2 text-center sm:flex-row sm:items-center sm:justify-between sm:text-left">
+        <p className="text-sm text-muted-foreground">
+          © {currentYear} {SITE.brandName}, {SITE.location}
         </p>
+        <nav
+          aria-label="Footer"
+          className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 sm:justify-end"
+        >
+          <span
+            className="text-sm text-muted-foreground"
+            data-testid="footer-version"
+          >
+            Version {__APP_VERSION__}
+          </span>
+          {LINKS.filter((link) => link.id !== "version").map((link) => (
+            <button
+              key={link.id}
+              type="button"
+              className={footerLink}
+              onClick={() => setPopup(link.id)}
+            >
+              {link.label}
+            </button>
+          ))}
+        </nav>
       </div>
+      <DevNoteDialog open={popup === "devNote"} onOpenChange={close} />
+      <TermsDialog open={popup === "terms"} onOpenChange={close} />
+      <PrivacyDialog open={popup === "privacy"} onOpenChange={close} />
     </footer>
   )
 }
