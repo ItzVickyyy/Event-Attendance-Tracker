@@ -108,7 +108,7 @@ export function ImportBatchesTab() {
         <CreateImportBatchDialog />
       </div>
 
-      <div className="rounded-md border">
+      <div className="overflow-hidden rounded-lg border bg-card">
         {isLoading ? (
           <div className="flex items-center justify-center py-16">
             <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
@@ -138,7 +138,7 @@ export function ImportBatchesTab() {
             </p>
           </div>
         ) : (
-          <Table>
+          <Table containerClassName="rounded-none border-0">
             <TableHeader>
               <TableRow>
                 <TableHead>File Name</TableHead>

@@ -190,7 +190,7 @@ export function BatchDetailsDialog({
         </div>
 
         {/* Table list of staging rows */}
-        <div className="flex-1 overflow-auto rounded-md border mt-2">
+        <div className="mt-2 flex-1 overflow-auto rounded-lg border bg-card">
           {isLoading ? (
             <div className="flex items-center justify-center py-16">
               <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
@@ -200,7 +200,7 @@ export function BatchDetailsDialog({
               <p className="text-sm">No staging records found.</p>
             </div>
           ) : (
-            <Table>
+            <Table containerClassName="rounded-none border-0">
               <TableHeader>
                 <TableRow>
                   <TableHead className="w-[100px]">Sheet / Row</TableHead>

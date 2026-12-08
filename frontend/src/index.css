@@ -417,3 +417,72 @@ html[data-ui-font-size="extra-large"] {
     transition: none;
   }
 }
+
+/* Tables, copied from BMIRMS `index.css` (no batch selection or card mode yet). */
+@keyframes float-soft {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .float-soft {
+    animation: float-soft 3.2s ease-in-out infinite;
+  }
+}
+
+/* Sticky header cell: same colour as the header row (muted at 50% over card),
+   but opaque so scrolling headers do not show through. */
+.sticky-head-cell {
+  background-color: color-mix(in oklab, var(--card), var(--muted) 50%);
+}
+
+/* Sticky Actions cells sit on an opaque card colour; give them the row hover
+   tint too. Unlayered on purpose: it has to beat the bg-card utility. */
+tr:hover > .row-hover-cell,
+tr:focus-within > .row-hover-cell {
+  background-color: var(--row-hover);
+}
+
+/* Row hover on every table body: a background tint only. Total rows
+   (font-semibold) keep their own look. Pointer devices only. */
+:root {
+  --row-hover: color-mix(in oklab, var(--card), var(--brand) 14%);
+}
+@media screen and (hover: hover) {
+  tbody > tr:not(.font-semibold),
+  tbody > tr > .row-hover-cell {
+    transition: background-color 120ms ease-out;
+  }
+  tbody > tr:not(.font-semibold):hover {
+    background-color: var(--row-hover);
+  }
+}
+
+/* Left-edge shadow on a sticky Actions cell, only while its table really
+   scrolls sideways and is not scrolled to the end. */
+@keyframes sticky-edge-shadow {
+  0%,
+  99% {
+    box-shadow: -6px 0 6px -6px rgba(0, 0, 0, 0.25);
+  }
+  100% {
+    box-shadow: none;
+  }
+}
+@supports (animation-timeline: scroll()) {
+  .sticky-edge {
+    animation: sticky-edge-shadow linear both;
+    animation-timeline: scroll(nearest x);
+  }
+}
+@supports not (animation-timeline: scroll()) {
+  @media (max-width: 1535px) {
+    .sticky-edge {
+      box-shadow: -6px 0 6px -6px rgba(0, 0, 0, 0.25);
+    }
+  }
+}

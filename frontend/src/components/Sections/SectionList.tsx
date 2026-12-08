@@ -948,8 +948,8 @@ function SectionList() {
                 <>
                   <div className="hidden overflow-x-auto sm:block">
                     <Table>
-                      <TableHeader className="sticky top-0 z-20 bg-background shadow-[0_1px_0_0_hsl(var(--border))]">
-                        <TableRow className="hover:bg-background">
+                      <TableHeader className="sticky top-0 z-20 sticky-head-cell shadow-[0_1px_0_0_var(--border)]">
+                        <TableRow className="hover:bg-transparent">
                           <TableHead className="w-14">#</TableHead>
                           <TableHead className="w-[190px]">
                             Student Number
