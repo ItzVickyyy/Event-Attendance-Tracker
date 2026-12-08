@@ -1,14 +1,5 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query"
-import {
-  CalendarDays,
-  Check,
-  Info,
-  LogOut,
-  Settings2,
-  UserRound,
-} from "lucide-react"
+import { Info, LogOut, Settings2, UserRound } from "lucide-react"
 import { useState } from "react"
-import { toast } from "sonner"
 
 import { AboutDialog } from "@/components/Common/InfoDialogs"
 import { Button } from "@/components/ui/button"
@@ -25,111 +16,10 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
   DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { useAcademicYear } from "@/context/AcademicYearContext"
 import useAuth from "@/hooks/useAuth"
-
-/** The academic year the pages show, as a submenu of the profile menu. */
-function AcademicYearMenu() {
-  const {
-    academicYears,
-    activeAcademicYear,
-    currentAcademicYear,
-    setActiveAcademicYearId,
-    isLoading,
-  } = useAcademicYear()
-  const { user } = useAuth()
-  const queryClient = useQueryClient()
-  const setDefault = useMutation({
-    mutationFn: async () => {
-      if (!activeAcademicYear) throw new Error("Select an academic year first")
-      const token = localStorage.getItem("access_token")
-      const response = await fetch(
-        `${import.meta.env.VITE_API_URL ?? ""}/api/v1/academic-registry/academic-years/${activeAcademicYear.id}/set-current`,
-        {
-          method: "POST",
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
-        },
-      )
-      if (!response.ok) {
-        const body = await response.json().catch(() => null)
-        throw new Error(
-          body?.detail ?? "Unable to change the default academic year",
-        )
-      }
-      return response.json()
-    },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: ["academicYears", "global"],
-      })
-      void queryClient.invalidateQueries({
-        queryKey: ["academicYears", "section-registry"],
-      })
-    },
-    onError: (error) => toast.error(error.message),
-  })
-  const label = activeAcademicYear
-    ? `Academic Year: ${activeAcademicYear.label}`
-    : "Academic Year"
-
-  return (
-    <DropdownMenuSub>
-      <DropdownMenuSubTrigger
-        className="gap-2"
-        disabled={isLoading || academicYears.length === 0}
-      >
-        <CalendarDays className="size-4 text-muted-foreground" />
-        {label}
-      </DropdownMenuSubTrigger>
-      <DropdownMenuSubContent className="w-56">
-        <DropdownMenuRadioGroup
-          value={activeAcademicYear?.id ?? ""}
-          onValueChange={setActiveAcademicYearId}
-        >
-          {academicYears.map((year) => (
-            <DropdownMenuRadioItem
-              key={year.id}
-              value={year.id}
-              onSelect={(event) => event.preventDefault()}
-            >
-              {year.label}
-              {year.id === currentAcademicYear?.id && (
-                <span className="ml-auto text-xs text-muted-foreground">
-                  Default
-                </span>
-              )}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-        {user?.role === "super_admin" &&
-          activeAcademicYear &&
-          activeAcademicYear.id !== currentAcademicYear?.id && (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                disabled={setDefault.isPending}
-                onSelect={(event) => {
-                  event.preventDefault()
-                  setDefault.mutate()
-                }}
-              >
-                <Check className="size-4" />
-                Make {activeAcademicYear.label} default
-              </DropdownMenuItem>
-            </>
-          )}
-      </DropdownMenuSubContent>
-    </DropdownMenuSub>
-  )
-}
 
 /** The profile button at the right end of the top bar. */
 export function User() {
@@ -140,12 +30,6 @@ export function User() {
   if (!user) return null
 
   const name = user.full_name || user.email
-  const showAcademicYear =
-    user.role !== "class_representative" &&
-    (!user.is_developer ||
-      user.is_superuser ||
-      user.role === "admin" ||
-      user.role === "super_admin")
 
   return (
     <>
@@ -196,7 +80,6 @@ export function User() {
             <Settings2 className="size-4" />
             Settings
           </DropdownMenuItem>
-          {showAcademicYear ? <AcademicYearMenu /> : null}
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => setAboutOpen(true)}>
             <Info className="size-4" />

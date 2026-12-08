@@ -1,6 +1,7 @@
 import { Maximize2, Minimize2, Moon, Sun } from "lucide-react"
 import { useEffect, useState } from "react"
 
+import { AcademicYearMenu } from "@/components/Layout/AcademicYearMenu"
 import { HeaderClock } from "@/components/Layout/HeaderClock"
 import {
   HEADER_BUTTON_CLASS,
@@ -13,7 +14,7 @@ import { Button } from "@/components/ui/button"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import useAuth from "@/hooks/useAuth"
 
-/** Collapse button, date and time, notifications, theme, full screen, profile. */
+/** Collapse button, date and time, academic year, notifications, theme, full screen, profile. */
 export function AppHeader() {
   const { user } = useAuth()
   const { resolvedTheme, setTheme } = useTheme()
@@ -49,6 +50,7 @@ export function AppHeader() {
       </div>
 
       <div className="ml-auto flex shrink-0 items-center justify-end gap-2">
+        <AcademicYearMenu />
         {user?.id ? <NotificationBell ownerId={user.id} /> : null}
         <Button
           type="button"
