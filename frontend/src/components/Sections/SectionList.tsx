@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import type { ColumnDef } from "@tanstack/react-table"
 import {
   Download,
   FileSpreadsheet,
@@ -14,6 +15,7 @@ import {
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
 import { AcademicProgramsService, type StudentPublic } from "@/client"
+import { DataTable } from "@/components/Common/DataTable"
 import { StudentImportDialog } from "@/components/Sections/StudentImportDialog"
 import { StudentCredentialsDialog } from "@/components/Students/StudentCredentialsDialog"
 import { Button } from "@/components/ui/button"
@@ -513,6 +515,70 @@ function SectionList() {
     selectedProgram && (yearLevel === "3rd Year" || yearLevel === "4th Year"),
   )
 
+  const sectionColumns: ColumnDef<any>[] = [
+    {
+      accessorKey: "program_code",
+      header: "Course",
+      cell: ({ row }) => (
+        <span className="font-medium">{row.original.program_code}</span>
+      ),
+    },
+    {
+      id: "major",
+      header: "Major",
+      accessorFn: (row) => row.major_code ?? "",
+    },
+    {
+      accessorKey: "section_code",
+      header: "Section",
+      cell: ({ row }) => (
+        <span className="font-medium">{row.original.section_code}</span>
+      ),
+    },
+    { accessorKey: "year_level", header: "Year Level" },
+    { accessorKey: "enrolled", header: "Enrolled" },
+    {
+      id: "actions",
+      header: "Actions",
+      cell: ({ row }) => (
+        <div className="flex gap-1">
+          <Button
+            variant="ghost"
+            size="icon"
+            title="Students"
+            onClick={() => openRoster(row.original)}
+          >
+            <UsersRound />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            title="Edit"
+            onClick={() => openEdit(row.original)}
+          >
+            <Pencil />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            title="Print preview"
+            onClick={() => setPrintTarget(row.original)}
+          >
+            <Printer />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            title="Download"
+            onClick={() => setDownloadTarget(row.original)}
+          >
+            <Download />
+          </Button>
+        </div>
+      ),
+    },
+  ]
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -566,132 +632,28 @@ function SectionList() {
           </CardContent>
         </Card>
       ) : (
-        <>
-          <div className="hidden overflow-x-auto sm:block">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>#</TableHead>
-                  <TableHead>Course</TableHead>
-                  <TableHead>Major</TableHead>
-                  <TableHead>Section</TableHead>
-                  <TableHead>Year Level</TableHead>
-                  <TableHead>Enrolled</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredSections.map((section: any, index: number) => (
-                  <TableRow key={section.id}>
-                    <TableCell>{index + 1}</TableCell>
-                    <TableCell className="font-medium">
-                      {section.program_code}
-                    </TableCell>
-                    <TableCell>{section.major_code ?? ""}</TableCell>
-                    <TableCell className="font-medium">
-                      {section.section_code}
-                    </TableCell>
-                    <TableCell>{section.year_level}</TableCell>
-                    <TableCell>{section.enrolled}</TableCell>
-                    <TableCell>
-                      <div className="flex justify-end gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          title="Students"
-                          onClick={() => openRoster(section)}
-                        >
-                          <UsersRound />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          title="Edit"
-                          onClick={() => openEdit(section)}
-                        >
-                          <Pencil />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          title="Print preview"
-                          onClick={() => setPrintTarget(section)}
-                        >
-                          <Printer />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          title="Download"
-                          onClick={() => setDownloadTarget(section)}
-                        >
-                          <Download />
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-          <div className="space-y-3 sm:hidden">
-            {filteredSections.map((section: any, index: number) => (
-              <div key={section.id} className="rounded-lg border p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="font-semibold">
-                      {section.program_code}
-                      {section.major_code ? ` · ${section.major_code}` : ""}{" "}
-                      {section.section_code}
-                    </p>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      {section.year_level}
-                    </p>
-                  </div>
-                  <div className="rounded-md bg-muted/50 px-3 py-2 text-center">
-                    <p className="text-lg font-semibold tabular-nums">
-                      {section.enrolled}
-                    </p>
-                    <p className="text-xs text-muted-foreground">Students</p>
-                  </div>
-                </div>
-                <p className="mt-2 text-xs text-muted-foreground">
-                  Section {index + 1}
-                </p>
-                <div className="mt-3 flex flex-wrap gap-2 border-t pt-3">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => openRoster(section)}
-                  >
-                    <UsersRound /> Students
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => openEdit(section)}
-                  >
-                    <Pencil /> Edit
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setPrintTarget(section)}
-                  >
-                    <Printer /> Print
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setDownloadTarget(section)}
-                  >
-                    <Download /> Download
-                  </Button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </>
+        <DataTable
+          columns={sectionColumns}
+          data={filteredSections}
+          emptyTitle="No sections found"
+          emptyDescription="Add a section to see it here."
+          selection={{
+            getRowId: (row: any) => row.id,
+            getRowLabel: (row: any) =>
+              `${row.program_code} ${row.section_code}`,
+            csvName: "sections",
+            csvRows: (rows: any[]) => [
+              ["Course", "Major", "Section", "Year level", "Enrolled"],
+              ...rows.map((row) => [
+                row.program_code,
+                row.major_code ?? "",
+                row.section_code,
+                row.year_level,
+                row.enrolled,
+              ]),
+            ],
+          }}
+        />
       )}
 
       <StudentImportDialog
