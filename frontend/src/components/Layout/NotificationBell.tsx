@@ -1,4 +1,9 @@
-import { useQuery } from "@tanstack/react-query"
+import {
+  type QueryClient,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import {
   Bell,
@@ -13,7 +18,7 @@ import {
   UserRound,
 } from "lucide-react"
 import { useEffect, useState } from "react"
-import type { ActivityEntry } from "@/client"
+import { type NotificationItem, NotificationsService } from "@/client"
 import { HeaderBubble, useBubbleLoop } from "@/components/Layout/HeaderBubble"
 import { Button } from "@/components/ui/button"
 import {
@@ -24,12 +29,17 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { activityTitle, readActivity } from "@/lib/activity"
+import { activityTitle } from "@/lib/activity"
 
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
 const DAY = 24 * HOUR
-const MAX_READ_IDS = 200
+// The list comes from the server and the read state is kept per account there,
+// so it is the same in every browser. Refreshed about every 45 seconds while the
+// page is visible, when the window gets focus again and when the menu opens.
+const REFRESH_MS = 45_000
+
+type BellData = { data: NotificationItem[]; unread_count: number }
 
 type DayGroup = "today" | "yesterday" | "earlier"
 const DAY_GROUPS: { key: DayGroup; label: string }[] = [
@@ -79,15 +89,14 @@ function useNow() {
 
 function NotificationRow({
   item,
-  read,
   now,
   onRead,
 }: {
-  item: ActivityEntry
-  read: boolean
+  item: NotificationItem
   now: number
   onRead: (id: string) => void
 }) {
+  const read = item.read
   const Icon = noticeIcon(item.resource)
   const failed = item.outcome !== "success"
   return (
@@ -144,44 +153,73 @@ function NotificationRow({
 export const HEADER_BUTTON_CLASS =
   "icon-react size-9 shrink-0 border-border bg-card text-foreground shadow-xs hover:bg-muted"
 
+function patchCache(
+  queryClient: QueryClient,
+  key: readonly unknown[],
+  change: (current: BellData) => BellData,
+) {
+  queryClient.setQueryData<BellData>(key, (current) =>
+    current ? change(current) : current,
+  )
+}
+
 /**
  * What other accounts did recently. The server decides what each account may
- * see, so for accounts that only see their own actions the list stays empty.
- * "Read" is remembered in this browser, per account.
+ * see (for accounts that only see their own actions the list stays empty) and
+ * keeps who has read what, per account.
  */
 export function NotificationBell({ ownerId }: { ownerId: string }) {
-  const storageKey = `eat-notifications-seen:${ownerId}`
-  const readKey = `eat-notifications-read:${ownerId}`
-  const [seenAt, setSeenAt] = useState(() => {
-    try {
-      return Number(localStorage.getItem(storageKey)) || 0
-    } catch {
-      return 0
-    }
-  })
-  // Notices ticked one by one; "Mark all read" moves `seenAt` instead.
-  const [readIds, setReadIds] = useState<string[]>(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(readKey) ?? "[]")
-      return Array.isArray(saved) ? saved.map(String) : []
-    } catch {
-      return []
-    }
-  })
+  const queryClient = useQueryClient()
+  // The key carries the account, so one person's list is never drawn for the
+  // next person who signs in on the same browser.
+  const queryKey = ["notifications", ownerId] as const
   const bell = useQuery({
-    queryKey: ["notifications", ownerId],
-    queryFn: () => readActivity({ others_only: true, limit: 20 }),
-    refetchInterval: 45_000,
+    queryKey,
+    queryFn: async () => {
+      const response = await NotificationsService.listNotifications()
+      if (!response.data) throw new Error("Unable to load notifications")
+      return response.data
+    },
+    refetchInterval: REFRESH_MS,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
     staleTime: 15_000,
   })
   const items = bell.data?.data ?? []
-  const isRead = (item: ActivityEntry) =>
-    Date.parse(item.occurred_at) <= seenAt || readIds.includes(item.id)
-  const unread = items.filter((item) => !isRead(item)).length
+  const unread = bell.data?.unread_count ?? 0
+
+  const markOne = useMutation({
+    mutationFn: (id: string) =>
+      NotificationsService.markNotificationRead({
+        path: { notification_id: id },
+      }),
+    onMutate: (id) =>
+      patchCache(queryClient, queryKey, (current) => {
+        const wasUnread = current.data.some((i) => i.id === id && !i.read)
+        return {
+          data: current.data.map((i) =>
+            i.id === id ? { ...i, read: true } : i,
+          ),
+          unread_count: Math.max(0, current.unread_count - (wasUnread ? 1 : 0)),
+        }
+      }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey }),
+  })
+
+  const markAll = useMutation({
+    mutationFn: () => NotificationsService.markAllNotificationsRead(),
+    onMutate: () =>
+      patchCache(queryClient, queryKey, (current) => ({
+        data: current.data.map((i) => ({ ...i, read: true })),
+        unread_count: 0,
+      })),
+    onSettled: () => queryClient.invalidateQueries({ queryKey }),
+  })
+
   const [menuOpen, setMenuOpen] = useState(false)
   const [filter, setFilter] = useState<"all" | "unread">("all")
   const now = useNow()
-  const shown = filter === "unread" ? items.filter((i) => !isRead(i)) : items
+  const shown = filter === "unread" ? items.filter((i) => !i.read) : items
   const groups = DAY_GROUPS.map(({ key, label }) => ({
     label,
     items: shown.filter((i) => dayGroup(i.occurred_at, now) === key),
@@ -189,7 +227,7 @@ export function NotificationBell({ ownerId }: { ownerId: string }) {
   // The newest unread notices, a few words each, in the bubble under the bell.
   const bubble = useBubbleLoop(
     items
-      .filter((item) => !isRead(item))
+      .filter((item) => !item.read)
       .slice(0, 3)
       .map(
         (item) =>
@@ -197,26 +235,6 @@ export function NotificationBell({ ownerId }: { ownerId: string }) {
       ),
     menuOpen,
   )
-
-  const markOneRead = (id: string) => {
-    const next = [id, ...readIds.filter((x) => x !== id)].slice(0, MAX_READ_IDS)
-    setReadIds(next)
-    try {
-      localStorage.setItem(readKey, JSON.stringify(next))
-    } catch {
-      // Still read for this visit.
-    }
-  }
-
-  const markAllRead = () => {
-    const latest = items[0] ? Date.parse(items[0].occurred_at) : Date.now()
-    setSeenAt(latest)
-    try {
-      localStorage.setItem(storageKey, String(latest))
-    } catch {
-      // Still read for this visit.
-    }
-  }
 
   return (
     <div className="relative">
@@ -283,7 +301,7 @@ export function NotificationBell({ ownerId }: { ownerId: string }) {
                 disabled={unread === 0}
                 aria-label="Mark all as read"
                 title="Mark all as read"
-                onClick={markAllRead}
+                onClick={() => markAll.mutate()}
               >
                 <CheckCheck className="size-4" aria-hidden="true" />
                 Mark all read
@@ -350,9 +368,8 @@ export function NotificationBell({ ownerId }: { ownerId: string }) {
                     <NotificationRow
                       key={item.id}
                       item={item}
-                      read={isRead(item)}
                       now={now}
-                      onRead={markOneRead}
+                      onRead={(id) => markOne.mutate(id)}
                     />
                   ))}
                 </ul>

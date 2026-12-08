@@ -18,6 +18,7 @@ from app.api.routes import (
     events,
     import_batches,
     login,
+    notifications,
     organizations,
     people,
     private,
@@ -33,6 +34,7 @@ api_router = APIRouter()
 api_router.include_router(login.router)
 api_router.include_router(developer.router)
 api_router.include_router(activity.router)
+api_router.include_router(notifications.router)
 api_router.include_router(users.router)
 api_router.include_router(utils.router)
 api_router.include_router(organizations.router)

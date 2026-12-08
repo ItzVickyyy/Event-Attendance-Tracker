@@ -4,7 +4,16 @@ from enum import StrEnum
 from typing import Any, Optional
 
 from pydantic import EmailStr
-from sqlalchemy import JSON, Column, DateTime, Index, UniqueConstraint, event, text
+from sqlalchemy import (
+    JSON,
+    Column,
+    DateTime,
+    ForeignKey,
+    Index,
+    UniqueConstraint,
+    event,
+    text,
+)
 from sqlalchemy import Enum as SQLAlchemyEnum
 from sqlalchemy.engine import Connection
 from sqlalchemy.orm import Mapper
@@ -1600,4 +1609,59 @@ class AuditLog(SQLModel, table=True):
     occurred_at: datetime = Field(
         default_factory=get_datetime_utc,
         sa_type=DateTime(timezone=True),  # type: ignore
+    )
+
+
+class NotificationState(SQLModel, table=True):
+    """Per account: everything recorded up to `read_upto` counts as read.
+
+    "Mark all read" moves the line forward. The notices themselves are the
+    audit log; nothing here changes it.
+    """
+
+    __tablename__ = "notification_state"
+
+    user_id: uuid.UUID = Field(
+        sa_column=Column(
+            ForeignKey("user.id", ondelete="CASCADE"),
+            primary_key=True,
+            nullable=False,
+        )
+    )
+    read_upto: datetime = Field(
+        default_factory=get_datetime_utc,
+        sa_column=Column(DateTime(timezone=True), nullable=False),
+    )
+    updated_at: datetime = Field(
+        default_factory=get_datetime_utc,
+        sa_column=Column(
+            DateTime(timezone=True), nullable=False, server_default=text("now()")
+        ),
+    )
+
+
+class NotificationRead(SQLModel, table=True):
+    """Single notices ticked as read above the `read_upto` line."""
+
+    __tablename__ = "notification_reads"
+
+    user_id: uuid.UUID = Field(
+        sa_column=Column(
+            ForeignKey("user.id", ondelete="CASCADE"),
+            primary_key=True,
+            nullable=False,
+        )
+    )
+    audit_id: uuid.UUID = Field(
+        sa_column=Column(
+            ForeignKey("audit_logs.id", ondelete="CASCADE"),
+            primary_key=True,
+            nullable=False,
+        )
+    )
+    read_at: datetime = Field(
+        default_factory=get_datetime_utc,
+        sa_column=Column(
+            DateTime(timezone=True), nullable=False, server_default=text("now()")
+        ),
     )
