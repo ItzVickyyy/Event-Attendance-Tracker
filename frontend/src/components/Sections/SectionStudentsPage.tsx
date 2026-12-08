@@ -1,26 +1,24 @@
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
+import type { ColumnDef } from "@tanstack/react-table"
 import { ArrowLeft, UsersRound } from "lucide-react"
 import { useEffect, useState } from "react"
 import {
   AcademicProgramsService,
   AcademicSectionsService,
+  type StudentPublic,
   StudentsService,
 } from "@/client"
+import { DataTable } from "@/components/Common/DataTable"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
 import { STUDENT_SEARCH_PAGE_SIZE } from "@/lib/studentPagination"
 
 const PAGE_SIZE = STUDENT_SEARCH_PAGE_SIZE
+
+const statusText = (student: StudentPublic) =>
+  student.academic_status ? String(student.academic_status) : "—"
 
 export function SectionStudentsPage({ sectionId }: { sectionId: string }) {
   const [page, setPage] = useState(0)
@@ -70,8 +68,41 @@ export function SectionStudentsPage({ sectionId }: { sectionId: string }) {
     : undefined
   const students = studentsQuery.data?.data.data ?? []
   const count = studentsQuery.data?.data.count ?? 0
-  const filteredStudents = students
-  const totalPages = Math.max(1, Math.ceil(count / PAGE_SIZE))
+  const columns: ColumnDef<StudentPublic>[] = [
+    {
+      accessorKey: "student_number",
+      header: "Student Number",
+      cell: ({ row }) => (
+        <span className="font-medium">{row.original.student_number}</span>
+      ),
+    },
+    {
+      id: "name",
+      header: "Name",
+      accessorFn: (row) => row.person_name ?? "Unknown",
+    },
+    {
+      id: "status",
+      header: "Status",
+      accessorFn: statusText,
+      cell: ({ row }) => statusText(row.original),
+    },
+    {
+      id: "actions",
+      header: "Actions",
+      cell: ({ row }) => (
+        <Button variant="outline" size="sm" asChild>
+          <Link
+            to="/sections/$sectionId/students/$studentId"
+            params={{ sectionId, studentId: row.original.id }}
+            search={{ from: "section" }}
+          >
+            View
+          </Link>
+        </Button>
+      ),
+    },
+  ]
 
   if (sectionQuery.isLoading) {
     return (
@@ -193,74 +224,33 @@ export function SectionStudentsPage({ sectionId }: { sectionId: string }) {
                 Retry
               </Button>
             </div>
-          ) : filteredStudents.length === 0 ? (
-            <div className="py-8 text-center">
-              <p className="font-medium">No students found.</p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Try a different filter.
-              </p>
-            </div>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Student Number</TableHead>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead />
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredStudents.map((student) => (
-                  <TableRow key={student.id}>
-                    <TableCell className="font-medium">
-                      {student.student_number}
-                    </TableCell>
-                    <TableCell>{student.person_name ?? "Unknown"}</TableCell>
-                    <TableCell>
-                      {student.academic_status
-                        ? String(student.academic_status)
-                        : "—"}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Button variant="ghost" size="sm" asChild>
-                        <Link
-                          to="/sections/$sectionId/students/$studentId"
-                          params={{ sectionId, studentId: student.id }}
-                          search={{ from: "section" }}
-                        >
-                          View
-                        </Link>
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+            <DataTable
+              columns={columns}
+              data={students}
+              emptyTitle="No students found"
+              emptyDescription="Try a different filter."
+              manual={{
+                total: count,
+                pageIndex: page,
+                pageSize: PAGE_SIZE,
+                onPageChange: setPage,
+              }}
+              selection={{
+                getRowId: (row) => row.id,
+                getRowLabel: (row) => row.person_name ?? row.student_number,
+                csvName: `${section.section_name}-students`,
+                csvRows: (rows) => [
+                  ["Student number", "Name", "Status"],
+                  ...rows.map((row) => [
+                    row.student_number,
+                    row.person_name ?? "Unknown",
+                    statusText(row),
+                  ]),
+                ],
+              }}
+            />
           )}
-          <div className="flex flex-col gap-3 border-t pt-4 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-            <span>
-              {count} student{count === 1 ? "" : "s"}
-            </span>
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={page === 0}
-                onClick={() => setPage((value) => value - 1)}
-              >
-                Previous
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={page + 1 >= totalPages}
-                onClick={() => setPage((value) => value + 1)}
-              >
-                Next
-              </Button>
-            </div>
-          </div>
         </CardContent>
       </Card>
     </div>

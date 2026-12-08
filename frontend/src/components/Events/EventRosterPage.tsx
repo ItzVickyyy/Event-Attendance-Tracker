@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
+import type { ColumnDef } from "@tanstack/react-table"
 import { ArrowLeft, Search, UserPlus } from "lucide-react"
 import { useState } from "react"
 import {
@@ -8,18 +9,11 @@ import {
   EventsService,
   PeopleService,
 } from "@/client"
+import { DataTable } from "@/components/Common/DataTable"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
 import {
   type AttendanceSession,
   getAttendanceSessions,
@@ -27,6 +21,56 @@ import {
   type SessionRosterEntry,
 } from "@/data/attendanceSessions"
 import { eventRosterRelatedQueryKeys } from "@/lib/eventRosterQueryKeys"
+
+const lateText = (entry: SessionRosterEntry) =>
+  entry.is_late ? "Late" : entry.attendance_status ? "On time" : "—"
+
+const scanText = (entry: SessionRosterEntry) =>
+  entry.scan_method ??
+  (entry.credentials?.some((credential) => credential.is_active)
+    ? "Credential ready"
+    : "—")
+
+const rosterColumns: ColumnDef<SessionRosterEntry>[] = [
+  {
+    accessorKey: "person_name",
+    header: "Name",
+    cell: ({ row }) => (
+      <span className="font-medium">{row.original.person_name}</span>
+    ),
+  },
+  {
+    id: "student_number",
+    header: "Student Number",
+    accessorFn: (row) => row.student_number ?? "Walk-in",
+  },
+  { accessorKey: "registration_status", header: "Registration" },
+  {
+    id: "attendance",
+    header: "Attendance",
+    accessorFn: (row) => row.attendance_status ?? "Absent",
+  },
+  { id: "late", header: "Late", accessorFn: lateText },
+  { id: "scan", header: "Scan", accessorFn: scanText },
+]
+
+// Export and Print of the ticked roster rows. Credential values stay out.
+const rosterSelection = {
+  getRowId: (row: SessionRosterEntry) => row.attendee_id,
+  getRowLabel: (row: SessionRosterEntry) => row.person_name,
+  csvName: "event-roster",
+  csvRows: (rows: SessionRosterEntry[]) => [
+    ["Name", "Student number", "Registration", "Attendance", "Late", "Scan"],
+    ...rows.map((row) => [
+      row.person_name,
+      row.student_number ?? "Walk-in",
+      row.registration_status,
+      row.attendance_status ?? "Absent",
+      lateText(row),
+      scanText(row),
+    ]),
+  ],
+}
 
 export function EventRosterPage({ eventId }: { eventId: string }) {
   const queryClient = useQueryClient()
@@ -236,59 +280,23 @@ export function EventRosterPage({ eventId }: { eventId: string }) {
                 Retry
               </Button>
             </div>
-          ) : roster.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">
-              No attendees have been registered for this event.
-            </p>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Student Number</TableHead>
-                  <TableHead>Registration</TableHead>
-                  <TableHead>Attendance</TableHead>
-                  <TableHead>Late</TableHead>
-                  <TableHead>Scan</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredRoster.map((entry) => (
-                  <TableRow key={entry.attendee_id}>
-                    <TableCell className="font-medium">
-                      {entry.person_name}
-                    </TableCell>
-                    <TableCell>{entry.student_number ?? "Walk-in"}</TableCell>
-                    <TableCell>{entry.registration_status}</TableCell>
-                    <TableCell>{entry.attendance_status ?? "Absent"}</TableCell>
-                    <TableCell>
-                      {entry.is_late
-                        ? "Late"
-                        : entry.attendance_status
-                          ? "On time"
-                          : "—"}
-                    </TableCell>
-                    <TableCell>
-                      {entry.scan_method ??
-                        (entry.credentials?.some(
-                          (credential) => credential.is_active,
-                        )
-                          ? "Credential ready"
-                          : "—")}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+            <DataTable
+              columns={rosterColumns}
+              data={filteredRoster}
+              selection={rosterSelection}
+              emptyTitle={
+                roster.length === 0
+                  ? "No attendees yet"
+                  : "No attendees match your search"
+              }
+              emptyDescription={
+                roster.length === 0
+                  ? "No attendees have been registered for this event."
+                  : "Try a different name or student number."
+              }
+            />
           )}
-          {!rosterQuery.isLoading &&
-            !rosterQuery.isError &&
-            roster.length > 0 &&
-            filteredRoster.length === 0 && (
-              <p className="py-8 text-center text-sm text-muted-foreground">
-                No attendees match your search.
-              </p>
-            )}
         </CardContent>
       </Card>
     </div>

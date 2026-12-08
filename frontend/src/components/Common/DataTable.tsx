@@ -36,7 +36,10 @@ import { cn } from "@/lib/utils"
 // or `accessorFn` and a plain text `header`; set `enableSorting: false` on it
 // to opt out. Actions (no accessor) never sorts. Pass `selection` for BMIRMS
 // batch selection: a checkbox column, "select page", and Export (CSV) / Print
-// of the ticked rows (`SelectionControls.tsx`).
+// of the ticked rows (`SelectionControls.tsx`). Pass `manual` when the server
+// pages the list: `data` is then only the current page, the table shows it
+// whole, sorting orders that page only, and ticks are dropped when the page
+// changes (the other pages' rows are not known here).
 type SortableColumn = {
   id?: string
   accessorKey?: unknown
@@ -80,9 +83,20 @@ function buildAccessors<TData, TValue>(columns: ColumnDef<TData, TValue>[]) {
   return accessors
 }
 
+interface ManualPaging {
+  /** Rows on the server, all pages. */
+  total: number
+  pageIndex: number
+  pageSize: number
+  onPageChange: (pageIndex: number) => void
+  /** Leave out to keep the page size fixed (no "Rows per page"). */
+  onPageSizeChange?: (pageSize: number) => void
+}
+
 interface DataTableProps<TData, TValue> {
   columns: ColumnDef<TData, TValue>[]
   data: TData[]
+  manual?: ManualPaging
   emptyTitle?: string
   emptyDescription?: string
   selection?: {
@@ -97,6 +111,7 @@ interface DataTableProps<TData, TValue> {
 export function DataTable<TData, TValue>({
   columns,
   data,
+  manual,
   emptyTitle,
   emptyDescription,
   selection,
@@ -110,7 +125,7 @@ export function DataTable<TData, TValue>({
     data: rows,
     columns,
     getCoreRowModel: getCoreRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
+    ...(manual ? {} : { getPaginationRowModel: getPaginationRowModel() }),
     initialState: { pagination: { pageIndex: 0, pageSize: 10 } },
   })
   const { pageIndex, pageSize } = table.getState().pagination
@@ -118,8 +133,14 @@ export function DataTable<TData, TValue>({
   const pick = useRowSelection(
     pageRows,
     (row) => selection?.getRowId(row) ?? "",
-    selection ? data.map(selection.getRowId) : [],
+    selection && !manual ? data.map(selection.getRowId) : undefined,
   )
+  const pageCount = manual
+    ? Math.max(1, Math.ceil(manual.total / manual.pageSize))
+    : table.getPageCount()
+  const shownPageIndex = manual ? manual.pageIndex : pageIndex
+  const shownPageSize = manual ? manual.pageSize : pageSize
+  const total = manual ? manual.total : data.length
 
   return (
     <div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-card">
@@ -235,14 +256,16 @@ export function DataTable<TData, TValue>({
         />
       ) : null}
       <TablePagination
-        start={pageIndex * pageSize + 1}
-        end={Math.min((pageIndex + 1) * pageSize, data.length)}
-        total={data.length}
-        pageIndex={pageIndex}
-        pageCount={table.getPageCount()}
-        onPageChange={table.setPageIndex}
-        pageSize={pageSize}
-        onPageSizeChange={(size) => table.setPageSize(size)}
+        start={shownPageIndex * shownPageSize + 1}
+        end={Math.min((shownPageIndex + 1) * shownPageSize, total)}
+        total={total}
+        pageIndex={shownPageIndex}
+        pageCount={pageCount}
+        onPageChange={manual ? manual.onPageChange : table.setPageIndex}
+        pageSize={shownPageSize}
+        onPageSizeChange={
+          manual ? manual.onPageSizeChange : (size) => table.setPageSize(size)
+        }
       />
     </div>
   )
