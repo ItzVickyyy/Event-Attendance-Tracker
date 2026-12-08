@@ -89,8 +89,6 @@ function escapeHtml(value: unknown) {
     .replaceAll('"', "&quot;")
 }
 
-const ROSTER_PAGE_SIZE = 10
-
 function SectionList() {
   const queryClient = useQueryClient()
   const [sectionDialog, setSectionDialog] = useState(false)
@@ -109,7 +107,6 @@ function SectionList() {
   const [majorId, setMajorId] = useState("")
   const [studentForm, setStudentForm] = useState<Record<string, string>>({})
   const [studentSearch, setStudentSearch] = useState("")
-  const [rosterPage, setRosterPage] = useState(0)
   const [addStudentOpen, setAddStudentOpen] = useState(false)
   const [addStudentSectionOpen, setAddStudentSectionOpen] = useState(false)
   const [addStudentSectionId, setAddStudentSectionId] = useState("")
@@ -175,14 +172,6 @@ function SectionList() {
       ),
     )
   }, [rosterStudents, studentSearch])
-  const rosterTotalPages = Math.max(
-    1,
-    Math.ceil(filteredRosterStudents.length / ROSTER_PAGE_SIZE),
-  )
-  const paginatedRosterStudents = filteredRosterStudents.slice(
-    rosterPage * ROSTER_PAGE_SIZE,
-    (rosterPage + 1) * ROSTER_PAGE_SIZE,
-  )
   const printRosterQuery = useQuery({
     queryKey: ["academicRegistryPrintRoster", printTarget?.id],
     queryFn: () =>
@@ -210,7 +199,6 @@ function SectionList() {
   }
 
   const openRoster = (section: any) => {
-    setRosterPage(0)
     setStudentSearch("")
     setStudentsTarget(section)
   }
@@ -489,6 +477,73 @@ function SectionList() {
       toast.error("Unable to generate the CSV file")
     }
   }
+
+  const rosterColumns: ColumnDef<any>[] = [
+    {
+      accessorKey: "student_number",
+      header: "Student Number",
+      cell: ({ row }) => (
+        <span className="font-semibold tabular-nums">
+          {row.original.student_number}
+        </span>
+      ),
+    },
+    {
+      id: "full_name",
+      header: "Full Name",
+      accessorFn: (row) =>
+        `${row.last_name}, ${row.first_name}${row.middle_name ? ` ${row.middle_name}` : ""}${row.extension ? ` ${row.extension}` : ""}`,
+      cell: ({ row }) => (
+        <span className="font-medium">
+          {row.original.last_name}, {row.original.first_name}
+          {row.original.middle_name ? ` ${row.original.middle_name}` : ""}
+          {row.original.extension ? ` ${row.original.extension}` : ""}
+        </span>
+      ),
+    },
+    {
+      id: "status",
+      header: "Status",
+      accessorFn: (row) => String(row.student_status).replaceAll("_", " "),
+      cell: ({ row }) => (
+        <span className="inline-flex rounded-full border bg-muted/40 px-2.5 py-1 text-xs font-medium capitalize">
+          {String(row.original.student_status).replaceAll("_", " ")}
+        </span>
+      ),
+    },
+    {
+      id: "actions",
+      header: "Actions",
+      cell: ({ row }) => (
+        <div className="flex gap-1">
+          <Button
+            variant="ghost"
+            size="icon"
+            title="QR Code"
+            onClick={() => void openStudentQr(row.original)}
+          >
+            <QrCode />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            title="Edit student"
+            onClick={() => void openStudent(row.original)}
+          >
+            <Pencil />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            title="Archive student"
+            onClick={() => setDeleteTarget(row.original)}
+          >
+            <Trash2 />
+          </Button>
+        </div>
+      ),
+    },
+  ]
 
   const printPreview = printRosterQuery.data?.data ?? []
 
@@ -831,7 +886,6 @@ function SectionList() {
                   value={studentSearch}
                   onChange={(event) => {
                     setStudentSearch(event.target.value)
-                    setRosterPage(0)
                   }}
                   placeholder="Search by student number or name..."
                   className="h-10 bg-background"
@@ -899,190 +953,37 @@ function SectionList() {
                     Add Student
                   </Button>
                 </div>
-              ) : filteredRosterStudents.length === 0 ? (
-                <div className="flex min-h-[520px] flex-col items-center justify-center text-center">
-                  <h3 className="text-lg font-semibold">No students found</h3>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    Try a different student number or name.
-                  </p>
-                </div>
               ) : (
-                <>
-                  <div className="hidden overflow-x-auto sm:block">
-                    <Table>
-                      <TableHeader className="sticky top-0 z-20 sticky-head-cell shadow-[0_1px_0_0_var(--border)]">
-                        <TableRow className="hover:bg-transparent">
-                          <TableHead className="w-14">#</TableHead>
-                          <TableHead className="w-[190px]">
-                            Student Number
-                          </TableHead>
-                          <TableHead>Full Name</TableHead>
-                          <TableHead className="w-[150px]">Status</TableHead>
-                          <TableHead className="w-[120px] text-right">
-                            Actions
-                          </TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {paginatedRosterStudents.map(
-                          (student: any, index: number) => (
-                            <TableRow key={student.id} className="h-[58px]">
-                              <TableCell className="text-muted-foreground">
-                                {rosterPage * ROSTER_PAGE_SIZE + index + 1}
-                              </TableCell>
-                              <TableCell className="font-semibold tabular-nums">
-                                {student.student_number}
-                              </TableCell>
-                              <TableCell>
-                                <div className="font-medium">
-                                  {student.last_name}, {student.first_name}
-                                  {student.middle_name
-                                    ? ` ${student.middle_name}`
-                                    : ""}
-                                  {student.extension
-                                    ? ` ${student.extension}`
-                                    : ""}
-                                </div>
-                              </TableCell>
-                              <TableCell>
-                                <span className="inline-flex rounded-full border bg-muted/40 px-2.5 py-1 text-xs font-medium capitalize">
-                                  {String(student.student_status).replaceAll(
-                                    "_",
-                                    " ",
-                                  )}
-                                </span>
-                              </TableCell>
-                              <TableCell>
-                                <div className="flex justify-end gap-1">
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    title="QR Code"
-                                    onClick={() => void openStudentQr(student)}
-                                  >
-                                    <QrCode />
-                                  </Button>
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    title="Edit student"
-                                    onClick={() => void openStudent(student)}
-                                  >
-                                    <Pencil />
-                                  </Button>
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    title="Archive student"
-                                    onClick={() => setDeleteTarget(student)}
-                                  >
-                                    <Trash2 />
-                                  </Button>
-                                </div>
-                              </TableCell>
-                            </TableRow>
-                          ),
-                        )}
-                      </TableBody>
-                    </Table>
-                  </div>
-                  <div className="space-y-3 py-3 sm:hidden">
-                    {paginatedRosterStudents.map(
-                      (student: any, index: number) => (
-                        <div key={student.id} className="rounded-lg border p-3">
-                          <div className="flex items-start gap-3">
-                            <span className="pt-0.5 text-xs tabular-nums text-muted-foreground">
-                              {rosterPage * ROSTER_PAGE_SIZE + index + 1}.
-                            </span>
-                            <div className="min-w-0 flex-1">
-                              <p className="break-words font-semibold">
-                                {student.last_name}, {student.first_name}
-                                {student.middle_name
-                                  ? ` ${student.middle_name}`
-                                  : ""}
-                                {student.extension ? (
-                                  <span className="ml-1 font-medium">
-                                    {student.extension}
-                                  </span>
-                                ) : null}
-                              </p>
-                              <p className="mt-1 break-all font-mono text-sm text-muted-foreground">
-                                {student.student_number}
-                              </p>
-                              <span className="mt-2 inline-flex rounded-full border bg-muted/40 px-2.5 py-1 text-xs font-medium capitalize">
-                                {String(student.student_status).replaceAll(
-                                  "_",
-                                  " ",
-                                )}
-                              </span>
-                            </div>
-                            <div className="flex shrink-0 flex-col gap-1">
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                title="QR Code"
-                                onClick={() => void openStudentQr(student)}
-                              >
-                                <QrCode />
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                title="Edit student"
-                                onClick={() => void openStudent(student)}
-                              >
-                                <Pencil />
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                title="Archive student"
-                                onClick={() => setDeleteTarget(student)}
-                              >
-                                <Trash2 />
-                              </Button>
-                            </div>
-                          </div>
-                        </div>
-                      ),
-                    )}
-                  </div>
-                  {filteredRosterStudents.length > 0 && (
-                    <div className="flex flex-col gap-3 border-t py-4 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-                      <span>
-                        Showing {rosterPage * ROSTER_PAGE_SIZE + 1}–
-                        {Math.min(
-                          (rosterPage + 1) * ROSTER_PAGE_SIZE,
-                          filteredRosterStudents.length,
-                        )}{" "}
-                        of {filteredRosterStudents.length} students
-                      </span>
-                      <div className="flex items-center gap-2">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={rosterPage === 0}
-                          onClick={() => setRosterPage((page) => page - 1)}
-                        >
-                          Previous
-                        </Button>
-                        <span className="min-w-[90px] text-center">
-                          Page {rosterPage + 1} of {rosterTotalPages}
-                        </span>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={rosterPage + 1 >= rosterTotalPages}
-                          onClick={() => setRosterPage((page) => page + 1)}
-                        >
-                          Next
-                        </Button>
-                      </div>
-                    </div>
-                  )}
-                </>
+                <div className="py-4">
+                  <DataTable
+                    columns={rosterColumns}
+                    data={filteredRosterStudents}
+                    emptyTitle="No students found"
+                    emptyDescription="Try a different student number or name."
+                    selection={{
+                      getRowId: (row: any) => row.id,
+                      getRowLabel: (row: any) =>
+                        `${row.last_name}, ${row.first_name}`,
+                      csvName: "section-students",
+                      csvRows: (rows: any[]) => [
+                        [
+                          "Student number",
+                          "Last name",
+                          "First name",
+                          "Middle name",
+                          "Status",
+                        ],
+                        ...rows.map((row) => [
+                          row.student_number,
+                          row.last_name,
+                          row.first_name,
+                          row.middle_name ?? "",
+                          String(row.student_status).replaceAll("_", " "),
+                        ]),
+                      ],
+                    }}
+                  />
+                </div>
               )}
             </div>
 
