@@ -418,7 +418,7 @@ html[data-ui-font-size="extra-large"] {
   }
 }
 
-/* Tables, copied from BMIRMS `index.css` (no batch selection or card mode yet). */
+/* Tables, copied from BMIRMS `index.css` (no batch selection yet). */
 @keyframes float-soft {
   0%,
   100% {
@@ -485,4 +485,20 @@ tr:focus-within > .row-hover-cell {
       box-shadow: -6px 0 6px -6px rgba(0, 0, 0, 0.25);
     }
   }
+}
+
+/* Card view (box under 59rem, see lib/cardTable.ts), copied from BMIRMS: the Actions cell is no
+   longer sticky, so it gets no edge shadow. The header row stays as a bar: only the headings
+   that hold a button stay (the sort headings), 44 px high. Unlayered on purpose, to beat the
+   utilities. */
+@container cards (max-width: 59rem) {
+  .sticky-edge {
+    animation: none;
+    box-shadow: none;
+  }
+  .card-head-cards { display: block; }
+  .card-head-cards tr { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.5rem; padding: 0.25rem 1rem; }
+  .card-head-cards th { display: none; }
+  .card-head-cards th:has(button) { display: flex; align-items: center; gap: 0.5rem; padding: 0; width: auto; min-width: 0; min-height: 2.75rem; }
+  .card-head-cards th button:not([role="checkbox"]) { margin: 0; min-height: 2.75rem; padding-left: 0.5rem; }
 }

@@ -17,13 +17,17 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { cardTable } from "@/lib/cardTable"
 import { type SortValue, useSort } from "@/lib/useSort"
+import { cn } from "@/lib/utils"
 
 // Looks like BMIRMS `DataTable.tsx`: flush table in a card, sticky Actions
-// column, empty state under the table, BMIRMS pagination and click-to-sort
-// headings. A column sorts when it has an `accessorKey` or `accessorFn` and a
-// plain text `header`; set `enableSorting: false` on it to opt out. Actions
-// (no accessor) never sorts.
+// column, empty state under the table, BMIRMS pagination, click-to-sort
+// headings and the card layout on a narrow box (`lib/cardTable.ts`): each cell
+// is labelled with its column's text `header`, the first cell is the card's
+// title line, Actions comes last. A column sorts when it has an `accessorKey`
+// or `accessorFn` and a plain text `header`; set `enableSorting: false` on it
+// to opt out. Actions (no accessor) never sorts.
 type SortableColumn = {
   id?: string
   accessorKey?: unknown
@@ -96,8 +100,11 @@ export function DataTable<TData, TValue>({
 
   return (
     <div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-card">
-      <Table containerClassName="rounded-none border-0">
-        <TableHeader>
+      <Table
+        containerClassName={cn("rounded-none border-0", cardTable.box)}
+        className={cardTable.table}
+      >
+        <TableHeader className={cardTable.head}>
           {table.getHeaderGroups().map((headerGroup) => (
             <TableRow key={headerGroup.id} className="hover:bg-transparent">
               {headerGroup.headers.map((header) => (
@@ -129,21 +136,36 @@ export function DataTable<TData, TValue>({
             </TableRow>
           ))}
         </TableHeader>
-        <TableBody>
+        <TableBody className={cardTable.body}>
           {table.getRowModel().rows.map((row) => (
-            <TableRow key={row.id} className="hover:bg-muted">
-              {row.getVisibleCells().map((cell) => (
-                <TableCell
-                  key={cell.id}
-                  className={
-                    cell.column.id === "actions"
-                      ? "sticky right-0 bg-card row-hover-cell sticky-edge"
-                      : undefined
-                  }
-                >
-                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                </TableCell>
-              ))}
+            <TableRow
+              key={row.id}
+              className={cn("hover:bg-muted", cardTable.row)}
+            >
+              {row.getVisibleCells().map((cell, index) => {
+                const header = cell.column.columnDef.header
+                const label = typeof header === "string" ? header : undefined
+                return (
+                  <TableCell
+                    key={cell.id}
+                    data-label={index === 0 ? undefined : label}
+                    className={
+                      cell.column.id === "actions"
+                        ? cn(
+                            "sticky right-0 bg-card row-hover-cell sticky-edge",
+                            cardTable.actions,
+                          )
+                        : index === 0
+                          ? cardTable.full
+                          : label
+                            ? cardTable.labelled
+                            : cardTable.cell
+                    }
+                  >
+                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                  </TableCell>
+                )
+              })}
             </TableRow>
           ))}
         </TableBody>
