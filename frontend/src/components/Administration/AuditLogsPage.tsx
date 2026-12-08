@@ -8,7 +8,7 @@ export function AuditLogsPage() {
           Audit Logs
         </h1>
       </div>
-      <AuditLogsPanel />
+      <AuditLogsPanel showHeading={false} />
     </div>
   )
 }

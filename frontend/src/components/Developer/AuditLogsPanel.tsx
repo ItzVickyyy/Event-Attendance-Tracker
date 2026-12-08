@@ -71,7 +71,11 @@ async function fetchAuditLogs(
   return (await response.json()) as AuditResponse
 }
 
-export function AuditLogsPanel() {
+export function AuditLogsPanel({
+  showHeading = true,
+}: {
+  showHeading?: boolean
+}) {
   const [actionInput, setActionInput] = useState("")
   const [actionFilter, setActionFilter] = useState("")
   const [resourceInput, setResourceInput] = useState("")
@@ -129,13 +133,15 @@ export function AuditLogsPanel() {
 
   return (
     <section aria-label="Audit logs" className="space-y-3">
-      <div>
-        <h2 className="text-lg font-semibold">Audit logs</h2>
-        <p className="text-sm text-muted-foreground">
-          Authenticated API changes, response outcomes, and request timing.
-          Payloads and credentials are never stored.
-        </p>
-      </div>
+      {showHeading && (
+        <div>
+          <h2 className="text-lg font-semibold">Audit logs</h2>
+          <p className="text-sm text-muted-foreground">
+            Authenticated API changes, response outcomes, and request timing.
+            Payloads and credentials are never stored.
+          </p>
+        </div>
+      )}
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Recent activity</CardTitle>
