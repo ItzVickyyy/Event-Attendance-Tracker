@@ -180,12 +180,12 @@ function Layout() {
         <AppSidebar />
         <SidebarInset className="min-w-0">
           <AppHeader />
-          <main className="relative min-w-0 flex-1 px-3 py-4 sm:px-6 sm:py-6 lg:px-8">
+          <main className="relative min-w-0 flex-1 p-3 sm:p-4 md:p-5">
             <AppBackdrop />
             {/* Keyed by path so each page gets the same soft entrance. */}
             <div
               key={pathname}
-              className="page-enter relative mx-auto w-full max-w-7xl min-w-0"
+              className="page-enter relative mx-auto w-full max-w-[96rem] min-w-0"
             >
               <Outlet />
             </div>

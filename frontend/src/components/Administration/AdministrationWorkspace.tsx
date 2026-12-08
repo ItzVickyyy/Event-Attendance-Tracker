@@ -121,7 +121,7 @@ export function AdministrationWorkspace() {
   })
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-8 pb-8">
+    <div className="w-full space-y-8 pb-8">
       <header className="space-y-2">
         <p className="text-sm font-medium text-muted-foreground">
           Workspace / Administration
