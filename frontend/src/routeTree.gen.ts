@@ -17,6 +17,7 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as LayoutIndexRouteImport } from './routes/_layout/index'
 import { Route as LayoutAccountRouteImport } from './routes/_layout/account'
+import { Route as LayoutActivityLogRouteImport } from './routes/_layout/activity-log'
 import { Route as LayoutAdministrationRouteImport } from './routes/_layout/administration'
 import { Route as LayoutDashboardRouteImport } from './routes/_layout/dashboard'
 import { Route as LayoutDeveloperRouteImport } from './routes/_layout/developer'
@@ -92,6 +93,11 @@ const LayoutIndexRoute = LayoutIndexRouteImport.update({
 const LayoutAccountRoute = LayoutAccountRouteImport.update({
   id: '/account',
   path: '/account',
+  getParentRoute: () => LayoutRoute,
+} as any)
+const LayoutActivityLogRoute = LayoutActivityLogRouteImport.update({
+  id: '/activity-log',
+  path: '/activity-log',
   getParentRoute: () => LayoutRoute,
 } as any)
 const LayoutAdministrationRoute = LayoutAdministrationRouteImport.update({
@@ -301,6 +307,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
   '/account': typeof LayoutAccountRouteWithChildren
+  '/activity-log': typeof LayoutActivityLogRoute
   '/administration': typeof LayoutAdministrationRouteWithChildren
   '/dashboard': typeof LayoutDashboardRoute
   '/developer': typeof LayoutDeveloperRoute
@@ -345,6 +352,7 @@ export interface FileRoutesByTo {
   '/recover-password': typeof RecoverPasswordRoute
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
+  '/activity-log': typeof LayoutActivityLogRoute
   '/dashboard': typeof LayoutDashboardRoute
   '/developer': typeof LayoutDeveloperRoute
   '/events': typeof LayoutEventsRouteWithChildren
@@ -391,6 +399,7 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
   '/_layout/account': typeof LayoutAccountRouteWithChildren
+  '/_layout/activity-log': typeof LayoutActivityLogRoute
   '/_layout/administration': typeof LayoutAdministrationRouteWithChildren
   '/_layout/dashboard': typeof LayoutDashboardRoute
   '/_layout/developer': typeof LayoutDeveloperRoute
@@ -440,6 +449,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/signup'
     | '/account'
+    | '/activity-log'
     | '/administration'
     | '/dashboard'
     | '/developer'
@@ -484,6 +494,7 @@ export interface FileRouteTypes {
     | '/recover-password'
     | '/reset-password'
     | '/signup'
+    | '/activity-log'
     | '/dashboard'
     | '/developer'
     | '/events'
@@ -529,6 +540,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/signup'
     | '/_layout/account'
+    | '/_layout/activity-log'
     | '/_layout/administration'
     | '/_layout/dashboard'
     | '/_layout/developer'
@@ -634,6 +646,13 @@ declare module '@tanstack/react-router' {
       path: '/account'
       fullPath: '/account'
       preLoaderRoute: typeof LayoutAccountRouteImport
+      parentRoute: typeof LayoutRoute
+    }
+    '/_layout/activity-log': {
+      id: '/_layout/activity-log'
+      path: '/activity-log'
+      fullPath: '/activity-log'
+      preLoaderRoute: typeof LayoutActivityLogRouteImport
       parentRoute: typeof LayoutRoute
     }
     '/_layout/administration': {
@@ -1063,6 +1082,7 @@ const LayoutSettingsRouteWithChildren = LayoutSettingsRoute._addFileChildren(
 
 interface LayoutRouteChildren {
   LayoutAccountRoute: typeof LayoutAccountRouteWithChildren
+  LayoutActivityLogRoute: typeof LayoutActivityLogRoute
   LayoutAdministrationRoute: typeof LayoutAdministrationRouteWithChildren
   LayoutDashboardRoute: typeof LayoutDashboardRoute
   LayoutDeveloperRoute: typeof LayoutDeveloperRoute
@@ -1076,6 +1096,7 @@ interface LayoutRouteChildren {
 
 const LayoutRouteChildren: LayoutRouteChildren = {
   LayoutAccountRoute: LayoutAccountRouteWithChildren,
+  LayoutActivityLogRoute: LayoutActivityLogRoute,
   LayoutAdministrationRoute: LayoutAdministrationRouteWithChildren,
   LayoutDashboardRoute: LayoutDashboardRoute,
   LayoutDeveloperRoute: LayoutDeveloperRoute,

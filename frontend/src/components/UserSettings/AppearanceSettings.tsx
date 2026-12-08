@@ -152,10 +152,7 @@ function applyPreferences(preferences: AppearancePreferences) {
     "--primary-foreground",
     "--accent",
     "--accent-foreground",
-    "--sidebar-accent",
-    "--sidebar-accent-foreground",
     "--ring",
-    "--sidebar-primary",
     "--chart-1",
     "--background",
     "--card",
@@ -164,7 +161,6 @@ function applyPreferences(preferences: AppearancePreferences) {
     "--foreground",
     "--card-foreground",
     "--popover-foreground",
-    "--sidebar-foreground",
   ]
 
   for (const variable of colorVariables) {
@@ -182,13 +178,12 @@ function applyPreferences(preferences: AppearancePreferences) {
       `color-mix(in srgb, ${preferences.accent} 18%, var(--background))`,
     )
     style.setProperty("--accent-foreground", "var(--foreground)")
-    style.setProperty(
-      "--sidebar-accent",
-      `color-mix(in srgb, ${preferences.accent} 18%, var(--background))`,
-    )
-    style.setProperty("--sidebar-accent-foreground", "var(--foreground)")
     style.setProperty("--ring", preferences.accent)
-    style.setProperty("--sidebar-primary", preferences.accent)
+    // The sidebar stays dark in every theme: a deep shade of the chosen accent.
+    style.setProperty(
+      "--sidebar",
+      `color-mix(in oklab, ${preferences.accent} 40%, black)`,
+    )
     style.setProperty("--chart-1", preferences.accent)
   }
 
@@ -202,17 +197,12 @@ function applyPreferences(preferences: AppearancePreferences) {
       "--popover",
       `color-mix(in srgb, ${preferences.background} 94%, var(--foreground))`,
     )
-    style.setProperty(
-      "--sidebar",
-      `color-mix(in srgb, ${preferences.background} 98%, var(--foreground))`,
-    )
   }
 
   if (preferences.foreground) {
     style.setProperty("--foreground", preferences.foreground)
     style.setProperty("--card-foreground", preferences.foreground)
     style.setProperty("--popover-foreground", preferences.foreground)
-    style.setProperty("--sidebar-foreground", preferences.foreground)
   }
 
   root.dataset.uiFontSize = preferences.fontSize

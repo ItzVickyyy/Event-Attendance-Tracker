@@ -5,6 +5,7 @@ from app.api.routes import (
     academic_programs,
     academic_registry,
     academic_sections,
+    activity,
     attendance,
     attendance_corrections,
     attendance_sessions,
@@ -31,6 +32,7 @@ from app.core.config import settings
 api_router = APIRouter()
 api_router.include_router(login.router)
 api_router.include_router(developer.router)
+api_router.include_router(activity.router)
 api_router.include_router(users.router)
 api_router.include_router(utils.router)
 api_router.include_router(organizations.router)

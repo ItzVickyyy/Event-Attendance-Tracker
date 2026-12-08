@@ -6,6 +6,7 @@ import {
   ClipboardCheck,
   ClipboardList,
   Gauge,
+  History,
   LayoutDashboard,
   ScanLine,
   ShieldCheck,
@@ -23,6 +24,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar"
 import useAuth from "@/hooks/useAuth"
+import { NAV_BUTTON_CLASS, NAV_LABEL_CLASS } from "./navClasses"
 
 type NavigationItem = {
   title: string
@@ -38,17 +40,9 @@ type NavigationGroup = { title: string; items: NavigationItem[] }
 const navigationGroups: NavigationGroup[] = [
   {
     title: "Workspace",
-    items: [{ title: "Dashboard", path: "/dashboard", icon: LayoutDashboard }],
-  },
-  {
-    title: "Developer",
     items: [
-      {
-        title: "System Dashboard",
-        path: "/developer",
-        icon: Gauge,
-        developerOnly: true,
-      },
+      { title: "Dashboard", path: "/dashboard", icon: LayoutDashboard },
+      { title: "Activity Log", path: "/activity-log", icon: History },
     ],
   },
   {
@@ -81,6 +75,17 @@ const navigationGroups: NavigationGroup[] = [
         path: "/administration/audit-logs",
         icon: Activity,
         superAdminOrDeveloper: true,
+      },
+    ],
+  },
+  {
+    title: "Developer",
+    items: [
+      {
+        title: "System Dashboard",
+        path: "/developer",
+        icon: Gauge,
+        developerOnly: true,
       },
     ],
   },
@@ -154,10 +159,10 @@ export function ReconstructionNavigation() {
     .filter((group) => group.items.length > 0)
 
   return (
-    <nav aria-label="Primary navigation" className="space-y-1">
+    <nav aria-label="Primary navigation" className="flex flex-col gap-1">
       {groups.map((group) => (
         <SidebarGroup key={group.title}>
-          <SidebarGroupLabel className="px-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          <SidebarGroupLabel className="px-2 text-[10px] font-semibold uppercase tracking-wider text-sidebar-foreground/55">
             {group.title}
           </SidebarGroupLabel>
           <SidebarGroupContent>
@@ -170,7 +175,7 @@ export function ReconstructionNavigation() {
                       pathname.startsWith(`${item.path}/`)
                 const title =
                   item.path === "/sections" && !classRep
-                    ? "Sections & Students"
+                    ? "Sections and Students"
                     : item.title
                 return (
                   <SidebarMenuItem key={item.path}>
@@ -178,7 +183,7 @@ export function ReconstructionNavigation() {
                       asChild
                       isActive={isActive}
                       tooltip={title}
-                      className="min-h-10"
+                      className={NAV_BUTTON_CLASS}
                     >
                       <RouterLink
                         to={item.path}
@@ -186,7 +191,7 @@ export function ReconstructionNavigation() {
                         aria-current={isActive ? "page" : undefined}
                       >
                         <item.icon aria-hidden="true" />
-                        <span>{title}</span>
+                        <span className={NAV_LABEL_CLASS}>{title}</span>
                       </RouterLink>
                     </SidebarMenuButton>
                   </SidebarMenuItem>

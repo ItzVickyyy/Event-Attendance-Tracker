@@ -255,7 +255,8 @@ test("Academic year selector stays open after changing the selected year", async
   page,
 }) => {
   await page.goto("/dashboard")
-  await page.getByRole("button", { name: /Academic Year:/ }).click()
+  await page.getByTestId("user-menu").click()
+  await page.getByRole("menuitem", { name: /Academic Year:/ }).click()
   const years = page.getByRole("menuitemradio")
   const count = await years.count()
   test.skip(count < 2, "At least two academic years are required")

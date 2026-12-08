@@ -343,6 +343,50 @@ export type AcademicYearsPublic = {
 };
 
 /**
+ * ActivityEntry
+ */
+export type ActivityEntry = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Actor Name
+     */
+    actor_name: string | null;
+    /**
+     * Method
+     */
+    method: string;
+    /**
+     * Resource
+     */
+    resource: string;
+    /**
+     * Outcome
+     */
+    outcome: string;
+    /**
+     * Occurred At
+     */
+    occurred_at: string;
+};
+
+/**
+ * ActivityResponse
+ */
+export type ActivityResponse = {
+    /**
+     * Data
+     */
+    data: Array<ActivityEntry>;
+    /**
+     * Count
+     */
+    count: number;
+};
+
+/**
  * AttendanceCorrectionCreate
  */
 export type AttendanceCorrectionCreate = {
@@ -948,82 +992,6 @@ export type AttendeesPublic = {
 };
 
 /**
- * AuditLogEntry
- */
-export type AuditLogEntry = {
-    /**
-     * Id
-     */
-    id: string;
-    /**
-     * Actor User Id
-     */
-    actor_user_id: string | null;
-    /**
-     * Actor Name
-     */
-    actor_name: string | null;
-    /**
-     * Action
-     */
-    action: string;
-    /**
-     * Resource
-     */
-    resource: string;
-    /**
-     * Method
-     */
-    method: string;
-    /**
-     * Path
-     */
-    path: string;
-    /**
-     * Request Id
-     */
-    request_id: string | null;
-    /**
-     * Status Code
-     */
-    status_code: number;
-    /**
-     * Outcome
-     */
-    outcome: string;
-    /**
-     * Duration Ms
-     */
-    duration_ms: number;
-    /**
-     * Occurred At
-     */
-    occurred_at: string;
-};
-
-/**
- * AuditLogResponse
- */
-export type AuditLogResponse = {
-    /**
-     * Data
-     */
-    data: Array<AuditLogEntry>;
-    /**
-     * Count
-     */
-    count: number;
-    /**
-     * Limit
-     */
-    limit: number;
-    /**
-     * Offset
-     */
-    offset: number;
-};
-
-/**
  * Body_import-batches-upload_import_batch_workbook
  */
 export type Body_import_batches_upload_import_batch_workbook = {
@@ -1111,86 +1079,6 @@ export type ClassRepresentativeCreate = {
  * CredentialType
  */
 export type CredentialType = 'nfc' | 'qr';
-
-/**
- * DeveloperDiagnosticsResponse
- */
-export type DeveloperDiagnosticsResponse = {
-    /**
-     * Database Engine
-     */
-    database_engine: string;
-    /**
-     * Total Users
-     */
-    total_users: number;
-    /**
-     * Total Events
-     */
-    total_events: number;
-    /**
-     * Total Students
-     */
-    total_students: number;
-    /**
-     * Total Sections
-     */
-    total_sections: number;
-    /**
-     * Total Attendance Records
-     */
-    total_attendance_records: number;
-    /**
-     * Total Attendance Sessions
-     */
-    total_attendance_sessions: number;
-    /**
-     * Server Time Utc
-     */
-    server_time_utc: string;
-};
-
-/**
- * DeveloperHealthResponse
- */
-export type DeveloperHealthResponse = {
-    /**
-     * Status
-     */
-    status: string;
-    /**
-     * Database Status
-     */
-    database_status: string;
-    /**
-     * Database Latency Ms
-     */
-    database_latency_ms: number;
-    /**
-     * Server Time Utc
-     */
-    server_time_utc: string;
-    /**
-     * Environment
-     */
-    environment: string;
-    /**
-     * Application Version
-     */
-    application_version: string;
-    /**
-     * Python Version
-     */
-    python_version: string;
-    /**
-     * Fastapi Version
-     */
-    fastapi_version: string;
-    /**
-     * Platform System
-     */
-    platform_system: string;
-};
 
 /**
  * EventCreate
@@ -3046,103 +2934,47 @@ export type loginRecoverPasswordHtmlContentResponses = {
 
 export type loginRecoverPasswordHtmlContentResponse = loginRecoverPasswordHtmlContentResponses[keyof loginRecoverPasswordHtmlContentResponses];
 
-export type developerReadSystemHealthData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/v1/developer/health';
-};
-
-export type developerReadSystemHealthResponses = {
-    /**
-     * Successful Response
-     */
-    200: DeveloperHealthResponse;
-};
-
-export type developerReadSystemHealthResponse = developerReadSystemHealthResponses[keyof developerReadSystemHealthResponses];
-
-export type developerReadSystemDiagnosticsData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/v1/developer/diagnostics';
-};
-
-export type developerReadSystemDiagnosticsResponses = {
-    /**
-     * Successful Response
-     */
-    200: DeveloperDiagnosticsResponse;
-};
-
-export type developerReadSystemDiagnosticsResponse = developerReadSystemDiagnosticsResponses[keyof developerReadSystemDiagnosticsResponses];
-
-export type developerReadAuditLogsData = {
+export type activityReadActivityData = {
     body?: never;
     path?: never;
     query?: {
+        /**
+         * Skip
+         */
+        skip?: number;
         /**
          * Limit
          */
         limit?: number;
         /**
-         * Offset
-         */
-        offset?: number;
-        /**
-         * Action
-         */
-        action?: string | null;
-        /**
          * Outcome
          */
-        outcome?: string | null;
+        outcome?: 'success' | 'failure' | null;
         /**
-         * Actor User Id
+         * Others Only
          */
-        actor_user_id?: string | null;
-        /**
-         * Resource
-         */
-        resource?: string | null;
-        /**
-         * Request Id
-         */
-        request_id?: string | null;
-        /**
-         * Status Code
-         */
-        status_code?: number | null;
-        /**
-         * Start At
-         */
-        start_at?: string | null;
-        /**
-         * End At
-         */
-        end_at?: string | null;
+        others_only?: boolean;
     };
-    url: '/api/v1/developer/audit-logs';
+    url: '/api/v1/activity/';
 };
 
-export type developerReadAuditLogsErrors = {
+export type activityReadActivityErrors = {
     /**
      * Validation Error
      */
     422: HTTPValidationError;
 };
 
-export type developerReadAuditLogsError = developerReadAuditLogsErrors[keyof developerReadAuditLogsErrors];
+export type activityReadActivityError = activityReadActivityErrors[keyof activityReadActivityErrors];
 
-export type developerReadAuditLogsResponses = {
+export type activityReadActivityResponses = {
     /**
      * Successful Response
      */
-    200: AuditLogResponse;
+    200: ActivityResponse;
 };
 
-export type developerReadAuditLogsResponse = developerReadAuditLogsResponses[keyof developerReadAuditLogsResponses];
+export type activityReadActivityResponse = activityReadActivityResponses[keyof activityReadActivityResponses];
 
 export type usersReadUsersData = {
     body?: never;

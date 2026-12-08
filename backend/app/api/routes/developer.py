@@ -2,6 +2,7 @@ import os
 import platform
 import sys
 import time
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
@@ -9,7 +10,7 @@ from uuid import UUID
 import fastapi
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
-from sqlmodel import col, func, select, text
+from sqlmodel import Session, col, func, select, text
 
 from app.api.deps import CurrentUser, SessionDep, require_developer
 from app.core.config import settings
@@ -27,18 +28,39 @@ from app.models import (
 router = APIRouter(prefix="/developer", tags=["developer"])
 
 
+def can_read_all_activity(user: User) -> bool:
+    """Administrators and the separate Developer capability see everyone's actions."""
+    return bool(
+        user.is_superuser
+        or user.role in (UserRole.super_admin, UserRole.admin)
+        or user.is_developer
+    )
+
+
 def require_audit_log_access(current_user: CurrentUser) -> User:
     """Restrict audit history to administrators and the separate technical Developer capability."""
-    if (
-        current_user.is_superuser
-        or current_user.role in (UserRole.super_admin, UserRole.admin)
-        or current_user.is_developer
-    ):
+    if can_read_all_activity(current_user):
         return current_user
     raise HTTPException(
         status_code=status.HTTP_403_FORBIDDEN,
         detail="Administrator or Developer access is required for audit logs",
     )
+
+
+def read_actor_names(session: Session, rows: Sequence[AuditLog]) -> dict[UUID, str]:
+    actor_ids = {row.actor_user_id for row in rows if row.actor_user_id}
+    if not actor_ids:
+        return {}
+    actors = session.exec(select(User).where(col(User.id).in_(actor_ids))).all()
+    return {
+        actor.id: (
+            " ".join(
+                part for part in (actor.first_name, actor.last_name) if part
+            ).strip()
+            or str(actor.email)
+        )
+        for actor in actors
+    }
 
 
 class DeveloperHealthResponse(BaseModel):
@@ -196,21 +218,7 @@ def read_audit_logs(
         query.order_by(col(AuditLog.occurred_at).desc()).offset(offset).limit(limit)
     ).all()
     count = session.exec(count_query).one()
-    actor_ids = {row.actor_user_id for row in rows if row.actor_user_id}
-    actors = (
-        session.exec(select(User).where(col(User.id).in_(actor_ids))).all()
-        if actor_ids
-        else []
-    )
-    actor_names = {
-        actor.id: (
-            " ".join(
-                part for part in (actor.first_name, actor.last_name) if part
-            ).strip()
-            or str(actor.email)
-        )
-        for actor in actors
-    }
+    actor_names = read_actor_names(session, rows)
 
     return AuditLogResponse(
         data=[

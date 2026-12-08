@@ -1,26 +1,22 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { createFileRoute, Outlet, redirect } from "@tanstack/react-router"
+import { useQueryClient } from "@tanstack/react-query"
 import {
-  CalendarDays,
-  Check,
-  Eye,
-  EyeOff,
-  KeyRound,
-  Moon,
-  ShieldAlert,
-  Sun,
-} from "lucide-react"
+  createFileRoute,
+  Outlet,
+  redirect,
+  useRouterState,
+} from "@tanstack/react-router"
+import { Eye, EyeOff, KeyRound, ShieldAlert } from "lucide-react"
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
 import { UsersService } from "@/client"
 import { AccountModal } from "@/components/Account/AccountModal"
+import { AppBackdrop } from "@/components/Common/AppBackdrop"
 import { Footer } from "@/components/Common/Footer"
+import { AppHeader } from "@/components/Layout/AppHeader"
 import AppSidebar from "@/components/Sidebar/AppSidebar"
-import { useTheme } from "@/components/theme-provider"
 import {
   AppearancePreferencesInitializer,
   AppearanceSettings,
-  persistAccountAppearanceTheme,
 } from "@/components/UserSettings/AppearanceSettings"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -32,27 +28,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import {
-  SidebarInset,
-  SidebarProvider,
-  SidebarTrigger,
-} from "@/components/ui/sidebar"
-import {
-  AcademicYearProvider,
-  useAcademicYear,
-} from "@/context/AcademicYearContext"
+import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
+import { AcademicYearProvider } from "@/context/AcademicYearContext"
 import useAuth, { isLoggedIn } from "@/hooks/useAuth"
 
 export const Route = createFileRoute("/_layout")({
@@ -110,6 +89,7 @@ export const Route = createFileRoute("/_layout")({
     const allowedDeveloperPath =
       path.startsWith("/developer") ||
       path.startsWith("/account") ||
+      path.startsWith("/activity-log") ||
       path.startsWith("/administration/audit-logs")
 
     if (isIsolatedDeveloper && !allowedDeveloperPath) {
@@ -118,119 +98,11 @@ export const Route = createFileRoute("/_layout")({
   },
 })
 
-function AcademicYearSelector() {
-  const {
-    academicYears,
-    activeAcademicYear,
-    currentAcademicYear,
-    setActiveAcademicYearId,
-    isLoading,
-  } = useAcademicYear()
-  const { user } = useAuth()
-  const queryClient = useQueryClient()
-  const setDefaultMutation = useMutation({
-    mutationFn: async () => {
-      if (!activeAcademicYear) throw new Error("Select an academic year first")
-      const token = localStorage.getItem("access_token")
-      const response = await fetch(
-        `${import.meta.env.VITE_API_URL ?? ""}/api/v1/academic-registry/academic-years/${activeAcademicYear.id}/set-current`,
-        {
-          method: "POST",
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
-        },
-      )
-      if (!response.ok) {
-        const body = await response.json().catch(() => null)
-        throw new Error(
-          body?.detail ?? "Unable to change the default academic year",
-        )
-      }
-      return response.json()
-    },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: ["academicYears", "global"],
-      })
-      void queryClient.invalidateQueries({
-        queryKey: ["academicYears", "section-registry"],
-      })
-    },
-  })
-
-  return (
-    <div className="ml-auto">
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="min-h-10 min-w-10"
-            aria-label={
-              activeAcademicYear
-                ? `Academic Year: ${activeAcademicYear.label}`
-                : "Academic Year"
-            }
-            title={
-              activeAcademicYear
-                ? `Academic Year: ${activeAcademicYear.label}`
-                : "Academic Year"
-            }
-            disabled={isLoading || academicYears.length === 0}
-          >
-            <CalendarDays className="size-5" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-56">
-          <DropdownMenuLabel>Academic Year</DropdownMenuLabel>
-          <DropdownMenuRadioGroup
-            value={activeAcademicYear?.id ?? ""}
-            onValueChange={
-              user?.role === "class_representative"
-                ? undefined
-                : setActiveAcademicYearId
-            }
-          >
-            {academicYears.map((year) => (
-              <DropdownMenuRadioItem
-                key={year.id}
-                value={year.id}
-                onSelect={(event) => event.preventDefault()}
-              >
-                {year.label}
-                {year.id === currentAcademicYear?.id && (
-                  <span className="ml-auto text-xs text-muted-foreground">
-                    Default
-                  </span>
-                )}
-              </DropdownMenuRadioItem>
-            ))}
-          </DropdownMenuRadioGroup>
-          {user?.role === "super_admin" &&
-            activeAcademicYear &&
-            activeAcademicYear.id !== currentAcademicYear?.id && (
-              <>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  disabled={setDefaultMutation.isPending}
-                  onSelect={(event) => {
-                    event.preventDefault()
-                    setDefaultMutation.mutate()
-                  }}
-                >
-                  <Check className="size-4" />
-                  Make {activeAcademicYear.label} default
-                </DropdownMenuItem>
-              </>
-            )}
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </div>
-  )
-}
 function Layout() {
   const { user } = useAuth()
-  const { resolvedTheme, setTheme } = useTheme()
+  const pathname = useRouterState({
+    select: (state) => (state.resolvedLocation ?? state.location).pathname,
+  })
   const queryClient = useQueryClient()
   const mustChangePassword = Boolean((user as any)?.must_change_password)
   const [accountModalOpen, setAccountModalOpen] = useState(false)
@@ -307,50 +179,14 @@ function Layout() {
       <SidebarProvider>
         <AppSidebar />
         <SidebarInset className="min-w-0">
-          <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-3 border-b bg-background/95 px-3 backdrop-blur supports-[backdrop-filter]:bg-background/80 sm:px-4">
-            <SidebarTrigger
-              className="-ml-1 min-h-10 min-w-10"
-              aria-label="Toggle navigation"
-            />
-            <div className="hidden truncate text-sm text-muted-foreground sm:block">
-              Event Attendance Tracker
-            </div>
-            {user?.role !== "class_representative" &&
-              (!user?.is_developer ||
-                user?.is_superuser ||
-                user?.role === "admin" ||
-                user?.role === "super_admin") && <AcademicYearSelector />}
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="min-h-10 min-w-10"
-              data-testid="top-nav-theme-toggle"
-              aria-label={
-                resolvedTheme === "dark"
-                  ? "Switch to light mode"
-                  : "Switch to dark mode"
-              }
-              title={
-                resolvedTheme === "dark"
-                  ? "Switch to light mode"
-                  : "Switch to dark mode"
-              }
-              onClick={() => {
-                const nextTheme = resolvedTheme === "dark" ? "light" : "dark"
-                setTheme(nextTheme)
-                persistAccountAppearanceTheme(nextTheme, user?.id)
-              }}
+          <AppHeader />
+          <main className="relative min-w-0 flex-1 px-3 py-4 sm:px-6 sm:py-6 lg:px-8">
+            <AppBackdrop />
+            {/* Keyed by path so each page gets the same soft entrance. */}
+            <div
+              key={pathname}
+              className="page-enter relative mx-auto w-full max-w-7xl min-w-0"
             >
-              {resolvedTheme === "dark" ? (
-                <Sun className="size-5" />
-              ) : (
-                <Moon className="size-5" />
-              )}
-            </Button>
-          </header>
-          <main className="min-w-0 flex-1 px-3 py-4 sm:px-6 sm:py-6 lg:px-8">
-            <div className="mx-auto w-full max-w-7xl min-w-0">
               <Outlet />
             </div>
           </main>
