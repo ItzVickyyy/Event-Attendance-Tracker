@@ -30,15 +30,19 @@ export function Footer() {
     if (!open) setPopup(null)
   }
 
+  // From lg the height is 3.0625rem, the sidebar's "Get help" footer (border + p-2 + h-8 button + p-2), so the two top lines meet.
   return (
-    <footer className="border-t px-4 py-4 sm:px-6">
-      <div className="flex flex-col gap-2 text-center sm:flex-row sm:items-center sm:justify-between sm:text-left">
-        <p className="text-sm text-muted-foreground">
+    <footer className="border-t px-4 py-4 sm:px-6 lg:flex lg:h-[3.0625rem] lg:items-center lg:py-0">
+      <div className="flex flex-col gap-2 text-center sm:flex-row sm:items-center sm:justify-between sm:text-left lg:w-full">
+        <p
+          className="min-w-0 text-sm text-muted-foreground lg:truncate"
+          title={`© ${currentYear} ${SITE.brandName}, ${SITE.location}`}
+        >
           © {currentYear} {SITE.brandName}, {SITE.location}
         </p>
         <nav
           aria-label="Footer"
-          className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 sm:justify-end"
+          className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 sm:justify-end lg:shrink-0 lg:flex-nowrap"
         >
           <span
             className="text-sm text-muted-foreground"
