@@ -27,7 +27,7 @@ export function FullscreenButton() {
       data-testid="fullscreen-button"
       variant="outline"
       size="icon"
-      className="border-border bg-background/80 shadow-sm backdrop-blur"
+      className="size-11 border-border bg-background/80 shadow-sm backdrop-blur"
       aria-label={label}
       title={label}
       onClick={() => {

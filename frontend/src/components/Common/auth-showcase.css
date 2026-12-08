@@ -1,11 +1,11 @@
 /* Left panel of the sign-in pages: slideshow with sample cards and check-ins.
    The global reduced-motion rule in index.css already shortens these animations. */
 
-/* Every colour on the left panel is built from one hue (the app's teal primary, 183), so the
-   panel matches the Log In button and links. Change --sc-h to recolour the whole panel. */
+/* Every colour on the left panel is built from one hue, the council seal's maroon (25.8), so the
+   panel matches the Sign in button and links. Change --sc-h to recolour the whole panel. */
 .showcase {
-  --sc-h: var(--accent-hue, 183);
-  --sc-c: var(--accent-chroma, 1);
+  --sc-h: 25.8;
+  --sc-c: 1;
   --sc-deep: oklch(0.15 calc(0.05 * var(--sc-c)) var(--sc-h));
   --sc-base: oklch(0.2 calc(0.07 * var(--sc-c)) var(--sc-h));
   --sc-mid: oklch(0.3 calc(0.1 * var(--sc-c)) var(--sc-h));
@@ -306,7 +306,9 @@
   pointer-events: none;
 }
 
-/* Big emblem behind the opening slide, where a photo would otherwise sit. Pure decoration. */
+/* Big emblem behind every slide, where BMIRMS shows its hall photo. Pure decoration. It is
+   sharp on the opening slide and softened on the others. The zoom uses the `scale` property so the
+   centring `transform` is not replaced. */
 .showcase-emblem {
   position: absolute;
   right: -7cqw;
@@ -318,6 +320,28 @@
   opacity: 0.08;
   transform: translateY(-50%);
   pointer-events: none;
+}
+
+.is-active .showcase-emblem {
+  animation: showcase-zoom 14s ease-out forwards;
+}
+
+.showcase-emblem-dim {
+  filter: blur(6px) saturate(0.8);
+  scale: 1.08;
+}
+
+.is-active .showcase-emblem-dim {
+  animation: none;
+}
+
+@keyframes showcase-zoom {
+  from {
+    scale: 1;
+  }
+  to {
+    scale: 1.07;
+  }
 }
 
 /* About slide: what the system does, as small cards on the right. */
@@ -482,4 +506,38 @@
   .showcase-head {
     top: 2rem;
   }
+}
+
+/* Sign-in animation (lib/sealReveal.ts): a copy of the seal moves to the middle, grows over the
+   whole screen and fades away on the app. It is added to <body>, so it is not inside .showcase
+   and uses the app's own colours: the end colour is --background, light or dark. */
+.seal-reveal {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000; /* above dialogs; below nothing, and removed by a timer in any case */
+  overflow: hidden;
+}
+
+.seal-reveal-disc {
+  position: absolute;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: oklch(1 0 0 / 0.95);
+  box-shadow: 0 0.5rem 1.5rem oklch(0 0 0 / 0.25);
+}
+
+/* The council logo is a bulb with a gear, not a circle, so it needs room inside the disc. */
+.seal-reveal-disc img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 11%;
+  object-fit: contain;
+}
+
+.seal-reveal-fill {
+  position: absolute;
+  inset: 0;
+  background: var(--background);
+  opacity: 0;
 }

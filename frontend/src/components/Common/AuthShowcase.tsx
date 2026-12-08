@@ -52,7 +52,7 @@ function MethodArt({ id }: { id: (typeof METHODS)[number]["id"] }) {
         value="SAMPLE-0001"
         size={112}
         marginSize={0}
-        fgColor="oklch(0.27 0.08 183)"
+        fgColor="oklch(0.27 0.08 25.8)"
         bgColor="transparent"
         aria-hidden="true"
       />
@@ -60,18 +60,18 @@ function MethodArt({ id }: { id: (typeof METHODS)[number]["id"] }) {
   }
   if (id === "nfc") {
     return (
-      <span className="grid size-28 place-items-center rounded-full bg-[oklch(0.94_0.03_183)] text-[oklch(0.34_0.1_183)]">
+      <span className="grid size-28 place-items-center rounded-full bg-[oklch(0.94_0.03_25.8)] text-[oklch(0.34_0.1_25.8)]">
         <Nfc aria-hidden="true" className="size-14" />
       </span>
     )
   }
   return (
     <div className="w-full max-w-[13rem] text-left">
-      <div className="flex items-center gap-2 rounded-lg border border-[oklch(0.86_0.02_183)] px-3 py-2 text-xs text-[oklch(0.42_0.04_183)]">
+      <div className="flex items-center gap-2 rounded-lg border border-[oklch(0.86_0.02_25.8)] px-3 py-2 text-xs text-[oklch(0.42_0.04_25.8)]">
         <Search aria-hidden="true" className="size-3.5" />
         Santos
       </div>
-      <div className="mt-2 rounded-lg bg-[oklch(0.94_0.03_183)] px-3 py-2 text-xs font-medium text-[oklch(0.27_0.08_183)]">
+      <div className="mt-2 rounded-lg bg-[oklch(0.94_0.03_25.8)] px-3 py-2 text-xs font-medium text-[oklch(0.27_0.08_25.8)]">
         Maria Santos · BSIT 2-B
       </div>
     </div>
@@ -252,14 +252,17 @@ export function AuthShowcase() {
           data-slide={s.id}
           className={cn("showcase-slide", i === index && "is-active")}
         >
-          {s.id === "hall" ? (
-            <img
-              src={EMBLEM}
-              alt=""
-              draggable={false}
-              className="showcase-emblem"
-            />
-          ) : null}
+          {/* The council emblem sits behind every slide (sharp on the opening one, softened on the
+              others), where BMIRMS shows the hall photo. Pure decoration. */}
+          <img
+            src={EMBLEM}
+            alt=""
+            draggable={false}
+            className={cn(
+              "showcase-emblem",
+              s.id !== "hall" && "showcase-emblem-dim",
+            )}
+          />
           <div className="showcase-shade" />
           {s.art ? <div className="showcase-art">{s.art}</div> : null}
           <div
@@ -288,6 +291,7 @@ export function AuthShowcase() {
         <img
           src={LOGO}
           alt=""
+          data-auth-seal=""
           className="size-[4.5rem] rounded-full bg-white/95 object-contain p-2 shadow-lg"
         />
         <div className="leading-tight">

@@ -1,3 +1,4 @@
+import { execSync } from "node:child_process"
 import fs from "node:fs"
 import path from "node:path"
 import tailwindcss from "@tailwindcss/vite"
@@ -17,8 +18,30 @@ const httpsOptions =
       }
     : undefined
 
+const pkg = JSON.parse(
+  fs.readFileSync(path.resolve(import.meta.dirname, "package.json"), "utf-8"),
+) as { version: string }
+
+// The Docker build has no .git folder, so the commit is "unknown" there.
+const commit = (() => {
+  try {
+    return execSync("git rev-parse --short HEAD", {
+      stdio: ["ignore", "pipe", "ignore"],
+    })
+      .toString()
+      .trim()
+  } catch {
+    return "unknown"
+  }
+})()
+
 // https://vitejs.dev/config/
 export default defineConfig({
+  define: {
+    __APP_VERSION__: JSON.stringify(pkg.version),
+    __BUILD_DATE__: JSON.stringify(new Date().toISOString().slice(0, 10)),
+    __APP_COMMIT__: JSON.stringify(commit || "unknown"),
+  },
   build: {
     outDir: "../backend/app/frontend",
     emptyOutDir: true,

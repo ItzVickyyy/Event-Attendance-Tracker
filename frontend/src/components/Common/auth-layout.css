@@ -12,6 +12,64 @@
   }
 }
 
+@keyframes auth-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -14px, 0);
+  }
+}
+
+@keyframes auth-wave {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes auth-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes auth-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.05);
+    opacity: 0.6;
+  }
+}
+
+@keyframes auth-bubble {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.7);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(var(--sway, 20px), -95vh, 0) scale(1.1);
+    opacity: 0;
+  }
+}
+
+@keyframes auth-drift {
+  0%,
+  100% {
+    background-position: 0% 0%;
+  }
+  50% {
+    background-position: 100% 100%;
+  }
+}
+
 /* Staggered entrance: set --rise-delay on each element. `backwards` keeps no
    transform behind afterwards. */
 .auth-rise {
@@ -19,7 +77,25 @@
   animation-delay: var(--rise-delay, 0ms);
 }
 
-/* Log In button: a soft light sweeps across it on hover. */
+.auth-float {
+  animation: auth-float 9s ease-in-out infinite;
+}
+
+/* The wave art is twice as wide as the panel and slides by half its width,
+   so the loop never shows a seam. */
+.auth-wave {
+  animation: auth-wave 24s linear infinite;
+}
+
+.auth-spin {
+  animation: auth-spin 70s linear infinite;
+}
+
+.auth-breathe {
+  animation: auth-breathe 7s ease-in-out infinite;
+}
+
+/* Sign in button: a soft light sweeps across it on hover. */
 .auth-cta {
   position: relative;
   overflow: hidden;
@@ -44,4 +120,52 @@
     transform: translateX(120%);
     transition: transform 700ms ease;
   }
+}
+
+/* Bubbles start hidden, so with "reduce motion" on they simply do not show. */
+.auth-bubble {
+  opacity: 0;
+  animation: auth-bubble var(--dur, 16s) ease-in infinite;
+  animation-delay: var(--wait, 0s);
+}
+
+/* The sky gradient slowly drifts. */
+.auth-drift {
+  animation: auth-drift 20s ease-in-out infinite;
+}
+
+/* The sign-in form block fades in a little as the page opens (AuthLayout). */
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.page-enter {
+  animation: page-enter 200ms ease-out backwards;
+}
+
+/* "Remember password" tick: pops in when the box is ticked. Applied only inside .auth-check so the
+   shared Checkbox is not changed. */
+@keyframes check-pop {
+  0% {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.15);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.auth-check [data-slot="checkbox-indicator"] svg {
+  animation: check-pop 520ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
 }
