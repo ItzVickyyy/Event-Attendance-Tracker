@@ -164,42 +164,60 @@ export function DataTable<TData, TValue>({
   const shownPageSize = manual ? manual.pageSize : pageSize
   const total = manual ? manual.total : data.length
 
+  // The ticked-rows tools sit inline in the header band's filter row (or its
+  // title row), as in BMIRMS, so ticking a row adds no row of its own.
+  const selectionTools = (reserveLine: true | "sm" | "always") =>
+    selection && !state ? (
+      <SelectionBar
+        inline
+        reserveLine={reserveLine}
+        count={pick.count}
+        onClear={pick.clear}
+        csvName={selection.csvName}
+        csvRows={() => selection.csvRows(pick.pick(data))}
+      />
+    ) : null
+
   return (
     <div className="flex min-w-0 flex-col overflow-hidden rounded-xl border bg-card shadow-sm">
       {title || filters ? (
         <div className="flex flex-col gap-3 border-b p-4 sm:p-5">
           {title ? (
-            <div className="flex items-center gap-3">
-              {Icon ? (
-                <div className="rounded-lg bg-brand/10 p-2.5 text-brand">
-                  <Icon className="size-5" aria-hidden="true" />
-                </div>
-              ) : null}
-              <div>
-                <h2 className="font-semibold tracking-tight">{title}</h2>
-                {description ? (
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {description}
-                  </p>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              <div className="flex items-center gap-3">
+                {Icon ? (
+                  <div className="rounded-lg bg-brand/10 p-2.5 text-brand">
+                    <Icon className="size-5" aria-hidden="true" />
+                  </div>
                 ) : null}
+                <div>
+                  <h2 className="font-semibold tracking-tight">{title}</h2>
+                  {description ? (
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      {description}
+                    </p>
+                  ) : null}
+                </div>
               </div>
+              {!filters ? selectionTools("sm") : null}
             </div>
           ) : null}
-          {filters}
+          {filters ? (
+            <div className="flex flex-col gap-3 min-[1400px]:flex-row min-[1400px]:items-end">
+              <div className="min-w-0 min-[1400px]:flex-1">{filters}</div>
+              {selectionTools(true)}
+            </div>
+          ) : null}
+        </div>
+      ) : selection && !state ? (
+        <div className="flex border-b px-4 py-2 sm:px-5">
+          {selectionTools("always")}
         </div>
       ) : null}
       {state ? (
         state
       ) : (
         <>
-          {selection ? (
-            <SelectionBar
-              count={pick.count}
-              onClear={pick.clear}
-              csvName={selection.csvName}
-              csvRows={() => selection.csvRows(pick.pick(data))}
-            />
-          ) : null}
           <Table
             containerClassName={cn("rounded-none border-0", cardTable.box)}
             className={cardTable.table}

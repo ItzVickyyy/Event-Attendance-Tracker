@@ -78,28 +78,47 @@ function SelectionCount({ count }: { count: number }) {
   )
 }
 
+// Tailwind needs whole class names. `true` is the BMIRMS 318 rule: the spare
+// line is hidden from 1400 px, where the tools sit in the filter row.
+const HIDE_FROM: Record<string, string> = {
+  true: "min-[1400px]:hidden",
+  sm: "sm:hidden",
+  lg: "lg:hidden",
+  xl: "xl:hidden",
+  always: "",
+}
+
 /**
- * The strip above the table. With nothing ticked it keeps its height and shows
- * the hint, so ticking a row never moves the table; with rows ticked it shows
- * Export (green), Print (violet) and Clear.
+ * Tools for the ticked rows: Export (green), Print (violet) and Clear, copied
+ * from BMIRMS. `inline` puts them in the table's filter row (or the card
+ * header), where they slide in from the right instead of adding a row. Nothing
+ * is drawn at count 0, except with `reserveLine`: a short hint line kept where
+ * the tools wrap onto their own line, so ticking a row never moves the table.
+ * `reserveLine` is `true` (hidden from 1400 px), `"sm"`, `"lg"`, `"xl"` (hidden
+ * from that width) or `"always"`.
  */
 export function SelectionBar({
   count,
   onClear,
   csvName,
   csvRows,
+  inline = false,
+  reserveLine = false,
 }: {
   count: number
   onClear: () => void
   /** File name for Export; the extension is replaced by `.csv`. */
   csvName: string
   csvRows: () => SelectionCell[][]
+  inline?: boolean
+  reserveLine?: boolean | "always" | "sm" | "lg" | "xl"
 }) {
   if (count === 0) {
+    if (!(inline && reserveLine)) return null
     return (
       <p
         data-testid="selection-slot"
-        className="flex min-h-14 items-center border-b px-4 text-sm text-muted-foreground sm:px-5"
+        className={`flex min-h-11 items-center px-2 text-sm text-muted-foreground ${HIDE_FROM[String(reserveLine)] ?? ""}`}
       >
         Tick rows to export or print them.
       </p>
@@ -111,7 +130,11 @@ export function SelectionBar({
       <section
         data-testid="selection-bar"
         aria-label="Selected rows"
-        className="selection-bar animate-selection-in flex min-h-14 flex-wrap items-center gap-2 border-b bg-brand/5 px-4 py-1 text-sm sm:px-5"
+        className={
+          inline
+            ? "selection-bar animate-selection-in -my-0.5 flex min-h-12 w-full flex-wrap items-center gap-2 rounded-lg bg-brand/5 px-2 py-0.5 text-sm sm:ml-auto sm:w-auto sm:shrink-0 sm:flex-nowrap sm:gap-1 sm:whitespace-nowrap"
+            : "selection-bar flex flex-wrap items-center gap-x-3 gap-y-2 border-b bg-brand/5 px-4 py-2 text-sm sm:px-5"
+        }
       >
         <Button
           type="button"

@@ -585,11 +585,22 @@ tr:focus-within > .row-hover-cell {
   }
 }
 
-/* Selection tools slide in (BMIRMS 290) and the floating "N selected" pill rises in (292). */
+/* Selection tools slide in from the right and the filters beside them make room (BMIRMS 290), and the floating "N selected" pill rises in (292). */
 @keyframes selection-in {
-  from {
+  0% {
     opacity: 0;
     transform: translateX(2rem);
+    max-width: 0;
+    overflow: hidden;
+  }
+  99% {
+    overflow: hidden;
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+    max-width: 40rem;
+    overflow: visible;
   }
 }
 .animate-selection-in {
