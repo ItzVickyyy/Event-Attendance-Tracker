@@ -26,7 +26,7 @@ export function HeaderClock() {
   }, [])
 
   return (
-    <div className="flex min-w-0 items-center gap-3 text-xs text-muted-foreground sm:text-sm">
+    <div className="hidden min-w-0 items-center gap-3 text-xs text-muted-foreground sm:flex sm:text-sm">
       <span className="inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap">
         <CalendarDays className="size-4 shrink-0" aria-hidden="true" />
         <span className="lg:hidden">{shortDate.format(now)}</span>

@@ -12,12 +12,23 @@ import {
   Trash2,
   UsersRound,
 } from "lucide-react"
-import { useMemo, useState } from "react"
+import { useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
-import { AcademicProgramsService, type StudentPublic } from "@/client"
+import {
+  AcademicCatalogService,
+  AcademicProgramsService,
+  AcademicRegistryService,
+  AcademicSectionsService,
+  type StudentPublic,
+  StudentsService,
+} from "@/client"
 import { DataTable } from "@/components/Common/DataTable"
+import { RowActions } from "@/components/Common/RowActions"
+import { StudentQrCode, saveQrPng } from "@/components/Common/StudentQrCode"
+import { statusTone } from "@/components/Common/statusStyles"
 import { StudentImportDialog } from "@/components/Sections/StudentImportDialog"
 import { StudentCredentialsDialog } from "@/components/Students/StudentCredentialsDialog"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import {
@@ -46,29 +57,7 @@ import {
 } from "@/components/ui/table"
 import { useAcademicYear } from "@/context/AcademicYearContext"
 import { sectionStudentMutationQueryKeys } from "@/lib/academicRegistryQueryKeys"
-
-function apiUrl(path: string) {
-  return `${import.meta.env.VITE_API_URL ?? ""}/api/v1${path}`
-}
-
-function authHeaders(extra: Record<string, string> = {}) {
-  const token = localStorage.getItem("access_token")
-  return token ? { Authorization: `Bearer ${token}`, ...extra } : extra
-}
-
-async function apiJson<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(apiUrl(path), {
-    ...init,
-    headers: authHeaders({
-      ...(init?.headers as Record<string, string> | undefined),
-    }),
-  })
-  if (!response.ok) {
-    const body = await response.json().catch(() => null)
-    throw new Error(body?.detail ?? "Request failed")
-  }
-  return response.json()
-}
+import { errorMessage } from "@/lib/errorMessage"
 
 function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob)
@@ -131,26 +120,37 @@ function SectionList() {
   })
   const yearsQuery = useQuery({
     queryKey: ["academicYears", "section-registry"],
-    queryFn: () => apiJson<any>("/academic-registry/academic-years"),
+    queryFn: async () =>
+      (await AcademicRegistryService.registryReadAcademicYears()).data,
   })
   const sectionsQuery = useQuery({
     queryKey: ["academicRegistrySections", activeAcademicYear?.id],
-    queryFn: () =>
-      apiJson<any>(
-        `/academic-registry/sections${activeAcademicYear?.id ? `?academic_year_id=${encodeURIComponent(activeAcademicYear.id)}` : ""}`,
-      ),
+    queryFn: async () =>
+      (
+        await AcademicRegistryService.registryReadSections({
+          query: { academic_year_id: activeAcademicYear?.id },
+        })
+      ).data,
     enabled: Boolean(activeAcademicYear),
   })
   const majorsQuery = useQuery({
     queryKey: ["academicMajors", programId],
-    queryFn: () =>
-      apiJson<any>(`/academic-catalog/majors?program_id=${programId}`),
+    queryFn: async () =>
+      (
+        await AcademicCatalogService.catalogReadMajors({
+          query: { program_id: programId },
+        })
+      ).data,
     enabled: Boolean(programId),
   })
   const rosterQuery = useQuery({
     queryKey: ["academicRegistryRoster", studentsTarget?.id],
-    queryFn: () =>
-      apiJson<any>(`/academic-registry/sections/${studentsTarget.id}/students`),
+    queryFn: async () =>
+      (
+        await AcademicRegistryService.registryReadSectionStudents({
+          path: { section_id: studentsTarget.id },
+        })
+      ).data,
     enabled: Boolean(studentsTarget),
   })
   const rosterStudents = rosterQuery.data?.data ?? []
@@ -174,8 +174,12 @@ function SectionList() {
   }, [rosterStudents, studentSearch])
   const printRosterQuery = useQuery({
     queryKey: ["academicRegistryPrintRoster", printTarget?.id],
-    queryFn: () =>
-      apiJson<any>(`/academic-registry/sections/${printTarget.id}/students`),
+    queryFn: async () =>
+      (
+        await AcademicRegistryService.registryReadSectionStudents({
+          path: { section_id: printTarget.id },
+        })
+      ).data,
     enabled: Boolean(printTarget),
   })
   const programs = programsQuery.data?.data.data ?? []
@@ -240,16 +244,12 @@ function SectionList() {
         throw new Error("Course, academic year, and section are required")
       if (upperYear && !payload.major_id)
         throw new Error("Major is required for third- and fourth-year sections")
-      return apiJson(
-        editingSection
-          ? `/academic-registry/sections/${editingSection.id}`
-          : "/academic-registry/sections",
-        {
-          method: editingSection ? "PATCH" : "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        },
-      )
+      return editingSection
+        ? AcademicRegistryService.registryUpdateSection({
+            path: { section_id: editingSection.id },
+            body: payload,
+          })
+        : AcademicRegistryService.registryCreateSection({ body: payload })
     },
     onSuccess: () => {
       toast.success(editingSection ? "Section updated" : "Section created")
@@ -259,17 +259,16 @@ function SectionList() {
       })
     },
     onError: (error) =>
-      toast.error(
-        error instanceof Error ? error.message : "Unable to save section",
-      ),
+      toast.error(errorMessage(error, "Unable to save section")),
   })
 
   const openStudent = async (student: any) => {
     setStudentTarget(student)
     try {
-      const details = await apiJson<any>(
-        `/academic-registry/students/${student.id}`,
-      )
+      const { data: details }: { data: any } =
+        await AcademicRegistryService.registryReadStudentDetails({
+          path: { student_id: student.id },
+        })
       setStudentTarget({ ...student, ...details })
       setStudentForm(
         Object.fromEntries(
@@ -282,31 +281,24 @@ function SectionList() {
       return details
     } catch (error) {
       setStudentTarget(null)
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : "Unable to load student details",
-      )
+      toast.error(errorMessage(error, "Unable to load student details"))
       return null
     }
   }
 
   const openStudentQr = async (student: any) => {
     try {
-      const details = await apiJson<any>(
-        `/academic-registry/students/${student.id}`,
-      )
+      const { data: details }: { data: any } =
+        await AcademicRegistryService.registryReadStudentDetails({
+          path: { student_id: student.id },
+        })
       if (details.qr_registered !== true || !details.qr_credential_value) {
         toast.error("This student does not have an active QR credential.")
         return
       }
       setQrTarget(details)
     } catch (error) {
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : "Unable to load the student's QR code",
-      )
+      toast.error(errorMessage(error, "Unable to load the student's QR code"))
     }
   }
 
@@ -314,14 +306,12 @@ function SectionList() {
     meta: { skipGlobalInvalidation: true },
     mutationFn: () => {
       if (!studentsTarget) throw new Error("Section is required")
-      return apiJson("/academic-registry/students", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      return AcademicRegistryService.registryCreateStudentInSection({
+        body: {
           ...newStudentForm,
           section_id: studentsTarget.id,
           academic_year_id: studentsTarget.academic_year_id,
-        }),
+        },
       })
     },
     onSuccess: () => {
@@ -345,18 +335,15 @@ function SectionList() {
       )
     },
     onError: (error) =>
-      toast.error(
-        error instanceof Error ? error.message : "Unable to add student",
-      ),
+      toast.error(errorMessage(error, "Unable to add student")),
   })
 
   const saveStudent = useMutation({
     meta: { skipGlobalInvalidation: true },
     mutationFn: () =>
-      apiJson(`/academic-registry/students/${studentTarget.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(studentForm),
+      AcademicRegistryService.registryUpdateStudentDetails({
+        path: { student_id: studentTarget.id },
+        body: studentForm,
       }),
     onSuccess: () => {
       toast.success("Student updated")
@@ -369,30 +356,21 @@ function SectionList() {
       )
     },
     onError: (error) =>
-      toast.error(
-        error instanceof Error ? error.message : "Unable to update student",
-      ),
+      toast.error(errorMessage(error, "Unable to update student")),
   })
 
-  const qrImageUrl = (credential: string) =>
-    `https://api.qrserver.com/v1/create-qr-code/?size=480x480&margin=16&data=${encodeURIComponent(credential)}`
-
-  const downloadStudentQr = async () => {
-    if (!qrTarget?.qr_credential_value) return
-    try {
-      const response = await fetch(qrImageUrl(qrTarget.qr_credential_value))
-      if (!response.ok) throw new Error("Unable to generate QR code")
-      const blob = await response.blob()
-      downloadBlob(blob, `${qrTarget.student_number}-QR.png`)
-    } catch {
-      toast.error("Unable to download the QR code. Please try again.")
-    }
-  }
+  const qrCanvas = useRef<HTMLCanvasElement>(null)
+  const downloadStudentQr = () =>
+    saveQrPng(
+      qrCanvas.current,
+      `${qrTarget?.student_number}-QR.png`,
+      downloadBlob,
+    )
 
   const archiveStudent = useMutation({
     meta: { skipGlobalInvalidation: true },
     mutationFn: () =>
-      apiJson(`/students/${deleteTarget.id}`, { method: "DELETE" }),
+      StudentsService.deleteStudent({ path: { student_id: deleteTarget.id } }),
     onSuccess: () => {
       toast.success("Student archived")
       setDeleteTarget(null)
@@ -404,23 +382,30 @@ function SectionList() {
       )
     },
     onError: (error) =>
-      toast.error(
-        error instanceof Error ? error.message : "Unable to archive student",
-      ),
+      toast.error(errorMessage(error, "Unable to archive student")),
   })
 
   const exportFile = async (section: any, format: "xlsx" | "docx") => {
     try {
-      const response = await fetch(
-        apiUrl(`/academic-sections/${section.id}/export/${format}`),
-        { headers: authHeaders() },
-      )
-      if (!response.ok) throw new Error()
-      const disposition = response.headers.get("content-disposition")
+      const options = {
+        path: { section_id: section.id },
+        responseType: "blob",
+      } as const
+      const response =
+        format === "xlsx"
+          ? await AcademicSectionsService.sectionsExportAcademicSectionXlsx(
+              options,
+            )
+          : await AcademicSectionsService.sectionsExportAcademicSectionDocx(
+              options,
+            )
+      const disposition = response.headers["content-disposition"] as
+        | string
+        | undefined
       const filename =
         disposition?.match(/filename="?([^";]+)"?/)?.[1] ??
         `${section.program_code}-${section.section_code}-${section.academic_year}.${format}`
-      downloadBlob(await response.blob(), filename)
+      downloadBlob(response.data as Blob, filename)
       setDownloadTarget(null)
     } catch {
       toast.error(`Unable to generate the ${format.toUpperCase()} file`)
@@ -429,9 +414,10 @@ function SectionList() {
 
   const exportCsv = async (section: any) => {
     try {
-      const roster = await apiJson<any>(
-        `/academic-registry/sections/${section.id}/students`,
-      )
+      const { data: roster }: { data: any } =
+        await AcademicRegistryService.registryReadSectionStudents({
+          path: { section_id: section.id },
+        })
       const rows: Array<Array<string | number>> = roster.data.map(
         (student: any, index: number) => [
           index + 1,
@@ -506,9 +492,12 @@ function SectionList() {
       header: "Status",
       accessorFn: (row) => String(row.student_status).replaceAll("_", " "),
       cell: ({ row }) => (
-        <span className="inline-flex rounded-full border bg-muted/40 px-2.5 py-1 text-xs font-medium capitalize">
+        <Badge
+          variant="outline"
+          className={`capitalize ${statusTone(String(row.original.student_status))}`}
+        >
           {String(row.original.student_status).replaceAll("_", " ")}
-        </span>
+        </Badge>
       ),
     },
     {
@@ -596,40 +585,37 @@ function SectionList() {
       id: "actions",
       header: "Actions",
       cell: ({ row }) => (
-        <div className="flex gap-1">
-          <Button
-            variant="ghost"
-            size="icon"
-            title="Students"
-            onClick={() => openRoster(row.original)}
-          >
-            <UsersRound />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            title="Edit"
-            onClick={() => openEdit(row.original)}
-          >
-            <Pencil />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            title="Print preview"
-            onClick={() => setPrintTarget(row.original)}
-          >
-            <Printer />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            title="Download"
-            onClick={() => setDownloadTarget(row.original)}
-          >
-            <Download />
-          </Button>
-        </div>
+        <RowActions
+          name={`${row.original.program_code} ${row.original.section_code}`}
+          actions={[
+            {
+              label: "Students",
+              title: "Students",
+              variant: "tintTeal",
+              icon: <UsersRound aria-hidden="true" />,
+              onSelect: () => openRoster(row.original),
+            },
+            {
+              label: "Edit",
+              title: "Edit",
+              variant: "tintBlue",
+              icon: <Pencil aria-hidden="true" />,
+              onSelect: () => openEdit(row.original),
+            },
+          ]}
+          items={[
+            {
+              label: "Print preview",
+              icon: <Printer aria-hidden="true" />,
+              onSelect: () => setPrintTarget(row.original),
+            },
+            {
+              label: "Download",
+              icon: <Download aria-hidden="true" />,
+              onSelect: () => setDownloadTarget(row.original),
+            },
+          ]}
+        />
       ),
     },
   ]
@@ -656,7 +642,7 @@ function SectionList() {
             <Plus />
             Add Student
           </Button>
-          <Button onClick={openCreate}>
+          <Button variant="cta" size="cta" onClick={openCreate}>
             <Plus />
             Add section
           </Button>
@@ -1341,10 +1327,9 @@ function SectionList() {
           <div className="flex flex-col items-center gap-4">
             <div className="rounded-2xl border bg-white p-4 shadow-sm">
               {qrTarget?.qr_credential_value ? (
-                <img
-                  src={qrImageUrl(qrTarget.qr_credential_value)}
-                  alt="Student QR Code"
-                  className="size-72"
+                <StudentQrCode
+                  value={qrTarget.qr_credential_value}
+                  canvasRef={qrCanvas}
                 />
               ) : null}
             </div>
@@ -1364,7 +1349,7 @@ function SectionList() {
             <Button variant="outline" onClick={() => setQrTarget(null)}>
               Close
             </Button>
-            <Button onClick={() => void downloadStudentQr()}>
+            <Button onClick={downloadStudentQr}>
               <Download /> Download QR
             </Button>
           </DialogFooter>

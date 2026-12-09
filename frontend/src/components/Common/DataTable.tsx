@@ -5,6 +5,8 @@ import {
   getPaginationRowModel,
   useReactTable,
 } from "@tanstack/react-table"
+import type { LucideIcon } from "lucide-react"
+import type { ReactNode } from "react"
 import { useMemo } from "react"
 import { EmptyState } from "@/components/Common/FeedbackState"
 import {
@@ -99,6 +101,17 @@ interface DataTableProps<TData, TValue> {
   manual?: ManualPaging
   emptyTitle?: string
   emptyDescription?: string
+  /** BMIRMS card header band and filter band. */
+  title?: string
+  description?: string
+  /** Small icon tile at the left of the title. */
+  icon?: LucideIcon
+  filters?: ReactNode
+  /** Loading, error or similar: shown under the header band instead of the table, so the filters stay. */
+  state?: ReactNode
+  getRowKey?: (row: TData) => string
+  /** Read by cells as `table.options.meta`: state that changes while the columns stay the same. */
+  meta?: object
   selection?: {
     getRowId: (row: TData) => string
     getRowLabel: (row: TData) => string
@@ -115,6 +128,13 @@ export function DataTable<TData, TValue>({
   emptyTitle,
   emptyDescription,
   selection,
+  title,
+  description,
+  icon: Icon,
+  filters,
+  state,
+  getRowKey,
+  meta,
 }: DataTableProps<TData, TValue>) {
   const sort = useSort(data, buildAccessors(columns))
   // `sorted` is a new array on every render while a sort is active; the table
@@ -124,6 +144,8 @@ export function DataTable<TData, TValue>({
   const table = useReactTable({
     data: rows,
     columns,
+    meta,
+    ...(getRowKey ? { getRowId: getRowKey } : {}),
     getCoreRowModel: getCoreRowModel(),
     ...(manual ? {} : { getPaginationRowModel: getPaginationRowModel() }),
     initialState: { pagination: { pageIndex: 0, pageSize: 10 } },
@@ -143,130 +165,170 @@ export function DataTable<TData, TValue>({
   const total = manual ? manual.total : data.length
 
   return (
-    <div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-card">
-      {selection ? (
-        <SelectionBar
-          count={pick.count}
-          onClear={pick.clear}
-          csvName={selection.csvName}
-          csvRows={() => selection.csvRows(pick.pick(data))}
-        />
-      ) : null}
-      <Table
-        containerClassName={cn("rounded-none border-0", cardTable.box)}
-        className={cardTable.table}
-      >
-        <TableHeader className={cardTable.head}>
-          {table.getHeaderGroups().map((headerGroup) => (
-            <TableRow key={headerGroup.id} className="hover:bg-transparent">
-              {selection ? (
-                <TableHead className="w-11 pl-5 pr-0">
-                  <PageCheckbox
-                    all={pick.allOnPage}
-                    some={pick.someOnPage}
-                    onChange={pick.togglePage}
-                  />
-                </TableHead>
+    <div className="flex min-w-0 flex-col overflow-hidden rounded-xl border bg-card shadow-sm">
+      {title || filters ? (
+        <div className="flex flex-col gap-3 border-b p-4 sm:p-5">
+          {title ? (
+            <div className="flex items-center gap-3">
+              {Icon ? (
+                <div className="rounded-lg bg-brand/10 p-2.5 text-brand">
+                  <Icon className="size-5" aria-hidden="true" />
+                </div>
               ) : null}
-              {headerGroup.headers.map((header) => (
-                <TableHead
-                  key={header.id}
-                  aria-sort={sort.ariaSort(header.column.id)}
-                  className={
-                    header.column.id === "actions"
-                      ? "sticky right-0 bg-muted sticky-head-cell"
-                      : undefined
-                  }
-                >
-                  {header.isPlaceholder ? null : sort.isSortable(
-                      header.column.id,
-                    ) ? (
-                    <SortLabel
-                      sort={sort}
-                      column={header.column.id}
-                      label={header.column.columnDef.header as string}
-                    />
-                  ) : (
-                    flexRender(
-                      header.column.columnDef.header,
-                      header.getContext(),
-                    )
-                  )}
-                </TableHead>
+              <div>
+                <h2 className="font-semibold tracking-tight">{title}</h2>
+                {description ? (
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {description}
+                  </p>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
+          {filters}
+        </div>
+      ) : null}
+      {state ? (
+        state
+      ) : (
+        <>
+          {selection ? (
+            <SelectionBar
+              count={pick.count}
+              onClear={pick.clear}
+              csvName={selection.csvName}
+              csvRows={() => selection.csvRows(pick.pick(data))}
+            />
+          ) : null}
+          <Table
+            containerClassName={cn("rounded-none border-0", cardTable.box)}
+            className={cardTable.table}
+          >
+            <TableHeader className={cardTable.head}>
+              {table.getHeaderGroups().map((headerGroup) => (
+                <TableRow key={headerGroup.id} className="hover:bg-transparent">
+                  {selection ? (
+                    <TableHead className="w-11 pl-5 pr-0">
+                      <PageCheckbox
+                        all={pick.allOnPage}
+                        some={pick.someOnPage}
+                        onChange={pick.togglePage}
+                      />
+                    </TableHead>
+                  ) : null}
+                  {headerGroup.headers.map((header) => (
+                    <TableHead
+                      key={header.id}
+                      aria-sort={sort.ariaSort(header.column.id)}
+                      className={
+                        header.column.id === "actions"
+                          ? "sticky right-0 bg-muted sticky-head-cell"
+                          : undefined
+                      }
+                    >
+                      {header.isPlaceholder ? null : sort.isSortable(
+                          header.column.id,
+                        ) ? (
+                        <SortLabel
+                          sort={sort}
+                          column={header.column.id}
+                          label={header.column.columnDef.header as string}
+                        />
+                      ) : (
+                        flexRender(
+                          header.column.columnDef.header,
+                          header.getContext(),
+                        )
+                      )}
+                    </TableHead>
+                  ))}
+                </TableRow>
               ))}
-            </TableRow>
-          ))}
-        </TableHeader>
-        <TableBody className={cardTable.body}>
-          {table.getRowModel().rows.map((row) => (
-            <TableRow
-              key={row.id}
-              className={cn(
-                "hover:bg-muted",
-                cardTable.row,
-                selection && cardTable.selectRow,
-              )}
-            >
-              {selection ? (
-                <TableCell className={cn("w-11 pl-5 pr-0", cardTable.select)}>
-                  <RowCheckbox
-                    checked={pick.isSelected(selection.getRowId(row.original))}
-                    onChange={() =>
-                      pick.toggle(selection.getRowId(row.original))
-                    }
-                    label={selection.getRowLabel(row.original)}
-                  />
-                </TableCell>
-              ) : null}
-              {row.getVisibleCells().map((cell, index) => {
-                const header = cell.column.columnDef.header
-                const label = typeof header === "string" ? header : undefined
-                return (
-                  <TableCell
-                    key={cell.id}
-                    data-label={index === 0 ? undefined : label}
-                    className={
-                      cell.column.id === "actions"
-                        ? cn(
-                            "sticky right-0 bg-card row-hover-cell sticky-edge",
-                            cardTable.actions,
-                          )
-                        : index === 0
-                          ? cn(
-                              cardTable.full,
-                              selection && cardTable.selectName,
-                            )
-                          : label
-                            ? cardTable.labelled
-                            : cardTable.cell
-                    }
-                  >
-                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                  </TableCell>
-                )
-              })}
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-      {table.getRowModel().rows.length === 0 ? (
-        <EmptyState
-          title={emptyTitle ?? "No results found"}
-          description={emptyDescription ?? "There are no records to display."}
-        />
-      ) : null}
-      <TablePagination
-        start={shownPageIndex * shownPageSize + 1}
-        end={Math.min((shownPageIndex + 1) * shownPageSize, total)}
-        total={total}
-        pageIndex={shownPageIndex}
-        pageCount={pageCount}
-        onPageChange={manual ? manual.onPageChange : table.setPageIndex}
-        pageSize={shownPageSize}
-        onPageSizeChange={
-          manual ? manual.onPageSizeChange : (size) => table.setPageSize(size)
-        }
-      />
+            </TableHeader>
+            <TableBody className={cardTable.body}>
+              {table.getRowModel().rows.map((row) => (
+                <TableRow
+                  key={row.id}
+                  className={cn(
+                    "hover:bg-muted",
+                    cardTable.row,
+                    selection && cardTable.selectRow,
+                  )}
+                >
+                  {selection ? (
+                    <TableCell
+                      className={cn("w-11 pl-5 pr-0", cardTable.select)}
+                    >
+                      <RowCheckbox
+                        checked={pick.isSelected(
+                          selection.getRowId(row.original),
+                        )}
+                        onChange={() =>
+                          pick.toggle(selection.getRowId(row.original))
+                        }
+                        label={selection.getRowLabel(row.original)}
+                      />
+                    </TableCell>
+                  ) : null}
+                  {row.getVisibleCells().map((cell, index) => {
+                    const header = cell.column.columnDef.header
+                    const label =
+                      typeof header === "string" ? header : undefined
+                    return (
+                      <TableCell
+                        key={cell.id}
+                        data-label={index === 0 ? undefined : label}
+                        className={
+                          cell.column.id === "actions"
+                            ? cn(
+                                "sticky right-0 bg-card row-hover-cell sticky-edge",
+                                cardTable.actions,
+                              )
+                            : index === 0
+                              ? cn(
+                                  cardTable.full,
+                                  selection && cardTable.selectName,
+                                )
+                              : label
+                                ? cardTable.labelled
+                                : cardTable.cell
+                        }
+                      >
+                        {flexRender(
+                          cell.column.columnDef.cell,
+                          cell.getContext(),
+                        )}
+                      </TableCell>
+                    )
+                  })}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+          {table.getRowModel().rows.length === 0 ? (
+            <EmptyState
+              title={emptyTitle ?? "No results found"}
+              description={
+                emptyDescription ?? "There are no records to display."
+              }
+            />
+          ) : null}
+          <TablePagination
+            start={shownPageIndex * shownPageSize + 1}
+            end={Math.min((shownPageIndex + 1) * shownPageSize, total)}
+            total={total}
+            pageIndex={shownPageIndex}
+            pageCount={pageCount}
+            onPageChange={manual ? manual.onPageChange : table.setPageIndex}
+            pageSize={shownPageSize}
+            onPageSizeChange={
+              manual
+                ? manual.onPageSizeChange
+                : (size) => table.setPageSize(size)
+            }
+          />
+        </>
+      )}
     </div>
   )
 }

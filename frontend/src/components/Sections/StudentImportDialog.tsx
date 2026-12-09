@@ -7,6 +7,7 @@ import {
 } from "lucide-react"
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
+import { ImportBatchesService } from "@/client"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -24,6 +25,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { errorMessage } from "@/lib/errorMessage"
 
 type ImportDialogProps = {
   open: boolean
@@ -35,29 +37,6 @@ type ImportDialogProps = {
 
 const TUTORIAL_SEEN_KEY = "student-import-tutorial-seen"
 const SKIP_TUTORIAL_KEY = "student-import-tutorial-skip"
-
-function apiUrl(path: string) {
-  return `${import.meta.env.VITE_API_URL ?? ""}/api/v1${path}`
-}
-
-function authHeaders(extra: Record<string, string> = {}) {
-  const token = localStorage.getItem("access_token")
-  return token ? { Authorization: `Bearer ${token}`, ...extra } : extra
-}
-
-async function apiJson<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(apiUrl(path), {
-    ...init,
-    headers: authHeaders({
-      ...(init?.headers as Record<string, string> | undefined),
-    }),
-  })
-  if (!response.ok) {
-    const body = await response.json().catch(() => null)
-    throw new Error(body?.detail ?? "Request failed")
-  }
-  return response.json()
-}
 
 export function StudentImportDialog({
   open,
@@ -107,15 +86,15 @@ export function StudentImportDialog({
 
   const downloadTemplate = async (format: "xlsx" | "csv") => {
     try {
-      const response = await fetch(
-        apiUrl(`/import-batches/template/${format}`),
-        {
-          headers: authHeaders(),
-        },
-      )
-      if (!response.ok) throw new Error("Unable to download template")
-      const blob = await response.blob()
-      const url = URL.createObjectURL(blob)
+      const { data } =
+        format === "csv"
+          ? await ImportBatchesService.batchesDownloadCsvTemplate({
+              responseType: "blob",
+            })
+          : await ImportBatchesService.batchesDownloadXlsxTemplate({
+              responseType: "blob",
+            })
+      const url = URL.createObjectURL(data as Blob)
       const anchor = document.createElement("a")
       anchor.href = url
       anchor.download = `Event_Attendance_Tracker_Student_Import_Template.${format}`
@@ -124,9 +103,7 @@ export function StudentImportDialog({
       anchor.remove()
       URL.revokeObjectURL(url)
     } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Unable to download template",
-      )
+      toast.error(errorMessage(error, "Unable to download template"))
     }
   }
 
@@ -138,41 +115,25 @@ export function StudentImportDialog({
 
     setUploading(true)
     try {
-      const batch = await apiJson<any>("/import-batches/", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          source_filename: file.name,
-          academic_year: academicYear?.label,
-          default_section_id: defaultSectionId || null,
-        }),
-      })
-
-      const formData = new FormData()
-      formData.append("file", file)
-
-      const response = await fetch(
-        apiUrl(`/import-batches/${batch.id}/upload`),
-        {
-          method: "POST",
-          headers: authHeaders(),
-          body: formData,
-        },
-      )
-      if (!response.ok) {
-        const body = await response.json().catch(() => null)
-        throw new Error(body?.detail ?? "Unable to validate import")
-      }
-
-      const data = await response.json()
+      const { data: batch } =
+        await ImportBatchesService.batchesCreateImportBatch({
+          body: {
+            source_filename: file.name,
+            academic_year: academicYear?.label,
+            default_section_id: defaultSectionId || null,
+          },
+        })
+      const { data } =
+        await ImportBatchesService.batchesUploadImportBatchWorkbook({
+          path: { batch_id: batch.id },
+          body: { file },
+        })
       setBatchId(batch.id)
       setResult(data)
       setPromotionResult(null)
       toast.success("Import validated")
     } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Unable to validate import",
-      )
+      toast.error(errorMessage(error, "Unable to validate import"))
     } finally {
       setUploading(false)
     }
@@ -189,9 +150,10 @@ export function StudentImportDialog({
       return
     setPromoting(true)
     try {
-      const data = await apiJson<any>(`/import-batches/${batchId}/promote`, {
-        method: "POST",
-      })
+      const { data }: { data: any } =
+        await ImportBatchesService.batchesPromoteImportBatch({
+          path: { batch_id: batchId },
+        })
       setPromotionResult(data)
       const blockedRows = data.blocked_rows ?? []
       await onImported()
@@ -217,9 +179,7 @@ export function StudentImportDialog({
       }
       close(false)
     } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Unable to complete import",
-      )
+      toast.error(errorMessage(error, "Unable to complete import"))
     } finally {
       setPromoting(false)
     }

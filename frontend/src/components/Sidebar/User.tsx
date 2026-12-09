@@ -39,7 +39,7 @@ export function User() {
             type="button"
             variant="outline"
             data-testid="user-menu"
-            className="h-auto min-h-11 w-auto max-w-[280px] min-w-0 justify-start gap-2 rounded-lg border-border bg-card px-1.5 py-1.5 text-left shadow-xs hover:bg-muted dark:border-input dark:bg-input/30 dark:hover:bg-input/50 sm:px-2"
+            className="min-h-11 w-auto max-w-[280px] min-w-0 justify-start gap-2 rounded-lg border-border bg-card px-1.5 py-1.5 text-left shadow-xs hover:bg-muted dark:border-input dark:bg-input/30 dark:hover:bg-input/50 sm:px-2"
             aria-label="Open profile menu"
             title={name}
           >

@@ -12,6 +12,12 @@
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
+  --color-stat-blue: var(--stat-blue);
+  --color-stat-green: var(--stat-green);
+  --color-stat-amber: var(--stat-amber);
+  --color-stat-violet: var(--stat-violet);
+  --color-stat-rose: var(--stat-rose);
+  --color-stat-teal: var(--stat-teal);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-brand: var(--brand);
@@ -55,8 +61,31 @@
   --popover-foreground: oklch(0.2 0.03 26);
   --primary: oklch(0.438 0.158 25.8);
   --brand: oklch(0.438 0.158 25.8);
-  --action-green: oklch(0.6 0.12 155);
-  --action-violet: oklch(0.55 0.15 295);
+  /* Stat colours, then row-button colours: the six stat colours with 12% of the seal red mixed in (copied from BMIRMS, accent hue 26 instead of 258): teal look, blue change, violet send out, green add, amber caution, rose delete. */
+  --stat-blue: oklch(0.55 0.15 255);
+  --stat-green: oklch(0.58 0.13 155);
+  --stat-amber: oklch(0.7 0.14 75);
+  --stat-violet: oklch(0.55 0.15 295);
+  --stat-rose: oklch(0.6 0.15 10);
+  --stat-teal: oklch(0.6 0.1 195);
+  --action-blue: color-mix(in oklch, var(--stat-blue) 88%, oklch(0.55 0.12 26));
+  --action-green: color-mix(
+    in oklch,
+    var(--stat-green) 88%,
+    oklch(0.55 0.12 26)
+  );
+  --action-amber: color-mix(
+    in oklch,
+    var(--stat-amber) 88%,
+    oklch(0.55 0.12 26)
+  );
+  --action-violet: color-mix(
+    in oklch,
+    var(--stat-violet) 88%,
+    oklch(0.55 0.12 26)
+  );
+  --action-rose: color-mix(in oklch, var(--stat-rose) 88%, oklch(0.55 0.12 26));
+  --action-teal: color-mix(in oklch, var(--stat-teal) 88%, oklch(0.55 0.12 26));
   --primary-foreground: oklch(0.99 0.005 26);
   --secondary: oklch(0.905 0.01 26);
   --secondary-foreground: oklch(0.26 0.05 26);
@@ -94,8 +123,31 @@
   --popover-foreground: oklch(0.96 0.0054 26);
   --primary: oklch(0.5 0.1232 26);
   --brand: oklch(0.78 0.088 26);
-  --action-green: oklch(0.78 0.12 155);
-  --action-violet: oklch(0.78 0.11 295);
+  /* Stat colours, then row-button colours: the six stat colours with 12% of the seal red mixed in (copied from BMIRMS, accent hue 26 instead of 258): teal look, blue change, violet send out, green add, amber caution, rose delete. */
+  --stat-blue: oklch(0.72 0.13 255);
+  --stat-green: oklch(0.74 0.13 155);
+  --stat-amber: oklch(0.8 0.13 80);
+  --stat-violet: oklch(0.74 0.13 295);
+  --stat-rose: oklch(0.75 0.13 10);
+  --stat-teal: oklch(0.76 0.1 195);
+  --action-blue: color-mix(in oklch, var(--stat-blue) 88%, oklch(0.75 0.12 26));
+  --action-green: color-mix(
+    in oklch,
+    var(--stat-green) 88%,
+    oklch(0.75 0.12 26)
+  );
+  --action-amber: color-mix(
+    in oklch,
+    var(--stat-amber) 88%,
+    oklch(0.75 0.12 26)
+  );
+  --action-violet: color-mix(
+    in oklch,
+    var(--stat-violet) 88%,
+    oklch(0.75 0.12 26)
+  );
+  --action-rose: color-mix(in oklch, var(--stat-rose) 88%, oklch(0.75 0.12 26));
+  --action-teal: color-mix(in oklch, var(--stat-teal) 88%, oklch(0.75 0.12 26));
   --primary-foreground: oklch(0.99 0.005 26);
   --secondary: oklch(0.31 0.027 26);
   --secondary-foreground: oklch(0.96 0.0054 26);
@@ -556,5 +608,241 @@ tr:focus-within > .row-hover-cell {
   .animate-selection-in,
   .animate-count-in {
     animation: none;
+  }
+}
+
+/* Status capsules (statusStyles.ts): a small icon in front of the text instead of a dot. Drawn as a
+   mask so it takes the capsule's text colour in light, dark and print. A capsule that already has
+   its own icon shows only that one. */
+.badge-ic::before {
+  content: "";
+  width: 0.75rem;
+  height: 0.75rem;
+  flex-shrink: 0;
+  background-color: currentColor;
+  -webkit-mask: var(--badge-icon) center / contain no-repeat;
+  mask: var(--badge-icon) center / contain no-repeat;
+}
+.badge-ic:has(> svg)::before {
+  display: none;
+}
+.badge-ic-green {
+  --badge-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='m9 12 2 2 4-4'/%3E%3C/svg%3E");
+}
+.badge-ic-amber {
+  --badge-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3'/%3E%3Cpath d='M12 9v4'/%3E%3Cpath d='M12 17h.01'/%3E%3C/svg%3E");
+}
+.badge-ic-red {
+  --badge-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='m15 9-6 6'/%3E%3Cpath d='m9 9 6 6'/%3E%3C/svg%3E");
+}
+.badge-ic-blue {
+  --badge-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 16v-4'/%3E%3Cpath d='M12 8h.01'/%3E%3C/svg%3E");
+}
+.badge-ic-violet {
+  --badge-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z'/%3E%3C/svg%3E");
+}
+.badge-ic-teal {
+  --badge-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='12' cy='7' r='4'/%3E%3C/svg%3E");
+}
+.badge-ic-grey {
+  --badge-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M8 12h8'/%3E%3C/svg%3E");
+}
+.badge-ic-clock {
+  --badge-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpolyline points='12 6 12 12 16 14'/%3E%3C/svg%3E");
+}
+
+/* Dashboard (copied from BMIRMS index.css): stat figures, staggered entrance,
+   card hover and the solid quick action tiles. */
+@layer components {
+  /* Dashboard stat numbers: bold (not extra-bold, which looks clumsy in the
+     system font), slightly tightened, lining and equal-width digits so figures
+     line up and do not jitter while they count up. Size is set where used. */
+  .stat-figure {
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1;
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+  /* Label above a stat number: small, medium weight, muted. */
+  .stat-label {
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    font-weight: 500;
+    color: var(--muted-foreground);
+  }
+  /* Children appear one after another (each a little later than the one
+     before), so a page builds up instead of arriving as one block. Only the
+     first twelve are delayed; `backwards` leaves no transform behind. */
+  .stagger-in > * {
+    animation: page-enter 360ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+  .stagger-in > :nth-child(2) {
+    animation-delay: 50ms;
+  }
+  .stagger-in > :nth-child(3) {
+    animation-delay: 100ms;
+  }
+  .stagger-in > :nth-child(4) {
+    animation-delay: 150ms;
+  }
+  .stagger-in > :nth-child(5) {
+    animation-delay: 200ms;
+  }
+  .stagger-in > :nth-child(6) {
+    animation-delay: 250ms;
+  }
+  .stagger-in > :nth-child(7) {
+    animation-delay: 300ms;
+  }
+  .stagger-in > :nth-child(8) {
+    animation-delay: 350ms;
+  }
+  .stagger-in > :nth-child(9) {
+    animation-delay: 400ms;
+  }
+  .stagger-in > :nth-child(10) {
+    animation-delay: 450ms;
+  }
+  .stagger-in > :nth-child(11) {
+    animation-delay: 500ms;
+  }
+  .stagger-in > :nth-child(n + 12) {
+    animation-delay: 550ms;
+  }
+
+  /* Plain (not clickable) cards answer the pointer too: the border picks up the
+     accent and the shadow deepens. No movement, so charts and text stay still. */
+  .card-hover {
+    transition:
+      border-color 200ms ease-out,
+      box-shadow 200ms ease-out;
+  }
+  @media (hover: hover) {
+    .card-hover:hover {
+      border-color: color-mix(in oklab, var(--brand) 35%, var(--border));
+      box-shadow: 0 8px 20px -12px oklch(0 0 0 / 0.3);
+    }
+  }
+
+  /* Quick action cards: solid navy at rest, light tile on hover or focus (the
+     two states are a straight swap of colors). Only existing theme tokens. */
+  .action-card {
+    background-color: var(--primary);
+    color: var(--primary-foreground);
+    border-color: var(--primary);
+    box-shadow:
+      0 1px 2px oklch(0 0 0 / 0.1),
+      0 3px 8px -4px oklch(0 0 0 / 0.22);
+    transition:
+      border-color 160ms ease-out,
+      background-color 160ms ease-out,
+      color 160ms ease-out,
+      box-shadow 160ms ease-out,
+      transform 160ms ease-out;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .action-card:hover,
+    .action-card:focus-visible {
+      transform: translateY(-2px);
+    }
+    .action-card:active {
+      transform: translateY(0);
+    }
+  }
+  .action-card .action-chip {
+    background-color: color-mix(
+      in oklab,
+      var(--primary-foreground) 18%,
+      transparent
+    );
+    color: var(--primary-foreground);
+    transition:
+      background-color 160ms ease-out,
+      color 160ms ease-out;
+  }
+  .action-card .action-title {
+    font-weight: 700;
+    color: var(--primary-foreground);
+    transition: color 160ms ease-out;
+  }
+  .action-card .action-desc {
+    color: color-mix(in oklab, var(--primary-foreground) 82%, transparent);
+    transition: color 160ms ease-out;
+  }
+  /* The chevron is always visible, in a small ring, so the tile reads as a button. */
+  .action-card .action-arrow {
+    box-sizing: border-box;
+    padding: 2px;
+    border: 1px solid
+      color-mix(in oklab, var(--primary-foreground) 60%, transparent);
+    border-radius: 9999px;
+    color: var(--primary-foreground);
+    transition:
+      color 160ms ease-out,
+      border-color 160ms ease-out,
+      transform 160ms ease-out;
+  }
+  .action-card:hover,
+  .action-card:focus-visible {
+    background-color: var(--accent);
+    color: var(--foreground);
+    border-color: color-mix(in oklab, var(--brand) 70%, var(--border));
+    box-shadow:
+      0 0 0 1px color-mix(in oklab, var(--brand) 70%, var(--border)),
+      0 10px 18px -10px oklch(0 0 0 / 0.4);
+  }
+  .action-card:focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+  }
+  .action-card:active {
+    background-color: color-mix(in oklab, var(--accent) 80%, var(--brand));
+    border-color: var(--brand);
+  }
+  .action-card:hover .action-chip,
+  .action-card:focus-visible .action-chip {
+    background-color: var(--primary);
+    color: var(--primary-foreground);
+  }
+  .action-card:hover .action-title,
+  .action-card:focus-visible .action-title {
+    color: var(--brand);
+  }
+  .action-card:hover .action-desc,
+  .action-card:focus-visible .action-desc {
+    color: var(--muted-foreground);
+  }
+  .action-card:hover .action-arrow,
+  .action-card:focus-visible .action-arrow {
+    color: var(--brand);
+    border-color: var(--brand);
+  }
+}
+
+/* Dashboard bars (copied from BMIRMS): rise from the bottom or grow from the
+   left, one after another through --bar-delay. */
+@keyframes bar-rise {
+  from {
+    height: 0;
+    min-height: 0;
+  }
+}
+
+@keyframes bar-grow {
+  from {
+    width: 0;
+  }
+}
+
+@layer components {
+  @media (prefers-reduced-motion: no-preference) {
+    .bar-rise {
+      animation: bar-rise 700ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+      animation-delay: var(--bar-delay, 0ms);
+    }
+    .bar-grow {
+      animation: bar-grow 800ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+      animation-delay: var(--bar-delay, 0ms);
+    }
   }
 }

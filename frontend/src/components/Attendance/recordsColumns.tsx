@@ -2,6 +2,8 @@ import type { ColumnDef } from "@tanstack/react-table"
 import { format } from "date-fns"
 import { Calendar, Clock } from "lucide-react"
 import type { AttendancePublic } from "@/client"
+import { badgeTone, statusTone } from "@/components/Common/statusStyles"
+import { Badge } from "@/components/ui/badge"
 
 export const attendanceColumns: ColumnDef<AttendancePublic>[] = [
   {
@@ -56,9 +58,9 @@ export const attendanceColumns: ColumnDef<AttendancePublic>[] = [
     header: "Status",
     cell: ({ row }) =>
       row.original.status ? (
-        <span className="inline-flex rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium">
+        <Badge variant="outline" className={statusTone(row.original.status)}>
           {row.original.status.replace(/_/g, " ")}
-        </span>
+        </Badge>
       ) : (
         <span className="text-muted-foreground">—</span>
       ),
@@ -68,9 +70,14 @@ export const attendanceColumns: ColumnDef<AttendancePublic>[] = [
     header: "Method",
     cell: ({ row }) =>
       row.original.scan_method ? (
-        <span className="inline-flex rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium">
+        <Badge
+          variant="outline"
+          className={
+            row.original.scan_method === "nfc" ? badgeTone.blue : badgeTone.grey
+          }
+        >
           {row.original.scan_method.toUpperCase()}
-        </span>
+        </Badge>
       ) : (
         <span className="text-muted-foreground">—</span>
       ),

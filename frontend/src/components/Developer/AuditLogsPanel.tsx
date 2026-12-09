@@ -1,15 +1,11 @@
 import { useQuery } from "@tanstack/react-query"
+import { ClipboardList } from "lucide-react"
 import { useState } from "react"
+import { DataTable } from "@/components/Common/DataTable"
+import { statusTone } from "@/components/Common/statusStyles"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
 
 type AuditEntry = {
   id: string
@@ -70,6 +66,12 @@ async function fetchAuditLogs(
   }
   return (await response.json()) as AuditResponse
 }
+
+type Entry = AuditEntry
+const actorName = (e: Entry) =>
+  e.actor_name ?? (e.actor_user_id ? "Unavailable account" : "System")
+const utcTime = (e: Entry) =>
+  new Date(e.occurred_at).toLocaleString("en-GB", { timeZone: "UTC" })
 
 export function AuditLogsPanel({
   showHeading = true,
@@ -142,16 +144,15 @@ export function AuditLogsPanel({
           </p>
         </div>
       )}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Recent activity</CardTitle>
-          <CardDescription>
-            {query.data
-              ? `${query.data.count} matching entries`
-              : "Review recorded API changes"}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
+      <DataTable<Entry, unknown>
+        title="Recent activity"
+        icon={ClipboardList}
+        description={
+          query.data
+            ? `${query.data.count} matching entries`
+            : "Review recorded API changes"
+        }
+        filters={
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <label className="space-y-1 text-sm">
               <span className="text-muted-foreground">Action</span>
@@ -241,124 +242,117 @@ export function AuditLogsPanel({
               </Button>
             </div>
           </div>
-
-          {query.isLoading ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">
-              Loading audit logs…
-            </p>
-          ) : query.isError ? (
-            <div className="space-y-2 rounded-md border border-destructive/40 p-4">
-              <p className="text-sm text-destructive">
-                {query.error instanceof Error
-                  ? query.error.message
-                  : "Unable to load audit logs"}
-              </p>
-              <Button
-                type="button"
-                size="sm"
+        }
+        data={query.data?.data ?? []}
+        getRowKey={(e) => String(e.id)}
+        manual={{
+          total: query.data?.count ?? 0,
+          pageIndex: offset / 25,
+          pageSize: 25,
+          onPageChange: (p) => setOffset(p * 25),
+        }}
+        emptyTitle={
+          query.isLoading
+            ? "Loading audit logs…"
+            : query.isError
+              ? "Unable to load audit logs"
+              : "No audit entries match these filters yet."
+        }
+        emptyDescription={
+          query.isError ? "Reload the page to try again." : undefined
+        }
+        columns={[
+          {
+            accessorKey: "occurred_at",
+            header: "Time (UTC)",
+            cell: ({ row }) => (
+              <span className="whitespace-nowrap">{utcTime(row.original)}</span>
+            ),
+          },
+          {
+            accessorKey: "action",
+            header: "Action",
+            cell: ({ row }) => (
+              <span className="font-semibold">{row.original.action}</span>
+            ),
+          },
+          {
+            accessorKey: "resource",
+            header: "Resource",
+            cell: ({ row }) => (
+              <div className="max-w-sm break-all">
+                <div className="font-semibold">{row.original.resource}</div>
+                <div className="font-mono text-xs text-muted-foreground">{`${row.original.method} · HTTP ${row.original.status_code}`}</div>
+              </div>
+            ),
+          },
+          {
+            id: "actor",
+            header: "Actor",
+            accessorFn: actorName,
+            cell: ({ row }) => actorName(row.original),
+          },
+          {
+            accessorKey: "outcome",
+            header: "Result",
+            cell: ({ row }) => (
+              <Badge
                 variant="outline"
-                onClick={() => void query.refetch()}
+                className={statusTone(row.original.outcome)}
               >
-                Try again
-              </Button>
-            </div>
-          ) : query.data?.data.length ? (
-            <>
-              <div className="overflow-x-auto rounded-md border">
-                <table className="w-full min-w-[1050px] text-left text-sm">
-                  <thead className="bg-muted/50 text-xs uppercase text-muted-foreground">
-                    <tr>
-                      <th className="px-3 py-3 font-medium">Time (UTC)</th>
-                      <th className="px-3 py-3 font-medium">Action</th>
-                      <th className="px-3 py-3 font-medium">Resource</th>
-                      <th className="px-3 py-3 font-medium">Actor</th>
-                      <th className="px-3 py-3 font-medium">Result</th>
-                      <th className="px-3 py-3 font-medium">Request ID</th>
-                      <th className="px-3 py-3 text-right font-medium">
-                        Duration
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y">
-                    {query.data.data.map((entry) => (
-                      <tr key={entry.id} className="align-top">
-                        <td className="whitespace-nowrap px-3 py-3 text-muted-foreground">
-                          {new Date(entry.occurred_at).toLocaleString("en-GB", {
-                            timeZone: "UTC",
-                          })}
-                        </td>
-                        <td className="px-3 py-3 font-medium">
-                          {entry.action}
-                        </td>
-                        <td className="max-w-sm break-all px-3 py-3">
-                          <div>{entry.resource}</div>
-                          <div className="text-xs text-muted-foreground">
-                            {entry.method} · HTTP {entry.status_code}
-                          </div>
-                        </td>
-                        <td className="max-w-[160px] break-all px-3 py-3 font-mono text-xs">
-                          {entry.actor_name ??
-                            (entry.actor_user_id
-                              ? "Unavailable account"
-                              : "System")}
-                        </td>
-                        <td className="px-3 py-3">
-                          <Badge
-                            variant={
-                              entry.outcome === "success"
-                                ? "secondary"
-                                : "destructive"
-                            }
-                          >
-                            {entry.outcome}
-                          </Badge>
-                        </td>
-                        <td className="max-w-[180px] break-all px-3 py-3 font-mono text-xs">
-                          {entry.request_id ?? "—"}
-                        </td>
-                        <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">
-                          {entry.duration_ms.toFixed(2)} ms
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <div className="flex items-center justify-between gap-3">
-                <p className="text-xs text-muted-foreground">
-                  Showing {offset + 1}–
-                  {Math.min(offset + query.data.data.length, query.data.count)}{" "}
-                  of {query.data.count}
-                </p>
-                <div className="flex gap-2">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={offset === 0}
-                    onClick={() => setOffset(Math.max(0, offset - 25))}
-                  >
-                    Previous
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={offset + 25 >= query.data.count}
-                    onClick={() => setOffset(offset + 25)}
-                  >
-                    Next
-                  </Button>
-                </div>
-              </div>
-            </>
-          ) : (
-            <p className="rounded-md border border-dashed py-8 text-center text-sm text-muted-foreground">
-              No audit entries match these filters yet.
-            </p>
-          )}
-        </CardContent>
-      </Card>
+                {row.original.outcome}
+              </Badge>
+            ),
+          },
+          {
+            accessorKey: "request_id",
+            header: "Request ID",
+            cell: ({ row }) => (
+              <span className="break-all font-mono text-xs">
+                {row.original.request_id ?? "—"}
+              </span>
+            ),
+          },
+          {
+            accessorKey: "duration_ms",
+            header: "Duration",
+            cell: ({ row }) => (
+              <span className="whitespace-nowrap tabular-nums">
+                {row.original.duration_ms.toFixed(2)} ms
+              </span>
+            ),
+          },
+        ]}
+        selection={{
+          getRowId: (e) => String(e.id),
+          getRowLabel: (e) => e.action,
+          csvName: "audit-logs",
+          csvRows: (list) => [
+            [
+              "Time (UTC)",
+              "Action",
+              "Resource",
+              "Method",
+              "HTTP status",
+              "Actor",
+              "Result",
+              "Request ID",
+              "Duration (ms)",
+            ],
+            ...list.map((e) => [
+              utcTime(e),
+              e.action,
+              e.resource,
+              e.method,
+              e.status_code,
+              actorName(e),
+              e.outcome,
+              e.request_id ?? "",
+              e.duration_ms,
+            ]),
+          ],
+        }}
+      />
     </section>
   )
 }

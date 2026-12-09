@@ -4,6 +4,7 @@ import { useState } from "react"
 import { toast } from "sonner"
 
 import { ImportBatchesService, type ImportBatchPublic } from "@/client"
+import { statusTone } from "@/components/Common/statusStyles"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -172,13 +173,7 @@ export function ImportBatchesTab() {
                   <TableCell>
                     <Badge
                       variant="outline"
-                      className={
-                        batch.status === "promoted"
-                          ? "text-emerald-600 border-emerald-300 bg-emerald-50 dark:bg-emerald-950"
-                          : batch.status === "validated"
-                            ? "text-blue-600 border-blue-300 bg-blue-50 dark:bg-blue-950"
-                            : "text-amber-600 border-amber-300 bg-amber-50 dark:bg-amber-950"
-                      }
+                      className={`capitalize ${statusTone(batch.status ?? "")}`}
                     >
                       {batch.status}
                     </Badge>

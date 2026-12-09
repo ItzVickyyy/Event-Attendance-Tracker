@@ -18,9 +18,18 @@ const buttonVariants = cva(
         outline: "border bg-background hover:bg-accent hover:text-accent-foreground",
         secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80",
         ghost: "hover:bg-accent hover:text-accent-foreground",
+        // Main call to action at the top right of a page: solid fill with a soft ring (copied from BMIRMS).
+        cta: "bg-primary text-primary-foreground shadow-md ring-2 ring-primary/25 ring-offset-2 ring-offset-background hover:bg-primary/90 hover:shadow-lg",
         link: "text-primary underline-offset-4 hover:underline",
+        tintBlue: tint("[--tone:var(--action-blue)]"),
         tintGreen: tint("[--tone:var(--action-green)]"),
+        tintTeal: tint("[--tone:var(--action-teal)]"),
+        tintAmber: tint("[--tone:var(--action-amber)]"),
+        tintRose: tint("[--tone:var(--action-rose)]"),
         tintViolet: tint("[--tone:var(--action-violet)]"),
+        // The three-dot (More) button of a table row: a soft brand-coloured button (copied from BMIRMS).
+        tintMore:
+          "border-2 border-brand/45 bg-brand/10 text-brand shadow-xs hover:border-brand hover:bg-brand/20 data-[state=open]:border-brand data-[state=open]:bg-brand/20",
       },
       size: {
         default: "h-10 min-w-20 px-4 py-2 has-[>svg]:px-3",
@@ -29,6 +38,7 @@ const buttonVariants = cva(
         icon: "size-10",
         "icon-sm": "size-8",
         "icon-lg": "size-11",
+        cta: "h-12 gap-2 px-6 text-base font-semibold has-[>svg]:px-5 [&_svg:not([class*='size-'])]:size-5",
       },
     },
     defaultVariants: { variant: "default", size: "default" },

@@ -467,10 +467,9 @@ export function PrivacyDialog(props: DialogProps) {
       short: "Other services",
       body: (
         <p>
-          The section pages that show or download a QR image currently send the
-          code value to an outside image service (api.qrserver.com). Treat
-          students' QR codes as private and do not display them on a shared or
-          public computer.
+          QR images are drawn in your own browser; the code value is not sent to
+          an image service. Treat students' QR codes as private and do not
+          display them on a shared or public computer.
         </p>
       ),
     },

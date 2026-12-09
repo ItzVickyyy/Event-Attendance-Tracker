@@ -88,8 +88,8 @@ export function AddEvent() {
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Button>
-          <Plus className="mr-2 h-4 w-4" />
+        <Button variant="cta" size="cta">
+          <Plus />
           Add Event
         </Button>
       </DialogTrigger>

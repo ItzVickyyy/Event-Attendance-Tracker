@@ -11,6 +11,7 @@ import { useState } from "react"
 import { toast } from "sonner"
 
 import { ImportBatchesService, type ImportBatchPublic } from "@/client"
+import { badgeTone } from "@/components/Common/statusStyles"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -238,30 +239,27 @@ export function BatchDetailsDialog({
                       </TableCell>
                       <TableCell>
                         {isClean ? (
-                          <Badge
-                            variant="outline"
-                            className="text-xs text-emerald-600 border-emerald-300 bg-emerald-50 dark:bg-emerald-950"
-                          >
-                            <CheckCircle2 className="h-3 w-3 mr-1" />
+                          <Badge variant="outline" className={badgeTone.green}>
+                            <CheckCircle2 aria-hidden="true" />
                             Valid
                           </Badge>
                         ) : rec.validation_status ===
                           "conflict_cross_program" ? (
                           <Badge
                             variant="outline"
-                            className="text-xs text-amber-600 border-amber-300 bg-amber-50 dark:bg-amber-950"
+                            className={badgeTone.amber}
                             title={rec.validation_errors?.join("; ")}
                           >
-                            <AlertCircle className="h-3 w-3 mr-1" />
+                            <AlertCircle aria-hidden="true" />
                             Conflict
                           </Badge>
                         ) : (
                           <Badge
                             variant="outline"
-                            className="text-xs text-rose-600 border-rose-300 bg-rose-50 dark:bg-rose-950"
+                            className={badgeTone.red}
                             title={rec.validation_errors?.join("; ")}
                           >
-                            <XCircle className="h-3 w-3 mr-1" />
+                            <XCircle aria-hidden="true" />
                             Invalid
                           </Badge>
                         )}

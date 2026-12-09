@@ -1,13 +1,18 @@
 import { useInfiniteQuery } from "@tanstack/react-query"
-import { AlertCircle, ClipboardList, Download, Loader2 } from "lucide-react"
+import { ClipboardList, Download, Loader2 } from "lucide-react"
 import { toast } from "sonner"
-import type { AttendancePublic } from "@/client"
+import { type AttendancePublic, AttendanceService } from "@/client"
 import { attendanceColumns } from "@/components/Attendance/recordsColumns"
 import { attendanceSelection } from "@/components/Attendance/selection"
 import { DataTable } from "@/components/Common/DataTable"
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+} from "@/components/Common/FeedbackState"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { useAcademicYear } from "@/context/AcademicYearContext"
+import { errorMessage } from "@/lib/errorMessage"
 
 const PAGE_SIZE = 100
 
@@ -18,29 +23,21 @@ type AttendancePage = {
 
 export function ClassRepresentativeRecordsWorkspace() {
   const { activeAcademicYear } = useAcademicYear()
-  const token = localStorage.getItem("access_token")
-  const headers: Record<string, string> = {}
-  if (token) headers.Authorization = `Bearer ${token}`
 
   const query = useInfiniteQuery({
     queryKey: ["class-representative-records", activeAcademicYear?.id],
     initialPageParam: 0,
     queryFn: async ({ pageParam }): Promise<AttendancePage> => {
       if (!activeAcademicYear) return { data: [], count: 0 }
-      const headersWithScope = {
-        ...headers,
-        "X-Academic-Year-ID": activeAcademicYear.id,
-      }
-      const params = new URLSearchParams({
-        skip: String(pageParam),
-        limit: String(PAGE_SIZE),
-        academic_year_id: activeAcademicYear.id,
+      const response = await AttendanceService.readAttendances({
+        query: {
+          skip: pageParam,
+          limit: PAGE_SIZE,
+          academic_year_id: activeAcademicYear.id,
+        },
+        headers: { "X-Academic-Year-ID": activeAcademicYear.id },
       })
-      const response = await fetch(`/api/v1/attendance/?${params}`, {
-        headers: headersWithScope,
-      })
-      if (!response.ok) throw new Error("Unable to load attendance records")
-      return response.json()
+      return response.data as AttendancePage
     },
     getNextPageParam: (lastPage, pages) => {
       const loadedCount = pages.reduce(
@@ -59,20 +56,12 @@ export function ClassRepresentativeRecordsWorkspace() {
   const exportRecords = async () => {
     if (!activeAcademicYear) return
     try {
-      const headersWithScope = {
-        ...headers,
-        "X-Academic-Year-ID": activeAcademicYear.id,
-      }
-      const params = new URLSearchParams({
-        academic_year_id: activeAcademicYear.id,
-      })
-      const response = await fetch(`/api/v1/attendance/export?${params}`, {
-        headers: headersWithScope,
-      })
-      if (!response.ok) {
-        throw new Error("Unable to export attendance records")
-      }
-      const blob = await response.blob()
+      const response = await AttendanceService.exportAttendances({
+        query: { academic_year_id: activeAcademicYear.id },
+        headers: { "X-Academic-Year-ID": activeAcademicYear.id },
+        responseType: "blob",
+      } as Parameters<typeof AttendanceService.exportAttendances>[0])
+      const blob = response.data as unknown as Blob
       if (!blob.size) {
         toast.info("No attendance data to export")
         return
@@ -87,13 +76,24 @@ export function ClassRepresentativeRecordsWorkspace() {
       URL.revokeObjectURL(url)
       toast.success("Attendance exported successfully")
     } catch (error) {
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : "Unable to export attendance records",
-      )
+      toast.error(errorMessage(error, "Unable to export attendance records"))
     }
   }
+
+  const listState = !activeAcademicYear ? (
+    <EmptyState
+      title="Select an academic year"
+      description="Select an academic year to view attendance records."
+    />
+  ) : query.isLoading ? (
+    <LoadingState title="Loading attendance records…" />
+  ) : query.isError ? (
+    <ErrorState
+      title="Unable to load attendance records"
+      description="Check your connection and account permissions, then try again."
+      onRetry={() => void query.refetch()}
+    />
+  ) : undefined
 
   return (
     <div className="space-y-6">
@@ -112,72 +112,41 @@ export function ClassRepresentativeRecordsWorkspace() {
           Export
         </Button>
       </div>
-      <Card>
-        <CardHeader>
-          <CardTitle>{activeAcademicYear?.label ?? "Academic Year"}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {!activeAcademicYear ? (
-            <div className="py-12 text-center text-sm text-muted-foreground">
-              Select an academic year to view attendance records.
-            </div>
-          ) : query.isLoading ? (
-            <div className="flex justify-center py-12">
-              <Loader2 className="animate-spin" />
-            </div>
-          ) : query.isError ? (
-            <div className="flex flex-col items-center gap-3 py-12 text-center">
-              <AlertCircle className="size-8 text-destructive" />
-              <p className="font-medium">Unable to load attendance records</p>
-              <p className="text-sm text-muted-foreground">
-                Check your connection and account permissions, then try again.
-              </p>
-              <Button
-                variant="outline"
-                onClick={() => void query.refetch()}
-                disabled={query.isFetching}
-              >
-                Retry
-              </Button>
-            </div>
-          ) : records.length === 0 ? (
-            <div className="flex flex-col items-center py-12 text-center">
-              <ClipboardList className="mb-3 size-8 text-muted-foreground" />
-              <p className="font-medium">No attendance records</p>
-            </div>
-          ) : (
-            <>
-              <DataTable
-                columns={attendanceColumns}
-                data={records}
-                selection={attendanceSelection}
-              />
-              <div className="mt-4 flex flex-col items-center justify-between gap-3 sm:flex-row">
-                <p className="text-sm text-muted-foreground">
-                  Loaded {records.length.toLocaleString()} of{" "}
-                  {totalRecords.toLocaleString()} attendance records
-                </p>
-                {query.hasNextPage && (
-                  <Button
-                    variant="outline"
-                    onClick={() => void query.fetchNextPage()}
-                    disabled={query.isFetchingNextPage}
-                  >
-                    {query.isFetchingNextPage ? (
-                      <>
-                        <Loader2 className="animate-spin" />
-                        Loading more…
-                      </>
-                    ) : (
-                      "Load more records"
-                    )}
-                  </Button>
-                )}
-              </div>
-            </>
+      <DataTable
+        columns={attendanceColumns}
+        data={listState ? [] : records}
+        selection={attendanceSelection}
+        title={activeAcademicYear?.label ?? "Academic Year"}
+        description="Attendance records for the selected academic year."
+        icon={ClipboardList}
+        state={listState}
+        emptyTitle="No attendance records"
+        emptyDescription="There are no records for this academic year yet."
+      />
+      {listState || records.length === 0 ? null : (
+        <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">
+          <p className="text-sm text-muted-foreground">
+            Loaded {records.length.toLocaleString()} of{" "}
+            {totalRecords.toLocaleString()} attendance records
+          </p>
+          {query.hasNextPage && (
+            <Button
+              variant="outline"
+              onClick={() => void query.fetchNextPage()}
+              disabled={query.isFetchingNextPage}
+            >
+              {query.isFetchingNextPage ? (
+                <>
+                  <Loader2 className="animate-spin" />
+                  Loading more…
+                </>
+              ) : (
+                "Load more records"
+              )}
+            </Button>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      )}
     </div>
   )
 }

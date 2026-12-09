@@ -72,13 +72,14 @@ export function AcademicYearMenu() {
 
   return (
     <div className="relative">
-      {/* Stays on screen: it says which academic year the pages are showing. */}
+      {/* Stays on screen from sm: it says which academic year the pages are showing. Hidden on phones. */}
       <HeaderBubble
         text={activeAcademicYear ? `A.Y. ${activeAcademicYear.label}` : ""}
         visible={Boolean(activeAcademicYear)}
         testId="academic-year-bubble"
         placement="left"
         phoneTop="top-[4.25rem]"
+        hideOnPhone
       />
       <DropdownMenu>
         <DropdownMenuTrigger asChild>

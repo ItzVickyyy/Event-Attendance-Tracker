@@ -18,8 +18,8 @@ import {
 import { attendanceColumns } from "@/components/Attendance/columns"
 import { attendanceSelection } from "@/components/Attendance/selection"
 import { DataTable } from "@/components/Common/DataTable"
+import { ErrorState, LoadingState } from "@/components/Common/FeedbackState"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
 import {
   Select,
   SelectContent,
@@ -28,6 +28,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { useAcademicYear } from "@/context/AcademicYearContext"
+import { errorMessage } from "@/lib/errorMessage"
 
 const PAGE_SIZE = 100
 
@@ -125,31 +126,14 @@ export function RecordsWorkspace({
 
   async function exportAttendance() {
     try {
-      const params = new URLSearchParams()
-      if (eventId !== "all") params.set("event_id", eventId)
-      if (academicYearId) params.set("academic_year_id", academicYearId)
-      const baseUrl = import.meta.env.VITE_API_URL ?? ""
-      const response = await fetch(
-        `${baseUrl}/api/v1/attendance/export${params.toString() ? `?${params}` : ""}`,
-        {
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem("access_token")}`,
-          },
+      const response = await AttendanceService.exportAttendances({
+        query: {
+          event_id: eventId !== "all" ? eventId : undefined,
+          academic_year_id: academicYearId || undefined,
         },
-      )
-      if (!response.ok) {
-        const body = await response.json().catch(() => null)
-        const detail =
-          body && typeof body === "object" && "detail" in body
-            ? (body as { detail?: unknown }).detail
-            : undefined
-        throw new Error(
-          typeof detail === "string"
-            ? detail
-            : `Failed to export attendance (${response.status})`,
-        )
-      }
-      const blob = await response.blob()
+        responseType: "blob",
+      } as Parameters<typeof AttendanceService.exportAttendances>[0])
+      const blob = response.data as unknown as Blob
       if (!blob.size) {
         toast.info("No attendance data to export")
         return
@@ -164,9 +148,7 @@ export function RecordsWorkspace({
       URL.revokeObjectURL(url)
       toast.success("Attendance exported successfully")
     } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Failed to export attendance",
-      )
+      toast.error(errorMessage(error, "Failed to export attendance"))
     }
   }
 
@@ -185,6 +167,16 @@ export function RecordsWorkspace({
     if (attendanceQuery.isError) void attendanceQuery.refetch()
   }
 
+  const listState = queryFailed ? (
+    <ErrorState
+      title="Unable to load attendance records."
+      description="Check your connection and account permissions, then try again."
+      onRetry={retryQueries}
+    />
+  ) : attendanceQuery.isLoading || eventsQuery.isLoading ? (
+    <LoadingState title="Loading attendance records…" />
+  ) : undefined
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
@@ -194,19 +186,6 @@ export function RecordsWorkspace({
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Select value={eventId} onValueChange={setEventId}>
-            <SelectTrigger className="w-[240px]">
-              <SelectValue placeholder="All events" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All events</SelectItem>
-              {events.map((event) => (
-                <SelectItem key={event.id} value={event.id}>
-                  {event.event_name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
           <Button variant="outline" asChild>
             <Link to="/records/history">
               <History />
@@ -228,73 +207,68 @@ export function RecordsWorkspace({
           </Button>
         </div>
       </div>
-      {queryFailed ? (
-        <Card>
-          <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
-            <AlertCircle className="size-5 text-destructive" />
-            <p className="font-medium">Unable to load attendance records.</p>
-            <p className="text-sm text-muted-foreground">
-              Check your connection and account permissions, then try again.
-            </p>
+      <DataTable
+        columns={attendanceColumns}
+        data={listState ? [] : attendance}
+        selection={attendanceSelection}
+        title="Attendance list"
+        description={
+          mode === "incomplete"
+            ? "Attendance records that are still incomplete."
+            : "Attendance for the selected academic year and event."
+        }
+        icon={ClipboardList}
+        filters={
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-nowrap sm:items-center">
+            <Select value={eventId} onValueChange={setEventId}>
+              <SelectTrigger
+                aria-label="Event"
+                className="w-full data-[size=default]:h-11 sm:w-72"
+              >
+                <SelectValue placeholder="All events" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All events</SelectItem>
+                {events.map((event) => (
+                  <SelectItem key={event.id} value={event.id}>
+                    {event.event_name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        }
+        state={listState}
+        emptyTitle="No attendance records"
+        emptyDescription="There are no records matching the selected view."
+      />
+      {listState ||
+      (attendance.length === 0 && !attendanceQuery.hasNextPage) ? null : (
+        <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">
+          <p className="text-sm text-muted-foreground">
+            Loaded {allAttendance.length.toLocaleString()} of{" "}
+            {totalAttendance.toLocaleString()} attendance records
+            {mode === "incomplete"
+              ? `. ${attendance.length.toLocaleString()} loaded records match the incomplete view.`
+              : "."}
+          </p>
+          {attendanceQuery.hasNextPage && (
             <Button
               variant="outline"
-              onClick={retryQueries}
-              disabled={eventsQuery.isFetching || attendanceQuery.isFetching}
+              onClick={() => void attendanceQuery.fetchNextPage()}
+              disabled={attendanceQuery.isFetchingNextPage}
             >
-              Retry
+              {attendanceQuery.isFetchingNextPage ? (
+                <>
+                  <Loader2 className="animate-spin" />
+                  Loading more…
+                </>
+              ) : (
+                "Load more records"
+              )}
             </Button>
-          </CardContent>
-        </Card>
-      ) : attendanceQuery.isLoading || eventsQuery.isLoading ? (
-        <Card>
-          <CardContent className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
-            <Loader2 className="animate-spin" />
-            Loading attendance records…
-          </CardContent>
-        </Card>
-      ) : attendance.length === 0 && !attendanceQuery.hasNextPage ? (
-        <Card>
-          <CardContent className="flex flex-col items-center justify-center py-12 text-center">
-            <ClipboardList className="mb-3 h-8 w-8 text-muted-foreground" />
-            <p className="font-medium">No attendance records</p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              There are no records matching the selected view.
-            </p>
-          </CardContent>
-        </Card>
-      ) : (
-        <>
-          <DataTable
-            columns={attendanceColumns}
-            data={attendance}
-            selection={attendanceSelection}
-          />
-          <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">
-            <p className="text-sm text-muted-foreground">
-              Loaded {allAttendance.length.toLocaleString()} of{" "}
-              {totalAttendance.toLocaleString()} attendance records
-              {mode === "incomplete"
-                ? `. ${attendance.length.toLocaleString()} loaded records match the incomplete view.`
-                : "."}
-            </p>
-            {attendanceQuery.hasNextPage && (
-              <Button
-                variant="outline"
-                onClick={() => void attendanceQuery.fetchNextPage()}
-                disabled={attendanceQuery.isFetchingNextPage}
-              >
-                {attendanceQuery.isFetchingNextPage ? (
-                  <>
-                    <Loader2 className="animate-spin" />
-                    Loading more…
-                  </>
-                ) : (
-                  "Load more records"
-                )}
-              </Button>
-            )}
-          </div>
-        </>
+          )}
+        </div>
       )}
     </div>
   )

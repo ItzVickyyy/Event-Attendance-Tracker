@@ -12,9 +12,18 @@ import {
   Search,
   Wifi,
 } from "lucide-react"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
+import {
+  AcademicRegistryService,
+  AttendeeCredentialsService,
+  ClassRepresentativesService,
+  StudentsService,
+} from "@/client"
 import { DataTable } from "@/components/Common/DataTable"
+import { StudentQrCode, saveQrPng } from "@/components/Common/StudentQrCode"
+import { statusTone } from "@/components/Common/statusStyles"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
@@ -28,14 +37,15 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useAcademicYear } from "@/context/AcademicYearContext"
+import { errorMessage } from "@/lib/errorMessage"
 import { classRepresentativeStudentRelatedQueryKeys } from "@/lib/studentQueryKeys"
 
-const api = "/api/v1"
-const authHeaders = (): Record<string, string> => {
-  const headers: Record<string, string> = { "Content-Type": "application/json" }
-  const token = localStorage.getItem("access_token")
-  if (token) headers.Authorization = `Bearer ${token}`
-  return headers
+type StudentPage = {
+  data: any[]
+  count: number
+  filtered_count: number
+  registered_count: number
+  unregistered_count: number
 }
 
 const emptyForm = {
@@ -46,10 +56,6 @@ const emptyForm = {
   extension: "",
   email: "",
   contact_number: "",
-}
-
-function qrImageUrl(credential: string) {
-  return `https://api.qrserver.com/v1/create-qr-code/?size=480x480&margin=16&data=${encodeURIComponent(credential)}`
 }
 
 function downloadBlob(blob: Blob, filename: string) {
@@ -89,14 +95,12 @@ export function ClassRepresentativeSectionWorkspace() {
 
   const assignment = useQuery({
     queryKey: ["class-representative-assignment", activeAcademicYear?.id],
-    queryFn: async () => {
-      const response = await fetch(
-        `${api}/class-representatives/me?academic_year_id=${encodeURIComponent(activeAcademicYear!.id)}`,
-        { headers: authHeaders() },
-      )
-      if (!response.ok) throw new Error("No section assignment found")
-      return response.json()
-    },
+    queryFn: async () =>
+      (
+        await ClassRepresentativesService.representativesReadMyAssignment({
+          query: { academic_year_id: activeAcademicYear!.id },
+        })
+      ).data as any,
     enabled: Boolean(activeAcademicYear),
   })
   const pageSize = 25
@@ -108,7 +112,7 @@ export function ClassRepresentativeSectionWorkspace() {
       page,
       unregisteredOnly,
     ],
-    queryFn: async () => {
+    queryFn: async (): Promise<StudentPage> => {
       if (!activeAcademicYear) {
         return {
           data: [],
@@ -118,24 +122,18 @@ export function ClassRepresentativeSectionWorkspace() {
           unregistered_count: 0,
         }
       }
-      const params = new URLSearchParams({
-        academic_year_id: activeAcademicYear.id,
-        skip: String(page * pageSize),
-        limit: String(pageSize),
-      })
-      if (debouncedSearch) params.set("search", debouncedSearch)
-      if (unregisteredOnly) params.set("unregistered_only", "true")
-      const response = await fetch(
-        `${api}/class-representatives/me/students?${params.toString()}`,
-        {
-          headers: {
-            ...authHeaders(),
-            "X-Academic-Year-ID": activeAcademicYear.id,
+      const response =
+        await ClassRepresentativesService.representativesReadMyStudents({
+          query: {
+            academic_year_id: activeAcademicYear.id,
+            skip: page * pageSize,
+            limit: pageSize,
+            search: debouncedSearch || undefined,
+            unregistered_only: unregisteredOnly || undefined,
           },
-        },
-      )
-      if (!response.ok) throw new Error("Unable to load students")
-      return response.json()
+          headers: { "X-Academic-Year-ID": activeAcademicYear.id },
+        })
+      return response.data as StudentPage
     },
     enabled: Boolean(activeAcademicYear),
   })
@@ -235,19 +233,14 @@ export function ClassRepresentativeSectionWorkspace() {
           "This student has no attendee record. Ask the Student Council to review the student record.",
         )
       }
-      const response = await fetch(`${api}/attendee-credentials/`, {
-        method: "POST",
-        headers: authHeaders(),
-        body: JSON.stringify({
+      await AttendeeCredentialsService.credentialsCreateAttendeeCredential({
+        body: {
           attendee_id: cardTarget.attendee_id,
           credential_type: "nfc",
           credential_value: value,
           is_active: true,
-        }),
+        },
       })
-      const body = await response.json().catch(() => null)
-      if (!response.ok)
-        throw new Error(body?.detail ?? "Unable to register Card UID")
       toast.success("Card UID registered successfully")
       setCardTarget(null)
       setCardUid("")
@@ -255,9 +248,7 @@ export function ClassRepresentativeSectionWorkspace() {
         queryKey: ["class-representative-students"],
       })
     } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Unable to register Card UID",
-      )
+      toast.error(errorMessage(error, "Unable to register Card UID"))
     } finally {
       setSavingCard(false)
     }
@@ -265,60 +256,47 @@ export function ClassRepresentativeSectionWorkspace() {
 
   const openStudentQr = async (student: any) => {
     try {
-      const response = await fetch(
-        `${api}/academic-registry/students/${student.id}?academic_year_id=${encodeURIComponent(activeAcademicYear!.id)}`,
-        { headers: authHeaders() },
-      )
-      const details = await response.json().catch(() => null)
-      if (!response.ok)
-        throw new Error(
-          details?.detail ?? "Unable to load the student's QR code",
-        )
+      const { data: details }: { data: any } =
+        await AcademicRegistryService.registryReadStudentDetails({
+          path: { student_id: student.id },
+          query: { academic_year_id: activeAcademicYear!.id },
+        })
       if (details?.qr_registered !== true || !details?.qr_credential_value) {
         toast.error("This student does not have an active QR credential.")
         return
       }
       setQrTarget(details)
     } catch (error) {
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : "Unable to load the student's QR code",
-      )
+      toast.error(errorMessage(error, "Unable to load the student's QR code"))
     }
   }
 
-  const downloadStudentQr = async () => {
-    if (!qrTarget?.qr_credential_value) return
-    try {
-      const response = await fetch(qrImageUrl(qrTarget.qr_credential_value))
-      if (!response.ok) throw new Error("Unable to generate QR code")
-      const blob = await response.blob()
-      downloadBlob(blob, `${qrTarget.student_number}-QR.png`)
-    } catch {
-      toast.error("Unable to download the QR code. Please try again.")
-    }
-  }
+  const qrCanvas = useRef<HTMLCanvasElement>(null)
+  const downloadStudentQr = () =>
+    saveQrPng(
+      qrCanvas.current,
+      `${qrTarget?.student_number}-QR.png`,
+      downloadBlob,
+    )
 
   const save = async () => {
-    const yearQuery = activeAcademicYear
-      ? `?academic_year_id=${encodeURIComponent(activeAcademicYear.id)}`
-      : ""
-    const url = editing
-      ? `${api}/academic-registry/students/${editing.id}${yearQuery}`
-      : `${api}/class-representatives/me/students${yearQuery}`
-    const response = await fetch(url, {
-      method: editing ? "PATCH" : "POST",
-      headers: authHeaders(),
-      body: JSON.stringify({
-        ...form,
-        name_extension: form.extension,
-        enrollment_id: editing?.enrollment_id,
-      }),
-    })
-    if (!response.ok) {
-      const body = await response.json().catch(() => null)
-      throw new Error(body?.detail ?? "Unable to save student")
+    const query = { academic_year_id: activeAcademicYear?.id }
+    const body = {
+      ...form,
+      name_extension: form.extension,
+      enrollment_id: editing?.enrollment_id,
+    }
+    if (editing) {
+      await AcademicRegistryService.registryUpdateStudentDetails({
+        path: { student_id: editing.id },
+        query,
+        body,
+      })
+    } else {
+      await ClassRepresentativesService.representativesCreateMyStudent({
+        query,
+        body,
+      })
     }
     toast.success(editing ? "Student updated" : "Student added")
     setDialogOpen(false)
@@ -338,16 +316,13 @@ export function ClassRepresentativeSectionWorkspace() {
       )
     )
       return
-    const response = await fetch(
-      `${api}/students/${student.id}?academic_year_id=${encodeURIComponent(activeAcademicYear!.id)}`,
-      {
-        method: "DELETE",
-        headers: authHeaders(),
-      },
-    )
-    if (!response.ok) {
-      const body = await response.json().catch(() => null)
-      toast.error(body?.detail ?? "Unable to archive student")
+    try {
+      await StudentsService.deleteStudent({
+        path: { student_id: student.id },
+        query: { academic_year_id: activeAcademicYear!.id },
+      })
+    } catch (error) {
+      toast.error(errorMessage(error, "Unable to archive student"))
       return
     }
     toast.success("Student archived")
@@ -388,7 +363,21 @@ export function ClassRepresentativeSectionWorkspace() {
           <span className="text-sm text-muted-foreground">Not registered</span>
         ),
     },
-    { accessorKey: "student_status", header: "Status" },
+    {
+      accessorKey: "student_status",
+      header: "Status",
+      cell: ({ row }) =>
+        row.original.student_status ? (
+          <Badge
+            variant="outline"
+            className={`capitalize ${statusTone(row.original.student_status)}`}
+          >
+            {String(row.original.student_status).replaceAll("_", " ")}
+          </Badge>
+        ) : (
+          <span className="text-muted-foreground">—</span>
+        ),
+    },
     {
       id: "actions",
       header: "Actions",
@@ -686,10 +675,9 @@ export function ClassRepresentativeSectionWorkspace() {
           <div className="flex flex-col items-center gap-4">
             <div className="rounded-2xl border bg-white p-4 shadow-sm">
               {qrTarget?.qr_credential_value ? (
-                <img
-                  src={qrImageUrl(qrTarget.qr_credential_value)}
-                  alt="Student QR Code"
-                  className="size-72"
+                <StudentQrCode
+                  value={qrTarget.qr_credential_value}
+                  canvasRef={qrCanvas}
                 />
               ) : null}
             </div>
@@ -709,7 +697,7 @@ export function ClassRepresentativeSectionWorkspace() {
             <Button variant="outline" onClick={() => setQrTarget(null)}>
               Close
             </Button>
-            <Button onClick={() => void downloadStudentQr()}>
+            <Button onClick={downloadStudentQr}>
               <Download />
               Download QR
             </Button>

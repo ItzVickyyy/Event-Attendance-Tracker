@@ -112,6 +112,7 @@ test("Super admin can create an officer account with a position", async ({
   await page.getByRole("button", { name: "Create account" }).click()
 
   await expect(page.getByText("Account created")).toBeVisible()
+  await page.getByPlaceholder("Search by name, email, or position").fill(email)
   const row = page.getByRole("row").filter({ hasText: email })
   await expect(row).toBeVisible()
   await expect(row).toContainText("Admin")

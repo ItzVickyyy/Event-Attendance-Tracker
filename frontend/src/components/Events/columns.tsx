@@ -2,6 +2,8 @@ import { Link } from "@tanstack/react-router"
 import type { ColumnDef } from "@tanstack/react-table"
 import { Calendar, Clock, ScanLine } from "lucide-react"
 import type { EventPublic } from "@/client"
+import { badgeTone, statusTone } from "@/components/Common/statusStyles"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import DeleteEvent from "./DeleteEvent"
 import EditEvent from "./EditEvent"
@@ -75,11 +77,11 @@ export const eventsColumns: ColumnDef<EventPublic>[] = [
     accessorKey: "attendance_mode",
     header: "Mode",
     cell: ({ row }) => (
-      <span className="inline-flex items-center rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium">
+      <Badge variant="outline" className={badgeTone.blue}>
         {row.original.attendance_mode === "time_in_time_out"
           ? "Time-In & Time-Out"
           : "Time-In Only"}
-      </span>
+      </Badge>
     ),
   },
   {
@@ -88,9 +90,9 @@ export const eventsColumns: ColumnDef<EventPublic>[] = [
     cell: ({ row }) => {
       const status = row.original.status || "draft"
       return (
-        <span className="inline-flex items-center rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium">
+        <Badge variant="outline" className={statusTone(status)}>
           {status.charAt(0).toUpperCase() + status.slice(1)}
-        </span>
+        </Badge>
       )
     },
   },

@@ -10,6 +10,8 @@ import {
   StudentsService,
 } from "@/client"
 import { DataTable } from "@/components/Common/DataTable"
+import { statusTone } from "@/components/Common/statusStyles"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -85,7 +87,17 @@ export function SectionStudentsPage({ sectionId }: { sectionId: string }) {
       id: "status",
       header: "Status",
       accessorFn: statusText,
-      cell: ({ row }) => statusText(row.original),
+      cell: ({ row }) =>
+        row.original.academic_status ? (
+          <Badge
+            variant="outline"
+            className={`capitalize ${statusTone(statusText(row.original))}`}
+          >
+            {statusText(row.original)}
+          </Badge>
+        ) : (
+          <span className="text-muted-foreground">—</span>
+        ),
     },
     {
       id: "actions",

@@ -3,6 +3,8 @@ import { format } from "date-fns"
 import { Calendar, Clock, Edit } from "lucide-react"
 import { useState } from "react"
 import type { AttendancePublic } from "@/client"
+import { badgeTone, statusTone } from "@/components/Common/statusStyles"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -72,20 +74,10 @@ export const attendanceColumns: ColumnDef<AttendancePublic>[] = [
       const status = row.original.status
       if (!status) return <span className="text-muted-foreground">-</span>
 
-      const colors: Record<string, string> = {
-        present: "bg-green-100 text-green-800",
-        time_in_only: "bg-blue-100 text-blue-800",
-        completed: "bg-gray-100 text-gray-800",
-        incomplete: "bg-amber-100 text-amber-800",
-      }
       return (
-        <span
-          className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
-            colors[status] || "bg-gray-100 text-gray-800"
-          }`}
-        >
+        <Badge variant="outline" className={statusTone(status)}>
           {status.replace(/_/g, " ")}
-        </span>
+        </Badge>
       )
     },
   },
@@ -97,15 +89,12 @@ export const attendanceColumns: ColumnDef<AttendancePublic>[] = [
       if (!method) return <span className="text-muted-foreground">-</span>
 
       return (
-        <span
-          className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
-            method === "nfc"
-              ? "bg-blue-100 text-blue-800"
-              : "bg-gray-100 text-gray-800"
-          }`}
+        <Badge
+          variant="outline"
+          className={method === "nfc" ? badgeTone.blue : badgeTone.grey}
         >
           {method.toUpperCase()}
-        </span>
+        </Badge>
       )
     },
   },

@@ -1,9 +1,10 @@
 import { useSuspenseQuery } from "@tanstack/react-query"
 import { createFileRoute, Outlet, useRouterState } from "@tanstack/react-router"
-import { Calendar, Search } from "lucide-react"
+import { Search } from "lucide-react"
 import { Suspense, useState } from "react"
 import { EventsService } from "@/client"
 import { DataTable } from "@/components/Common/DataTable"
+import { formControlClass } from "@/components/Common/formStyles"
 import AddEvent from "@/components/Events/AddEvent"
 import { eventsColumns, eventsSelection } from "@/components/Events/columns"
 import PendingEvents from "@/components/Pending/PendingEvents"
@@ -64,7 +65,13 @@ export const Route = createFileRoute("/_layout/events")({
   }),
 })
 
-function EventsTableContent({ search }: { search: string }) {
+function EventsTableContent({
+  search,
+  onSearchChange,
+}: {
+  search: string
+  onSearchChange: (value: string) => void
+}) {
   const { data: eventsResponse } = useSuspenseQuery(
     getEventsQueryOptions(useAcademicYear().activeAcademicYear?.id),
   )
@@ -78,27 +85,36 @@ function EventsTableContent({ search }: { search: string }) {
     )
   }
 
-  if (filtered.length === 0) {
-    return (
-      <div className="flex flex-col items-center justify-center text-center py-12">
-        <div className="rounded-full bg-muted p-4 mb-4">
-          <Calendar className="h-8 w-8 text-muted-foreground" />
-        </div>
-        <h3 className="text-lg font-semibold">No events found</h3>
-        <p className="text-muted-foreground">
-          {search
-            ? "Try a different search term"
-            : "Add a new event to get started"}
-        </p>
-      </div>
-    )
-  }
-
   return (
     <DataTable
+      title="Event list"
+      description="Events for the selected academic year."
+      filters={
+        <label className="relative block min-w-0 flex-1 sm:max-w-sm">
+          <span className="sr-only">Search events</span>
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <input
+            name="search"
+            type="search"
+            value={search}
+            onChange={(event) => onSearchChange(event.target.value)}
+            placeholder="Search by event name..."
+            className={`${formControlClass} pl-9`}
+          />
+        </label>
+      }
       columns={eventsColumns}
       data={filtered}
       selection={eventsSelection}
+      emptyTitle="No events found"
+      emptyDescription={
+        search
+          ? "Try a different search term"
+          : "Add a new event to get started"
+      }
     />
   )
 }
@@ -123,20 +139,8 @@ function Events() {
         </div>
         <AddEvent />
       </div>
-      <div className="relative max-w-md flex-1">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-        <input
-          name="search"
-          type="search"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          aria-label="Search events"
-          placeholder="Search by event name..."
-          className="flex h-10 w-full rounded-md border border-input bg-background px-10 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-        />
-      </div>
       <Suspense fallback={<PendingEvents />}>
-        <EventsTableContent search={search} />
+        <EventsTableContent search={search} onSearchChange={setSearch} />
       </Suspense>
     </div>
   )

@@ -1,18 +1,11 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
+import { Activity } from "lucide-react"
 import { useState } from "react"
-
+import { DataTable } from "@/components/Common/DataTable"
+import { statusTone } from "@/components/Common/statusStyles"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
 import useAuth from "@/hooks/useAuth"
 import {
   activityArea,
@@ -27,6 +20,9 @@ export const Route = createFileRoute("/_layout/activity-log")({
     meta: [{ title: "Activity Log - Event Attendance Tracker" }],
   }),
 })
+
+type Entry = Awaited<ReturnType<typeof readActivity>>["data"][number]
+const actor = (r: Entry) => r.actor_name ?? "Removed account"
 
 const PAGE_SIZE = 25
 const FILTERS = [
@@ -48,7 +44,6 @@ function ActivityLog() {
   })
   const rows = activity.data?.data ?? []
   const count = activity.data?.count ?? 0
-  const pages = Math.max(1, Math.ceil(count / PAGE_SIZE))
 
   return (
     <div className="space-y-6">
@@ -58,107 +53,104 @@ function ActivityLog() {
         </h1>
       </div>
 
-      <fieldset className="flex flex-wrap gap-2">
-        <legend className="sr-only">Show</legend>
-        {FILTERS.map((filter) => (
-          <Button
-            key={filter.label}
-            type="button"
-            variant={outcome === filter.value ? "default" : "outline"}
-            aria-pressed={outcome === filter.value}
-            onClick={() => {
-              setOutcome(filter.value)
-              setPage(0)
-            }}
-          >
-            {filter.label}
-          </Button>
-        ))}
-      </fieldset>
-
-      <Card>
-        <CardContent>
-          {activity.isPending ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">
-              Loading activity...
-            </p>
-          ) : activity.isError ? (
-            <div className="space-y-3 py-8 text-center">
-              <p className="text-sm">The activity log could not be loaded.</p>
+      <DataTable<Entry, unknown>
+        title="Activity"
+        icon={Activity}
+        description="Actions recorded in the system."
+        filters={
+          <fieldset className="flex flex-wrap gap-2">
+            <legend className="sr-only">Show</legend>
+            {FILTERS.map((filter) => (
               <Button
+                key={filter.label}
                 type="button"
-                variant="outline"
-                onClick={() => void activity.refetch()}
+                variant={outcome === filter.value ? "default" : "outline"}
+                aria-pressed={outcome === filter.value}
+                onClick={() => {
+                  setOutcome(filter.value)
+                  setPage(0)
+                }}
               >
-                Try again
+                {filter.label}
               </Button>
-            </div>
-          ) : rows.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">
-              No activity to show yet.
-            </p>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Date and time</TableHead>
-                  <TableHead>User</TableHead>
-                  <TableHead>Action</TableHead>
-                  <TableHead>Area</TableHead>
-                  <TableHead>Result</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {rows.map((row) => (
-                  <TableRow key={row.id}>
-                    <TableCell className="whitespace-nowrap tabular-nums">
-                      {formatActivityTime(row.occurred_at)}
-                    </TableCell>
-                    <TableCell>{row.actor_name ?? "Removed account"}</TableCell>
-                    <TableCell>{activityTitle(row)}</TableCell>
-                    <TableCell>{activityArea(row)}</TableCell>
-                    <TableCell>
-                      <Badge
-                        variant={
-                          row.outcome === "success"
-                            ? "secondary"
-                            : "destructive"
-                        }
-                      >
-                        {row.outcome === "success" ? "Success" : "Failed"}
-                      </Badge>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
-
-      <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
-        <span>
-          Page {page + 1} of {pages} ({count} total)
-        </span>
-        <div className="flex gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            disabled={page === 0}
-            onClick={() => setPage(page - 1)}
-          >
-            Previous
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={page + 1 >= pages}
-            onClick={() => setPage(page + 1)}
-          >
-            Next
-          </Button>
-        </div>
-      </div>
+            ))}
+          </fieldset>
+        }
+        data={rows}
+        getRowKey={(r) => String(r.id)}
+        manual={{
+          total: count,
+          pageIndex: page,
+          pageSize: PAGE_SIZE,
+          onPageChange: setPage,
+        }}
+        emptyTitle={
+          activity.isPending
+            ? "Loading activity..."
+            : activity.isError
+              ? "The activity log could not be loaded."
+              : "No activity to show yet."
+        }
+        emptyDescription={
+          activity.isError ? "Reload the page to try again." : undefined
+        }
+        columns={[
+          {
+            accessorKey: "occurred_at",
+            header: "Date and time",
+            cell: ({ row }) => (
+              <span className="font-semibold tabular-nums">
+                {formatActivityTime(row.original.occurred_at)}
+              </span>
+            ),
+          },
+          {
+            id: "user",
+            header: "User",
+            accessorFn: actor,
+            cell: ({ row }) => actor(row.original),
+          },
+          {
+            id: "action",
+            header: "Action",
+            accessorFn: activityTitle,
+            cell: ({ row }) => activityTitle(row.original),
+          },
+          {
+            id: "area",
+            header: "Area",
+            accessorFn: activityArea,
+            cell: ({ row }) => activityArea(row.original),
+          },
+          {
+            accessorKey: "outcome",
+            header: "Result",
+            cell: ({ row }) => (
+              <Badge
+                variant="outline"
+                className={statusTone(row.original.outcome)}
+              >
+                {row.original.outcome === "success" ? "Success" : "Failed"}
+              </Badge>
+            ),
+          },
+        ]}
+        selection={{
+          getRowId: (r) => String(r.id),
+          getRowLabel: activityTitle,
+          csvName: "activity-log",
+          csvRows: (list) => [
+            ["Date and time", "User", "Action", "Area", "Result"],
+            ...list.map((r) => [
+              formatActivityTime(r.occurred_at),
+              actor(r),
+              activityTitle(r),
+              activityArea(r),
+              r.outcome,
+            ]),
+          ],
+        }}
+      />
     </div>
   )
 }

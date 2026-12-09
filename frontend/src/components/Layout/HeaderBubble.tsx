@@ -49,6 +49,8 @@ type HeaderBubbleProps = {
   phoneTop: string
   /** True for the looping bubble: it is not drawn at all for "reduce motion". */
   hideOnReducedMotion?: boolean
+  /** Not drawn below `sm` (phones); from `sm` it shows as usual. */
+  hideOnPhone?: boolean
 }
 
 /**
@@ -62,6 +64,7 @@ export function HeaderBubble({
   placement,
   phoneTop,
   hideOnReducedMotion = false,
+  hideOnPhone = false,
 }: HeaderBubbleProps) {
   const isLeft = placement === "left"
   // The outer box only positions; the inner one animates, so the two
@@ -78,7 +81,7 @@ export function HeaderBubble({
       data-placement={placement}
       className={`pointer-events-none fixed right-3 ${phoneTop} z-20 w-max max-w-[min(16rem,calc(100vw-1.5rem))] sm:right-auto sm:max-w-48 md:max-w-64 ${position} ${
         hideOnReducedMotion ? "motion-reduce:hidden" : ""
-      }`}
+      } ${hideOnPhone ? "hidden sm:block" : ""}`}
     >
       <div
         className={`transition-all duration-300 ease-out ${

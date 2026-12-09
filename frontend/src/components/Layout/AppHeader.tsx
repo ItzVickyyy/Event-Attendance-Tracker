@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import useAuth from "@/hooks/useAuth"
 
-/** Collapse button, date and time, academic year, notifications, theme, full screen, profile. */
+/** Menu button, date and time, academic year, notifications, theme, full screen, profile. Date, time and full screen are not shown on phones. */
 export function AppHeader() {
   const { user } = useAuth()
   const { resolvedTheme, setTheme } = useTheme()
@@ -45,7 +45,8 @@ export function AppHeader() {
       }`}
     >
       <div className="flex min-w-0 flex-1 items-center gap-3">
-        <SidebarTrigger className="-ml-1 shrink-0 text-muted-foreground" />
+        {/* Phone: the burger sits in a box like the other header buttons. */}
+        <SidebarTrigger className="shrink-0 text-muted-foreground max-sm:size-9 max-sm:border max-sm:border-border max-sm:bg-card max-sm:text-foreground max-sm:shadow-xs max-sm:hover:bg-muted max-sm:dark:border-input max-sm:dark:bg-input/30 max-sm:dark:hover:bg-input/50 sm:-ml-1" />
         <HeaderClock />
       </div>
 
@@ -68,14 +69,14 @@ export function AppHeader() {
         >
           {isDark ? <Sun className="size-4" /> : <Moon className="size-4" />}
         </Button>
-        {/* Hidden where the browser cannot do full screen (iPhone Safari). */}
+        {/* Hidden on phones, and where the browser cannot do full screen. */}
         {document.fullscreenEnabled ? (
           <Button
             type="button"
             variant="outline"
             size="icon"
             data-testid="top-nav-fullscreen"
-            className={`${HEADER_BUTTON_CLASS} icon-grow`}
+            className={`${HEADER_BUTTON_CLASS} icon-grow hidden sm:inline-flex`}
             aria-label={screenLabel}
             title={screenLabel}
             onClick={() => {
