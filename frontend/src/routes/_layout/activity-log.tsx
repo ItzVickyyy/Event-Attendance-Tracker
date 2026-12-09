@@ -3,9 +3,16 @@ import { createFileRoute } from "@tanstack/react-router"
 import { Activity } from "lucide-react"
 import { useState } from "react"
 import { DataTable } from "@/components/Common/DataTable"
+import { ErrorState, LoadingState } from "@/components/Common/FeedbackState"
 import { statusTone } from "@/components/Common/statusStyles"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import useAuth from "@/hooks/useAuth"
 import {
   activityArea,
@@ -24,9 +31,11 @@ export const Route = createFileRoute("/_layout/activity-log")({
 type Entry = Awaited<ReturnType<typeof readActivity>>["data"][number]
 const actor = (r: Entry) => r.actor_name ?? "Removed account"
 
-const PAGE_SIZE = 25
-const FILTERS = [
-  { value: undefined, label: "All" },
+const filterLabelClass =
+  "flex min-w-0 flex-col gap-1.5 text-xs font-medium text-muted-foreground sm:max-w-56"
+
+const RESULTS = [
+  { value: "all", label: "All results" },
   { value: "success", label: "Successful" },
   { value: "failure", label: "Failed" },
 ] as const
@@ -34,23 +43,36 @@ const FILTERS = [
 function ActivityLog() {
   const { user } = useAuth()
   const [page, setPage] = useState(0)
+  const [pageSize, setPageSize] = useState(10)
   const [outcome, setOutcome] = useState<"success" | "failure">()
   const activity = useQuery({
-    queryKey: ["activity", user?.id, outcome, page],
+    queryKey: ["activity", user?.id, outcome, page, pageSize],
     queryFn: () =>
-      readActivity({ skip: page * PAGE_SIZE, limit: PAGE_SIZE, outcome }),
+      readActivity({ skip: page * pageSize, limit: pageSize, outcome }),
     placeholderData: keepPreviousData,
     enabled: Boolean(user?.id),
   })
   const rows = activity.data?.data ?? []
   const count = activity.data?.count ?? 0
+  // Loading or error replaces the table inside the card, so the filter stays.
+  const listState = activity.isPending ? (
+    <LoadingState title="Loading activity..." />
+  ) : activity.isError ? (
+    <ErrorState
+      title="The activity log could not be loaded."
+      description="Check your connection and try again."
+      onRetry={() => activity.refetch()}
+    />
+  ) : undefined
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-          Activity Log
-        </h1>
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+            Activity Log
+          </h1>
+        </div>
       </div>
 
       <DataTable<Entry, unknown>
@@ -58,42 +80,54 @@ function ActivityLog() {
         icon={Activity}
         description="Actions recorded in the system."
         filters={
-          <fieldset className="flex flex-wrap gap-2">
-            <legend className="sr-only">Show</legend>
-            {FILTERS.map((filter) => (
-              <Button
-                key={filter.label}
-                type="button"
-                variant={outcome === filter.value ? "default" : "outline"}
-                aria-pressed={outcome === filter.value}
-                onClick={() => {
-                  setOutcome(filter.value)
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <label
+              htmlFor="activity-result-filter"
+              className={filterLabelClass}
+            >
+              <span>Result</span>
+              <Select
+                value={outcome ?? "all"}
+                onValueChange={(value) => {
+                  setOutcome(
+                    value === "all"
+                      ? undefined
+                      : (value as "success" | "failure"),
+                  )
                   setPage(0)
                 }}
               >
-                {filter.label}
-              </Button>
-            ))}
-          </fieldset>
+                <SelectTrigger
+                  id="activity-result-filter"
+                  className="w-full data-[size=default]:h-11 sm:w-56"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {RESULTS.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </label>
+          </div>
         }
-        data={rows}
+        data={listState ? [] : rows}
         getRowKey={(r) => String(r.id)}
         manual={{
           total: count,
           pageIndex: page,
-          pageSize: PAGE_SIZE,
+          pageSize,
           onPageChange: setPage,
+          onPageSizeChange: (size) => {
+            setPageSize(size)
+            setPage(0)
+          },
         }}
-        emptyTitle={
-          activity.isPending
-            ? "Loading activity..."
-            : activity.isError
-              ? "The activity log could not be loaded."
-              : "No activity to show yet."
-        }
-        emptyDescription={
-          activity.isError ? "Reload the page to try again." : undefined
-        }
+        state={listState}
+        emptyTitle="No activity to show yet."
         columns={[
           {
             accessorKey: "occurred_at",
