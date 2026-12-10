@@ -109,6 +109,8 @@ interface DataTableProps<TData, TValue> {
   /** Small icon tile at the left of the title. */
   icon?: LucideIcon
   filters?: ReactNode
+  /** Tab band (`TabBand`) between the header band and the filter band. */
+  tabs?: ReactNode
   /** Loading, error or similar: shown under the header band instead of the table, so the filters stay. */
   state?: ReactNode
   getRowKey?: (row: TData) => string
@@ -135,6 +137,7 @@ export function DataTable<TData, TValue>({
   description,
   icon: Icon,
   filters,
+  tabs,
   state,
   getRowKey,
   meta,
@@ -183,6 +186,7 @@ export function DataTable<TData, TValue>({
 
   return (
     <div className="flex min-w-0 flex-col overflow-hidden rounded-xl border bg-card shadow-sm">
+      {tabs}
       {title || filters ? (
         <div className="flex flex-col gap-3 border-b p-4 sm:p-5">
           {title ? (

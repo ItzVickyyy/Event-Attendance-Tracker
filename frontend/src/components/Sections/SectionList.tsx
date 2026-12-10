@@ -12,7 +12,7 @@ import {
   Trash2,
   UsersRound,
 } from "lucide-react"
-import { useMemo, useRef, useState } from "react"
+import { type ReactNode, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 import {
   AcademicCatalogService,
@@ -35,7 +35,6 @@ import { StudentImportDialog } from "@/components/Sections/StudentImportDialog"
 import { StudentCredentialsDialog } from "@/components/Students/StudentCredentialsDialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
 import {
   Dialog,
   DialogContent,
@@ -166,10 +165,13 @@ function SectionList({
   search,
   debouncedSearch,
   onSearchChange,
+  tabs,
 }: {
   search: string
   debouncedSearch: string
   onSearchChange: (value: string) => void
+  /** The Sections / Students tab band, shown at the top of the card. */
+  tabs: ReactNode
 }) {
   const queryClient = useQueryClient()
   const [sectionDialog, setSectionDialog] = useState(false)
@@ -801,34 +803,40 @@ function SectionList({
           </Button>
         </div>
       </div>
-      {sectionsQuery.isLoading ? (
-        <Card>
-          <CardContent className="py-12 text-center text-sm text-muted-foreground">
-            Loading sections…
-          </CardContent>
-        </Card>
-      ) : sectionsQuery.isError ? (
-        <Card>
-          <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
-            <p>Unable to load sections.</p>
-            <p className="text-sm text-muted-foreground">
-              {sectionsQuery.error instanceof Error
-                ? sectionsQuery.error.message
-                : "Check your connection and try again."}
-            </p>
-            <Button
-              variant="outline"
-              onClick={() => void sectionsQuery.refetch()}
-              disabled={sectionsQuery.isFetching}
-            >
-              {sectionsQuery.isFetching ? "Retrying…" : "Retry"}
-            </Button>
-          </CardContent>
-        </Card>
+      {sectionsQuery.isLoading || sectionsQuery.isError ? (
+        <DataTable
+          columns={sectionColumns}
+          data={[]}
+          tabs={tabs}
+          state={
+            sectionsQuery.isLoading ? (
+              <p className="py-12 text-center text-sm text-muted-foreground">
+                Loading sections…
+              </p>
+            ) : (
+              <div className="flex flex-col items-center gap-3 py-12 text-center">
+                <p>Unable to load sections.</p>
+                <p className="text-sm text-muted-foreground">
+                  {sectionsQuery.error instanceof Error
+                    ? sectionsQuery.error.message
+                    : "Check your connection and try again."}
+                </p>
+                <Button
+                  variant="outline"
+                  onClick={() => void sectionsQuery.refetch()}
+                  disabled={sectionsQuery.isFetching}
+                >
+                  {sectionsQuery.isFetching ? "Retrying…" : "Retry"}
+                </Button>
+              </div>
+            )
+          }
+        />
       ) : (
         <DataTable
           columns={sectionColumns}
           data={filteredSections}
+          tabs={tabs}
           filters={
             <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-[2fr_repeat(3,minmax(0,1fr))]">
               <FilterSearch

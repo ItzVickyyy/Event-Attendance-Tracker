@@ -1,21 +1,19 @@
 import { useQuery } from "@tanstack/react-query"
-import { Link } from "@tanstack/react-router"
-import { useEffect, useRef, useState } from "react"
+import { Link, useNavigate } from "@tanstack/react-router"
+import type { ColumnDef } from "@tanstack/react-table"
+import { Eye } from "lucide-react"
+import { type ReactNode, useEffect, useRef, useState } from "react"
 import { AcademicRegistryService, StudentsService } from "@/client"
+import { DataTable } from "@/components/Common/DataTable"
 import {
+  FilterSearch,
   FilterSelect,
   ResetFiltersButton,
 } from "@/components/Common/FilterControls"
+import { RowActions } from "@/components/Common/RowActions"
+import { statusTone } from "@/components/Common/statusStyles"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
 import { useAcademicYear } from "@/context/AcademicYearContext"
 import { STUDENT_SEARCH_PAGE_SIZE } from "@/lib/studentPagination"
 
@@ -57,21 +55,28 @@ function readSavedSearchState(): SavedSearchState {
   }
 }
 
-// Results for the Students page's one search box (in the sections table),
-// with this card's Section and Status filters.
+// The Students tab: every student in one server-paged table, with Search,
+// Section and Status filters.
 export function StudentSearch({
   search,
+  rawSearch,
   onSearchChange,
+  tabs,
 }: {
   /** The search text, already trimmed and debounced. */
   search: string
+  /** The search text as typed. */
+  rawSearch: string
   onSearchChange: (value: string) => void
+  /** The Sections / Students tab band, shown at the top of the card. */
+  tabs: ReactNode
 }) {
   const [initialState] = useState(readSavedSearchState)
   const [page, setPage] = useState(initialState.page)
   const [sectionId, setSectionId] = useState(initialState.sectionId)
   const [status, setStatus] = useState(initialState.status)
   const { activeAcademicYear } = useAcademicYear()
+  const navigate = useNavigate()
   const lastSearchRef = useRef(search)
 
   // A new search starts at the first page.
@@ -89,9 +94,8 @@ export function StudentSearch({
     )
   }, [page, sectionId, status])
 
-  // Results show as soon as there is a word or a filter to look for.
-  const looking = search.length > 0 || sectionId !== "all" || status !== "all"
-  const hasFilters = looking
+  const hasFilters =
+    search.length > 0 || sectionId !== "all" || status !== "all"
   const resetFilters = () => {
     onSearchChange("")
     setSectionId("all")
@@ -112,7 +116,6 @@ export function StudentSearch({
           limit: PAGE_SIZE,
         },
       }),
-    enabled: looking,
   })
   // Loaded at once: the Section filter needs the list before anything is typed.
   const sectionsQuery = useQuery({
@@ -120,9 +123,9 @@ export function StudentSearch({
     queryFn: () => AcademicRegistryService.registryReadSections(),
   })
 
+  type StudentRow = NonNullable<typeof query.data>["data"]["data"][number]
   const students = query.data?.data.data ?? []
   const count = query.data?.data.count ?? 0
-  const totalPages = Math.max(1, Math.ceil(count / PAGE_SIZE))
   const sections = sectionsQuery.data?.data.data ?? []
   const sectionNames = new Map(
     sections.map((section) => {
@@ -163,10 +166,108 @@ export function StudentSearch({
       ),
   ]
 
+  const columns: ColumnDef<StudentRow>[] = [
+    {
+      id: "student",
+      header: "Student",
+      cell: ({ row }) => (
+        <div>
+          <div className="font-medium">
+            {row.original.person_name ?? "Unknown"}
+          </div>
+          <div className="font-mono text-xs text-muted-foreground">
+            {row.original.student_number}
+          </div>
+        </div>
+      ),
+    },
+    {
+      id: "status",
+      header: "Status",
+      cell: ({ row }) => {
+        const value = row.original.academic_status
+          ? String(row.original.academic_status)
+          : ""
+        return value ? (
+          <Badge variant="outline" className={statusTone(value)}>
+            {value.charAt(0).toUpperCase() + value.slice(1)}
+          </Badge>
+        ) : (
+          "—"
+        )
+      },
+    },
+    {
+      id: "section",
+      header: "Section",
+      cell: ({ row }) =>
+        row.original.section_id ? (
+          <Link
+            className="underline underline-offset-4"
+            to="/sections/$sectionId"
+            params={{ sectionId: row.original.section_id }}
+          >
+            {sectionNames.get(row.original.section_id) ??
+              (sectionsQuery.isLoading
+                ? "Loading section…"
+                : "Section unavailable")}
+          </Link>
+        ) : (
+          "—"
+        ),
+    },
+    {
+      id: "actions",
+      header: "Actions",
+      cell: ({ row }) =>
+        row.original.section_id ? (
+          <RowActions
+            name={row.original.person_name ?? row.original.student_number}
+            actions={[
+              {
+                label: "View details",
+                title: "View details",
+                variant: "tintTeal",
+                icon: <Eye aria-hidden="true" />,
+                onSelect: () =>
+                  navigate({
+                    to: "/sections/$sectionId/students/$studentId",
+                    params: {
+                      sectionId: row.original.section_id as string,
+                      studentId: row.original.id,
+                    },
+                    search: { from: "search" },
+                  }),
+              },
+            ]}
+          />
+        ) : (
+          <span className="text-xs text-muted-foreground">No section</span>
+        ),
+    },
+  ]
+
   return (
-    <Card>
-      <CardContent className="space-y-4">
-        <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+    <DataTable
+      columns={columns}
+      data={students}
+      getRowKey={(student) => student.id}
+      tabs={tabs}
+      manual={{
+        total: count,
+        pageIndex: page,
+        pageSize: PAGE_SIZE,
+        onPageChange: setPage,
+      }}
+      filters={
+        <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-[2fr_repeat(2,minmax(0,1fr))]">
+          <FilterSearch
+            className="sm:col-span-2 xl:col-span-1"
+            ariaLabel="Search students"
+            value={rawSearch}
+            onChange={onSearchChange}
+            placeholder="Student number or name"
+          />
           <FilterSelect
             id="student-search-section-filter"
             label="Section"
@@ -188,131 +289,30 @@ export function StudentSearch({
             options={STATUS_OPTIONS}
           />
         </div>
-        {!looking && (
-          <p className="text-sm text-muted-foreground">
-            Type a student number or name in Search, or pick a Section or
-            Status, to list students.
+      }
+      state={
+        query.isLoading ? (
+          <p className="py-12 text-center text-sm text-muted-foreground">
+            Loading students…
           </p>
-        )}
-        {query.isLoading && (
-          <p className="text-sm text-muted-foreground">Searching…</p>
-        )}
-        {query.isError && (
-          <div className="space-y-2">
-            <p className="text-sm font-medium">Unable to search students.</p>
-            <Button variant="outline" size="sm" onClick={() => query.refetch()}>
+        ) : query.isError ? (
+          <div className="flex flex-col items-center gap-3 py-12 text-center">
+            <p>Unable to load students.</p>
+            <Button variant="outline" onClick={() => query.refetch()}>
               Retry
             </Button>
           </div>
-        )}
-        {!query.isLoading &&
-          !query.isError &&
-          looking &&
-          students.length === 0 && (
-            <div className="flex flex-wrap items-center gap-3">
-              <p className="text-sm text-muted-foreground">
-                No students match your search.
-              </p>
-              {hasFilters ? (
-                <ResetFiltersButton onClick={resetFilters} />
-              ) : null}
-            </div>
-          )}
-        {students.length > 0 && (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Student Number</TableHead>
-                <TableHead>Name</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Section</TableHead>
-                <TableHead />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {students.map((student) => (
-                <TableRow key={student.id}>
-                  <TableCell className="font-medium">
-                    {student.student_number}
-                  </TableCell>
-                  <TableCell>{student.person_name ?? "Unknown"}</TableCell>
-                  <TableCell>
-                    {student.academic_status
-                      ? String(student.academic_status)
-                      : "—"}
-                  </TableCell>
-                  <TableCell>
-                    {student.section_id ? (
-                      <Link
-                        className="underline underline-offset-4"
-                        to="/sections/$sectionId"
-                        params={{ sectionId: student.section_id }}
-                      >
-                        {sectionNames.get(student.section_id) ??
-                          (sectionsQuery.isLoading
-                            ? "Loading section…"
-                            : "Section unavailable")}
-                      </Link>
-                    ) : (
-                      "No section assigned"
-                    )}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    {student.section_id ? (
-                      <Button variant="ghost" size="sm" asChild>
-                        <Link
-                          to="/sections/$sectionId/students/$studentId"
-                          params={{
-                            sectionId: student.section_id,
-                            studentId: student.id,
-                          }}
-                          search={{ from: "search" }}
-                        >
-                          View details
-                        </Link>
-                      </Button>
-                    ) : (
-                      <span className="text-xs text-muted-foreground">
-                        No section
-                      </span>
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-        {query.data && count > 0 && (
-          <div className="flex flex-col gap-3 border-t pt-4 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-            <span>
-              Showing {page * PAGE_SIZE + 1}–
-              {Math.min((page + 1) * PAGE_SIZE, count)} of {count} matching
-              students
-            </span>
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={page === 0 || query.isFetching}
-                onClick={() => setPage((value) => Math.max(0, value - 1))}
-              >
-                Previous
-              </Button>
-              <span className="flex items-center px-2">
-                Page {page + 1} of {totalPages}
-              </span>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={page + 1 >= totalPages || query.isFetching}
-                onClick={() => setPage((value) => value + 1)}
-              >
-                Next
-              </Button>
-            </div>
-          </div>
-        )}
-      </CardContent>
-    </Card>
+        ) : undefined
+      }
+      emptyTitle={hasFilters ? "No students match." : "No students found"}
+      emptyDescription={
+        hasFilters
+          ? "Try other words, or clear the filters."
+          : "Import students or add one to a section to see them here."
+      }
+      emptyAction={
+        hasFilters ? <ResetFiltersButton onClick={resetFilters} /> : undefined
+      }
+    />
   )
 }

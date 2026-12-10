@@ -17,6 +17,7 @@ test("student search runs automatically after typing", async ({ page }) => {
   })
 
   await page.goto("/sections")
+  await page.getByRole("tab", { name: "Students" }).click()
   const search = page.getByRole("textbox", { name: "Search students" })
   await search.fill("  TEST-STUDENT-123  ")
 
@@ -142,6 +143,7 @@ test("global student search shows the full program, major, and section name", as
   })
 
   await page.goto("/sections")
+  await page.getByRole("tab", { name: "Students" }).click()
   await page.getByRole("textbox", { name: "Search students" }).fill("Kenneth")
 
   await expect(page.getByText("BSIT WMAD 3A").first()).toBeVisible()
@@ -378,6 +380,7 @@ test("global student search restores its query and page after viewing details", 
   })
 
   await page.goto("/sections")
+  await page.getByRole("tab", { name: "Students" }).click()
   await page
     .getByRole("textbox", { name: "Search students" })
     .fill("Search Student")
@@ -388,7 +391,7 @@ test("global student search restores its query and page after viewing details", 
   await page.getByRole("button", { name: "Next" }).click()
   await expect(page.getByText("Page 3 of 3")).toBeVisible()
   await expect(page.getByText("RETURN-026")).toBeVisible()
-  await page.getByRole("link", { name: "View details" }).last().click()
+  await page.getByRole("button", { name: "View details" }).last().click()
 
   await expect(
     page.getByText("Student Information", { exact: true }),
