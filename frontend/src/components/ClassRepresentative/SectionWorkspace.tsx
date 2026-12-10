@@ -426,6 +426,7 @@ export function ClassRepresentativeSectionWorkspace() {
             <Button
               variant="outline"
               size="sm"
+              className="min-h-11"
               title="Register Card UID"
               disabled={student.card_uid_registered}
               onClick={() => openCardRegistration(student)}
@@ -435,7 +436,7 @@ export function ClassRepresentativeSectionWorkspace() {
             </Button>
             <Button
               variant="ghost"
-              size="icon"
+              size="icon-lg"
               title="QR Code"
               onClick={() => void openStudentQr(student)}
             >
@@ -443,7 +444,7 @@ export function ClassRepresentativeSectionWorkspace() {
             </Button>
             <Button
               variant="ghost"
-              size="icon"
+              size="icon-lg"
               title="Edit student"
               onClick={() => {
                 setEditing(student)
@@ -463,7 +464,7 @@ export function ClassRepresentativeSectionWorkspace() {
             </Button>
             <Button
               variant="ghost"
-              size="icon"
+              size="icon-lg"
               title="Archive student"
               onClick={() => void archive(student)}
             >

@@ -233,7 +233,6 @@ export function StudentSearch({
       cell: ({ row }) =>
         row.original.section_id ? (
           <RowActions
-            compact
             name={row.original.person_name ?? row.original.student_number}
             actions={[
               {
@@ -262,7 +261,6 @@ export function StudentSearch({
   return (
     <DataTable
       columns={columns}
-      compactRows
       data={students}
       getRowKey={(student) => student.id}
       manual={{

@@ -101,12 +101,12 @@ export const eventsColumns: ColumnDef<EventPublic>[] = [
     header: "Actions",
     cell: ({ row }) => (
       <div className="flex items-center gap-2">
-        <Button variant="outline" size="sm" asChild>
+        <Button variant="outline" size="sm" className="min-h-11" asChild>
           <Link to="/events/$eventId" params={{ eventId: row.original.id }}>
             Details
           </Link>
         </Button>
-        <Button variant="outline" size="sm" asChild>
+        <Button variant="outline" size="sm" className="min-h-11" asChild>
           <Link to="/scanner" search={{ event_id: row.original.id }}>
             <ScanLine className="h-4 w-4 mr-1" />
             Scan

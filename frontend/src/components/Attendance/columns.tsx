@@ -139,7 +139,7 @@ export const attendanceColumns: ColumnDef<AttendancePublic>[] = [
         <div className="flex items-center gap-2">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="sm">
+              <Button variant="ghost" size="sm" className="min-h-11">
                 <Edit className="h-4 w-4 mr-2" />
                 Correct
               </Button>

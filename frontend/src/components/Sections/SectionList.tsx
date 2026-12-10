@@ -465,7 +465,6 @@ function SectionList({
       header: "Actions",
       cell: ({ row }) => (
         <RowActions
-          compact
           name={`${row.original.program_code} ${row.original.section_code}`}
           actions={[
             {
@@ -572,7 +571,6 @@ function SectionList({
       ) : (
         <DataTable
           columns={sectionColumns}
-          compactRows
           data={filteredSections}
           filters={
             <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-[2fr_repeat(3,minmax(0,1fr))]">

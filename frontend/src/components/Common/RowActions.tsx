@@ -51,18 +51,10 @@ type RowActionsProps = {
   actions?: RowAction[]
   items?: RowActionItem[]
   className?: string
-  /** Small buttons (32px) for tables whose rows match the Activity Log rows. */
-  compact?: boolean
 }
 
 /** A disabled button ignores the mouse, so its reason shows as a tooltip on a focusable wrapper. */
-function ActionButton({
-  action,
-  compact,
-}: {
-  action: RowAction
-  compact?: boolean
-}) {
+function ActionButton({ action }: { action: RowAction }) {
   const showReason = Boolean(action.disabled && action.title)
   const button = (
     <Button
@@ -73,7 +65,7 @@ function ActionButton({
       disabled={action.disabled}
       title={showReason ? undefined : (action.title ?? action.label)}
       aria-label={action.ariaLabel}
-      className={compact ? "min-h-8" : "min-h-11"}
+      className="min-h-11"
     >
       {action.icon}
       {action.label}
@@ -103,13 +95,12 @@ export function RowActions({
   actions = [],
   items = [],
   className = "",
-  compact,
 }: RowActionsProps) {
   const visibleItems = items.filter((item) => !item.hidden)
   return (
     <div className={`flex items-center justify-end gap-2 ${className}`}>
       {actions.map((action) => (
-        <ActionButton key={action.label} action={action} compact={compact} />
+        <ActionButton key={action.label} action={action} />
       ))}
       {visibleItems.length > 0 ? (
         <DropdownMenu>
@@ -118,7 +109,7 @@ export function RowActions({
               type="button"
               variant="tintMore"
               size="icon"
-              className={compact ? "size-8" : "size-11"}
+              className="size-11"
               title="More actions"
               aria-label={`More actions for ${name}`}
             >
@@ -141,10 +132,7 @@ export function RowActions({
           </DropdownMenuContent>
         </DropdownMenu>
       ) : items.length > 0 ? (
-        <span
-          aria-hidden="true"
-          className={compact ? "size-8 shrink-0" : "size-11 shrink-0"}
-        />
+        <span aria-hidden="true" className="size-11 shrink-0" />
       ) : null}
     </div>
   )

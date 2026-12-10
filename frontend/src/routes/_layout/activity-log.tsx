@@ -292,7 +292,6 @@ function ActivityLog() {
             </Button>
           ) : undefined
         }
-        compactRows
         columns={[
           {
             accessorKey: "occurred_at",
