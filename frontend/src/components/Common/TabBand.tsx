@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/button"
 
-// The tab band of a card, copied from BMIRMS `records.tsx`: the active tab is a
-// filled button, the others are plain.
+// The tab row at the top of a page, above its cards, copied from BMIRMS
+// `records.tsx`: the active tab is a filled button, the others are plain.
 export function TabBand<T extends string>({
   label,
   tabs,
@@ -15,7 +15,7 @@ export function TabBand<T extends string>({
 }) {
   return (
     <div
-      className="flex flex-wrap gap-2 border-b px-4 py-3 sm:px-5"
+      className="flex flex-wrap gap-2 border-b pb-3"
       role="tablist"
       aria-label={label}
     >

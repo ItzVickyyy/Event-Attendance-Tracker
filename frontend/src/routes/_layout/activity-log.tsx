@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
-import { Activity, Search, X } from "lucide-react"
+import { Search, X } from "lucide-react"
 import { useEffect, useState } from "react"
 import { DataTable } from "@/components/Common/DataTable"
 import { DateRangeField } from "@/components/Common/DateRangeField"
@@ -161,9 +161,6 @@ function ActivityLog() {
       </div>
 
       <DataTable<Entry, unknown>
-        title="Activity"
-        icon={Activity}
-        description="Actions recorded in the system."
         filters={
           <div
             className={`grid min-w-0 gap-3 sm:grid-cols-2 ${showUserFilter ? "xl:grid-cols-[2fr_repeat(3,minmax(0,1fr))_17.5rem]" : "xl:grid-cols-[2fr_repeat(2,minmax(0,1fr))_17.5rem]"}`}

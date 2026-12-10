@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query"
 import { Link, useNavigate } from "@tanstack/react-router"
 import type { ColumnDef } from "@tanstack/react-table"
 import { Eye } from "lucide-react"
-import { type ReactNode, useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { AcademicRegistryService, StudentsService } from "@/client"
 import { DataTable } from "@/components/Common/DataTable"
 import {
@@ -61,15 +61,12 @@ export function StudentSearch({
   search,
   rawSearch,
   onSearchChange,
-  tabs,
 }: {
   /** The search text, already trimmed and debounced. */
   search: string
   /** The search text as typed. */
   rawSearch: string
   onSearchChange: (value: string) => void
-  /** The Sections / Students tab band, shown at the top of the card. */
-  tabs: ReactNode
 }) {
   const [initialState] = useState(readSavedSearchState)
   const [page, setPage] = useState(initialState.page)
@@ -266,7 +263,6 @@ export function StudentSearch({
       columns={columns}
       data={students}
       getRowKey={(student) => student.id}
-      tabs={tabs}
       manual={{
         total: count,
         pageIndex: page,

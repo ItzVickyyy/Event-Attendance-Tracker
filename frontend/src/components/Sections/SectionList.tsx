@@ -160,7 +160,7 @@ function SectionList({
   search: string
   debouncedSearch: string
   onSearchChange: (value: string) => void
-  /** The Sections / Students tab band, shown at the top of the card. */
+  /** The Sections / Students tab row, shown under the title, above the cards. */
   tabs: ReactNode
   /** The Students tab is showing: offer Add Student in the header. */
   showAddStudent: boolean
@@ -456,7 +456,7 @@ function SectionList({
     { accessorKey: "enrolled", header: "Enrolled" },
     {
       id: "class_representative",
-      header: "Class Representative",
+      header: "Representative",
       accessorFn: (row) => row.class_representative ?? "",
       cell: ({ row }) => row.original.class_representative || "—",
     },
@@ -507,7 +507,7 @@ function SectionList({
     <div className="space-y-6">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-          Students
+          Classes
         </h1>
         <div className="flex flex-col gap-2 sm:flex-row">
           <Button variant="outline" onClick={() => setImportDialog(true)}>
@@ -533,6 +533,7 @@ function SectionList({
           </Button>
         </div>
       </header>
+      {tabs}
       <StudentsOverview
         sections={sectionsQuery.data?.data}
         loading={sectionsQuery.isLoading}
@@ -543,7 +544,6 @@ function SectionList({
         <DataTable
           columns={sectionColumns}
           data={[]}
-          tabs={tabs}
           state={
             sectionsQuery.isLoading ? (
               <p className="py-12 text-center text-sm text-muted-foreground">
@@ -572,7 +572,6 @@ function SectionList({
         <DataTable
           columns={sectionColumns}
           data={filteredSections}
-          tabs={tabs}
           filters={
             <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-[2fr_repeat(3,minmax(0,1fr))]">
               <FilterSearch
@@ -636,7 +635,7 @@ function SectionList({
                 "Section",
                 "Year level",
                 "Enrolled",
-                "Class Representative",
+                "Representative",
               ],
               ...rows.map((row) => [
                 row.program_code,

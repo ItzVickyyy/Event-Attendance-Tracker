@@ -141,8 +141,6 @@ function EventsTableContent({
 
   return (
     <DataTable
-      title="Event list"
-      description="Events for the selected academic year."
       filters={
         <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-[2fr_repeat(2,minmax(0,1fr))_17.5rem]">
           <label className={`${filterLabelClass} sm:col-span-2 xl:col-span-1`}>

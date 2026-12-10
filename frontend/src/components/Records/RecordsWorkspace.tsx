@@ -1,12 +1,6 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import {
-  AlertCircle,
-  ClipboardList,
-  Download,
-  History,
-  Loader2,
-} from "lucide-react"
+import { AlertCircle, Download, History, Loader2 } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
 import {
@@ -217,7 +211,6 @@ export function RecordsWorkspace({
             ? "Attendance records that are still incomplete."
             : "Attendance for the selected academic year and event."
         }
-        icon={ClipboardList}
         filters={
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-nowrap sm:items-center">
             <Select value={eventId} onValueChange={setEventId}>

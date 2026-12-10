@@ -101,7 +101,6 @@ function StudentsPage() {
             search={debouncedSearch}
             rawSearch={search}
             onSearchChange={setSearch}
-            tabs={tabs}
           />
         ) : null}
       </SectionList>
