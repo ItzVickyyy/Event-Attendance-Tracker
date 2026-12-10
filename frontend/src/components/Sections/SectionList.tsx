@@ -12,7 +12,7 @@ import {
   Printer,
   UserPlus,
 } from "lucide-react"
-import { type ReactNode, useState } from "react"
+import { type ReactNode, useEffect, useState } from "react"
 import { toast } from "sonner"
 import {
   AcademicCatalogService,
@@ -468,6 +468,17 @@ function SectionList({
   const canChooseMajor = Boolean(
     selectedProgram && (yearLevel === "3rd Year" || yearLevel === "4th Year"),
   )
+
+  // Fill the Major once the course's majors load: the edited section's own
+  // major, or the only major a course has (BSCS: IS, Intelligent Systems).
+  useEffect(() => {
+    if (!canChooseMajor || majorId) return
+    const match =
+      majorOptions.find(
+        (major: any) => major.code === editingSection?.major_code,
+      ) ?? (majorOptions.length === 1 ? majorOptions[0] : undefined)
+    if (match) setMajorId(match.id)
+  }, [canChooseMajor, majorId, majorOptions, editingSection])
 
   const sectionColumns: ColumnDef<any>[] = [
     {

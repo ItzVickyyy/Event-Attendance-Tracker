@@ -47,23 +47,26 @@ def _seed_academic_catalog(session: Session) -> None:
     """)
     )
 
-    for code, name in [
-        ("AMG", "Animation and Motion Graphics"),
-        ("SMP", "Service Management Program"),
-        ("WMAD", "Web and Mobile Application Development"),
+    # Majors begin at third year. BSCS has one major, Intelligent Systems, and
+    # its code is left out of the section name ("3A", not "IS 3A").
+    for program, code, name, display in [
+        ("BSIT", "AMG", "Animation and Motion Graphics", True),
+        ("BSIT", "SMP", "Service Management Program", True),
+        ("BSIT", "WMAD", "Web and Mobile Application Development", True),
+        ("BSCS", "IS", "Intelligent Systems", False),
     ]:
         session.connection().execute(
             text("""
             INSERT INTO academic_majors
                 (id, program_id, code, name, display_in_section_name, created_at, updated_at)
-            SELECT gen_random_uuid(), p.id, CAST(:code AS academicmajorcode), :name, true, now(), now()
+            SELECT gen_random_uuid(), p.id, CAST(:code AS academicmajorcode), :name, :display, now(), now()
             FROM academic_programs p
-            WHERE p.program_code = 'BSIT'
+            WHERE p.program_code = :program
               AND NOT EXISTS (
                   SELECT 1 FROM academic_majors m
                   WHERE m.program_id = p.id AND m.code::text = :code
               )
-        """).bindparams(code=code, name=name)
+        """).bindparams(program=program, code=code, name=name, display=display)
         )
 
     sections = [
@@ -123,6 +126,8 @@ def _seed_academic_catalog(session: Session) -> None:
     )
 
     for program, section_name, major_code in [
+        ("BSCS", "3A", "IS"),
+        ("BSCS", "4A", "IS"),
         ("BSIT", "AMG 3A", "AMG"),
         ("BSIT", "SMP 3A", "SMP"),
         ("BSIT", "WMAD 3A", "WMAD"),
