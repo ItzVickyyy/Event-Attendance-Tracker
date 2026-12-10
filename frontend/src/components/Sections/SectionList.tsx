@@ -32,6 +32,7 @@ import {
   useSectionStudentTools,
 } from "@/components/Sections/SectionStudentTools"
 import { StudentImportDialog } from "@/components/Sections/StudentImportDialog"
+import { StudentsOverview } from "@/components/Sections/StudentsOverview"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -532,6 +533,10 @@ function SectionList({
           </Button>
         </div>
       </header>
+      <StudentsOverview
+        sections={sectionsQuery.data?.data}
+        loading={sectionsQuery.isLoading}
+      />
       {children ? (
         children
       ) : sectionsQuery.isLoading || sectionsQuery.isError ? (

@@ -49,7 +49,7 @@ const navigationGroups: NavigationGroup[] = [
     title: "Operations",
     items: [
       { title: "Events", path: "/events", icon: CalendarDays },
-      { title: "Students", path: "/sections", icon: UsersRound },
+      { title: "Classes", path: "/sections", icon: UsersRound },
       { title: "Records", path: "/records", icon: ClipboardList },
       { title: "Scanner", path: "/scanner", icon: ScanLine },
     ],
