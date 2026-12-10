@@ -409,7 +409,7 @@ test("global student search restores its query and page after viewing details", 
   await page.getByRole("button", { name: "Next" }).click()
   await expect(page.getByText("Page 3 of 3")).toBeVisible()
   await expect(page.getByText("RETURN-026")).toBeVisible()
-  await page.getByRole("button", { name: "View details" }).last().click()
+  await page.getByRole("button", { name: "View", exact: true }).last().click()
 
   await expect(
     page.getByText("Student Information", { exact: true }),

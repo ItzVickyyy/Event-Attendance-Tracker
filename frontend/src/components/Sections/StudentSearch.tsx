@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query"
-import { Link } from "@tanstack/react-router"
+import { Link, useNavigate } from "@tanstack/react-router"
 import type { ColumnDef } from "@tanstack/react-table"
-import { Eye } from "lucide-react"
+import { Eye, Pencil, QrCode, Trash2, UsersRound } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { AcademicRegistryService, StudentsService } from "@/client"
 import { DataTable } from "@/components/Common/DataTable"
@@ -12,6 +12,7 @@ import {
 } from "@/components/Common/FilterControls"
 import { RowActions } from "@/components/Common/RowActions"
 import { statusTone } from "@/components/Common/statusStyles"
+import { useSectionStudentTools } from "@/components/Sections/SectionStudentTools"
 import { StudentDetailsDialog } from "@/components/Sections/StudentDetailsDialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -78,6 +79,10 @@ export function StudentSearch({
     sectionId: string
     studentId: string
   } | null>(null)
+  // Edit, QR code and archive, shared with the section's students page. No
+  // section is passed: these work on any student, and Add Student is not here.
+  const tools = useSectionStudentTools(null)
+  const navigate = useNavigate()
   const lastSearchRef = useRef(search)
 
   // A new search starts at the first page.
@@ -220,7 +225,7 @@ export function StudentSearch({
         row.original.section_id ? (
           <Link
             className="underline underline-offset-4"
-            to="/sections/$sectionId"
+            to="/sections/$sectionId/students"
             params={{ sectionId: row.original.section_id }}
           >
             {sectionNames.get(row.original.section_id) ??
@@ -257,7 +262,7 @@ export function StudentSearch({
             name={row.original.person_name ?? row.original.student_number}
             actions={[
               {
-                label: "View details",
+                label: "View",
                 title: "View details",
                 variant: "tintTeal",
                 icon: <Eye aria-hidden="true" />,
@@ -266,6 +271,37 @@ export function StudentSearch({
                     sectionId: row.original.section_id as string,
                     studentId: row.original.id,
                   }),
+              },
+              {
+                label: "QR Code",
+                title: "QR Code",
+                variant: "tintViolet",
+                icon: <QrCode aria-hidden="true" />,
+                onSelect: () => void tools.openStudentQr(row.original),
+              },
+              {
+                label: "Edit",
+                title: "Edit student",
+                variant: "tintBlue",
+                icon: <Pencil aria-hidden="true" />,
+                onSelect: () => void tools.openStudent(row.original),
+              },
+            ]}
+            items={[
+              {
+                label: "Open section",
+                icon: <UsersRound aria-hidden="true" />,
+                onSelect: () =>
+                  navigate({
+                    to: "/sections/$sectionId/students",
+                    params: { sectionId: row.original.section_id as string },
+                  }),
+              },
+              {
+                label: "Archive student",
+                icon: <Trash2 aria-hidden="true" />,
+                destructive: true,
+                onSelect: () => tools.askArchive(row.original),
               },
             ]}
           />
@@ -375,6 +411,7 @@ export function StudentSearch({
           onClose={() => setViewing(null)}
         />
       ) : null}
+      {tools.dialogs}
     </>
   )
 }
