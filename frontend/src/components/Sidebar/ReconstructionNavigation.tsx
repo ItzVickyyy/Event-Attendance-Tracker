@@ -61,12 +61,19 @@ const navigationGroups: NavigationGroup[] = [
         title: "Officers",
         path: "/administration/officers",
         icon: UserRoundCheck,
+        superAdminOnly: true,
       },
-      { title: "User Accounts", path: "/administration/users", icon: Users },
+      {
+        title: "User Accounts",
+        path: "/administration/users",
+        icon: Users,
+        superAdminOnly: true,
+      },
       {
         title: "Management Reports",
         path: "/administration/reports",
         icon: BarChart3,
+        superAdminOnly: true,
       },
       {
         title: "Audit Logs",
@@ -147,6 +154,7 @@ export function ReconstructionNavigation() {
           if (item.adminOnly && !canManageClassRepresentatives) return false
           return true
         }
+        if (item.path === "/activity-log" && classRep) return false
         if (item.path === "/settings") return isSuperAdmin
         if (item.path === "/scanner") return scannerAllowed && !classRep
         if (classRep && item.path === "/events") return false

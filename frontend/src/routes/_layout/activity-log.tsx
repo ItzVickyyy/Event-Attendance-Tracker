@@ -1,7 +1,8 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
-import { createFileRoute } from "@tanstack/react-router"
+import { createFileRoute, redirect } from "@tanstack/react-router"
 import { Search, X } from "lucide-react"
 import { useEffect, useState } from "react"
+import { UsersService } from "@/client"
 import { DataTable } from "@/components/Common/DataTable"
 import { DateRangeField } from "@/components/Common/DateRangeField"
 import {
@@ -31,6 +32,13 @@ import {
 } from "@/lib/activity"
 
 export const Route = createFileRoute("/_layout/activity-log")({
+  // Class Representatives have no Activity Log.
+  beforeLoad: async () => {
+    const { data: user } = await UsersService.readUserMe()
+    if (user.role === "class_representative" && !user.is_superuser) {
+      throw redirect({ to: "/dashboard" })
+    }
+  },
   component: ActivityLog,
   head: () => ({
     meta: [{ title: "Activity Log - Event Attendance Tracker" }],

@@ -116,9 +116,12 @@ def test_attendance_by_event_rejects_backwards_dates(
     assert response.status_code == 422
 
 
-def test_attendance_by_event_is_for_administrators(
+def test_attendance_by_event_is_for_super_admins_only(
     client: TestClient, db: Session
 ) -> None:
-    headers = get_token_headers_for_role(client, db, UserRole.class_representative)
-    assert client.get(URL, headers=headers).status_code == 403
+    for role in (UserRole.class_representative, UserRole.admin):
+        headers = get_token_headers_for_role(client, db, role)
+        assert client.get(URL, headers=headers).status_code == 403
+    super_admin = get_token_headers_for_role(client, db, UserRole.super_admin)
+    assert client.get(URL, headers=super_admin).status_code == 200
     assert client.get(URL).status_code == 401

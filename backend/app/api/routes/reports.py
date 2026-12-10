@@ -13,7 +13,7 @@ from sqlalchemy import Integer, case
 from sqlalchemy import select as sa_select
 from sqlmodel import SQLModel, col, func, select
 
-from app.api.deps import SessionDep, require_admin
+from app.api.deps import SessionDep, require_super_admin
 from app.models import (
     Attendance,
     AttendanceSession,
@@ -24,7 +24,7 @@ from app.models import (
 )
 
 router = APIRouter(
-    prefix="/reports", tags=["reports"], dependencies=[Depends(require_admin)]
+    prefix="/reports", tags=["reports"], dependencies=[Depends(require_super_admin)]
 )
 
 
