@@ -113,6 +113,8 @@ interface DataTableProps<TData, TValue> {
   tabs?: ReactNode
   /** Loading, error or similar: shown under the header band instead of the table, so the filters stay. */
   state?: ReactNode
+  /** Rows as tall as the Activity Log rows: the Actions cell takes less padding (use with small buttons). */
+  compactRows?: boolean
   getRowKey?: (row: TData) => string
   /** Read by cells as `table.options.meta`: state that changes while the columns stay the same. */
   meta?: object
@@ -139,6 +141,7 @@ export function DataTable<TData, TValue>({
   filters,
   tabs,
   state,
+  compactRows,
   getRowKey,
   meta,
 }: DataTableProps<TData, TValue>) {
@@ -307,6 +310,7 @@ export function DataTable<TData, TValue>({
                           cell.column.id === "actions"
                             ? cn(
                                 "sticky right-0 bg-card row-hover-cell sticky-edge",
+                                compactRows && "py-1.5",
                                 cardTable.actions,
                               )
                             : index === 0

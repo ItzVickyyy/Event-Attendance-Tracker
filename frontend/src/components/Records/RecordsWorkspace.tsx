@@ -203,6 +203,7 @@ export function RecordsWorkspace({
       </div>
       <DataTable
         columns={attendanceColumns}
+        compactRows
         data={listState ? [] : attendance}
         selection={attendanceSelection}
         filters={

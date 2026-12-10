@@ -52,7 +52,7 @@ export function DeleteEvent({ event }: DeleteEventProps) {
       <DialogTrigger asChild>
         <Button
           variant="outline"
-          size="icon"
+          size="icon-sm"
           className="text-destructive hover:text-destructive hover:bg-destructive/10"
           aria-label={`Delete ${event.event_name}`}
         >

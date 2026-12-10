@@ -97,7 +97,7 @@ export function EditEvent({ event }: EditEventProps) {
       <DialogTrigger asChild>
         <Button
           variant="outline"
-          size="icon"
+          size="icon-sm"
           aria-label={`Edit ${event.event_name}`}
         >
           <Edit className="h-4 w-4" />

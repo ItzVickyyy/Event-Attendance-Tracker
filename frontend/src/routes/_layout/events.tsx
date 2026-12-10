@@ -217,6 +217,7 @@ function EventsTableContent({
         </div>
       }
       columns={eventsColumns}
+      compactRows
       data={filtered}
       selection={eventsSelection}
       emptyTitle={rangeInvalid ? "Check the dates." : "No events found"}
