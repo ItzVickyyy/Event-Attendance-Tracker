@@ -160,7 +160,7 @@ function SectionList({
   search: string
   debouncedSearch: string
   onSearchChange: (value: string) => void
-  /** The Sections / Students tab row, shown under the title, above the cards. */
+  /** The Sections / Students tab row, shown under the Overview cards. */
   tabs: ReactNode
   /** The Students tab is showing: offer Add Student in the header. */
   showAddStudent: boolean
@@ -533,11 +533,11 @@ function SectionList({
           </Button>
         </div>
       </header>
-      {tabs}
       <StudentsOverview
         sections={sectionsQuery.data?.data}
         loading={sectionsQuery.isLoading}
       />
+      {tabs}
       {children ? (
         children
       ) : sectionsQuery.isLoading || sectionsQuery.isError ? (

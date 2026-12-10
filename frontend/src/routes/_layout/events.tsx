@@ -1,4 +1,4 @@
-import { useSuspenseQuery } from "@tanstack/react-query"
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query"
 import { createFileRoute, Outlet, useRouterState } from "@tanstack/react-router"
 import { Search, X } from "lucide-react"
 import { Suspense, useState } from "react"
@@ -8,6 +8,7 @@ import { DateRangeField } from "@/components/Common/DateRangeField"
 import { formControlClass } from "@/components/Common/formStyles"
 import AddEvent from "@/components/Events/AddEvent"
 import { eventsColumns, eventsSelection } from "@/components/Events/columns"
+import { EventsOverview } from "@/components/Events/EventsOverview"
 import PendingEvents from "@/components/Pending/PendingEvents"
 import { Button } from "@/components/ui/button"
 import {
@@ -248,6 +249,10 @@ function Events() {
     select: (state) => state.location.pathname,
   })
   const [filters, setFilters] = useState<EventFilters>(noFilters)
+  const eventsQuery = useQuery({
+    ...getEventsQueryOptions(useAcademicYear().activeAcademicYear?.id),
+    enabled: pathname === "/events" || pathname === "/events/",
+  })
 
   if (pathname !== "/events" && pathname !== "/events/") {
     return <Outlet />
@@ -263,6 +268,10 @@ function Events() {
         </div>
         <AddEvent />
       </div>
+      <EventsOverview
+        events={eventsQuery.data?.data}
+        loading={eventsQuery.isLoading}
+      />
       <Suspense fallback={<PendingEvents />}>
         <EventsTableContent filters={filters} onChange={setFilters} />
       </Suspense>

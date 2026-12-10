@@ -205,12 +205,6 @@ export function RecordsWorkspace({
         columns={attendanceColumns}
         data={listState ? [] : attendance}
         selection={attendanceSelection}
-        title="Attendance list"
-        description={
-          mode === "incomplete"
-            ? "Attendance records that are still incomplete."
-            : "Attendance for the selected academic year and event."
-        }
         filters={
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-nowrap sm:items-center">
             <Select value={eventId} onValueChange={setEventId}>
