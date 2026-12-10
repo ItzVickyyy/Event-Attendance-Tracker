@@ -89,26 +89,22 @@ function StudentsPage() {
 
   return (
     <div className="space-y-8">
-      <header>
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-          Students
-        </h1>
-      </header>
-      {tab === "sections" ? (
-        <SectionList
-          search={search}
-          debouncedSearch={debouncedSearch}
-          onSearchChange={setSearch}
-          tabs={tabs}
-        />
-      ) : (
-        <StudentSearch
-          search={debouncedSearch}
-          rawSearch={search}
-          onSearchChange={setSearch}
-          tabs={tabs}
-        />
-      )}
+      <SectionList
+        search={search}
+        debouncedSearch={debouncedSearch}
+        onSearchChange={setSearch}
+        tabs={tabs}
+        showAddStudent={tab === "students"}
+      >
+        {tab === "students" ? (
+          <StudentSearch
+            search={debouncedSearch}
+            rawSearch={search}
+            onSearchChange={setSearch}
+            tabs={tabs}
+          />
+        ) : null}
+      </SectionList>
     </div>
   )
 }

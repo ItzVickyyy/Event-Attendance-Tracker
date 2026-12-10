@@ -45,7 +45,7 @@ export function HelpDialog(props: DialogProps) {
       <Guide title="Events">
         Create and open events, register attendees and view each event's roster.
       </Guide>
-      <Guide title="Sections and Students">
+      <Guide title="Students">
         Browse sections, look up students and manage their ID credentials.
       </Guide>
       <Guide title="Records">Review attendance records.</Guide>

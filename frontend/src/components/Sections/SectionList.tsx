@@ -152,12 +152,18 @@ function SectionList({
   debouncedSearch,
   onSearchChange,
   tabs,
+  showAddStudent,
+  children,
 }: {
   search: string
   debouncedSearch: string
   onSearchChange: (value: string) => void
   /** The Sections / Students tab band, shown at the top of the card. */
   tabs: ReactNode
+  /** The Students tab is showing: offer Add Student in the header. */
+  showAddStudent: boolean
+  /** Shown in place of the sections table (the Students tab). */
+  children?: ReactNode
 }) {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
@@ -491,33 +497,37 @@ function SectionList({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <p className="text-sm text-muted-foreground">
-          Manage academic sections and their year-scoped student enrollments.
-        </p>
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+          Students
+        </h1>
         <div className="flex flex-col gap-2 sm:flex-row">
           <Button variant="outline" onClick={() => setImportDialog(true)}>
             <FileUp />
             Import students
           </Button>
-          <Button
-            variant="outline"
-            onClick={() => {
-              setAddStudentSectionId(sections[0]?.id ?? "")
-              setAddStudentSectionOpen(true)
-            }}
-            disabled={sections.length === 0}
-          >
-            <Plus />
-            Add Student
-          </Button>
+          {showAddStudent ? (
+            <Button
+              variant="outline"
+              onClick={() => {
+                setAddStudentSectionId(sections[0]?.id ?? "")
+                setAddStudentSectionOpen(true)
+              }}
+              disabled={sections.length === 0}
+            >
+              <Plus />
+              Add Student
+            </Button>
+          ) : null}
           <Button variant="cta" size="cta" onClick={openCreate}>
             <Plus />
             Add section
           </Button>
         </div>
-      </div>
-      {sectionsQuery.isLoading || sectionsQuery.isError ? (
+      </header>
+      {children ? (
+        children
+      ) : sectionsQuery.isLoading || sectionsQuery.isError ? (
         <DataTable
           columns={sectionColumns}
           data={[]}

@@ -173,10 +173,7 @@ export function ReconstructionNavigation() {
                     ? pathname === item.path
                     : pathname === item.path ||
                       pathname.startsWith(`${item.path}/`)
-                const title =
-                  item.path === "/sections" && !classRep
-                    ? "Sections and Students"
-                    : item.title
+                const title = item.title
                 return (
                   <SidebarMenuItem key={item.path}>
                     <SidebarMenuButton
