@@ -3,13 +3,14 @@ import { useNavigate } from "@tanstack/react-router"
 import type { ColumnDef } from "@tanstack/react-table"
 import {
   Download,
+  Eye,
   FileSpreadsheet,
   FileText,
   FileUp,
   Pencil,
   Plus,
   Printer,
-  UsersRound,
+  UserPlus,
 } from "lucide-react"
 import { type ReactNode, useState } from "react"
 import { toast } from "sonner"
@@ -470,31 +471,54 @@ function SectionList({
 
   const sectionColumns: ColumnDef<any>[] = [
     {
-      accessorKey: "program_code",
-      header: "Course",
-      cell: ({ row }) => (
-        <span className="font-medium">{row.original.program_code}</span>
-      ),
-    },
-    {
-      id: "major",
-      header: "Major",
-      accessorFn: (row) => row.major_code ?? "",
-    },
-    {
-      accessorKey: "section_code",
+      // Course, major and section in one column: "BSIT NET 3A" over the
+      // course (and major) name.
+      id: "section",
       header: "Section",
+      accessorFn: (row) =>
+        [row.program_code, row.major_code, row.section_code]
+          .filter(Boolean)
+          .join(" "),
       cell: ({ row }) => (
-        <span className="font-medium">{row.original.section_code}</span>
+        <div className="min-w-0">
+          <p className="font-semibold">
+            {row.original.program_code}
+            {row.original.major_code ? ` ${row.original.major_code}` : ""}{" "}
+            {row.original.section_code}
+          </p>
+          <p className="max-w-80 truncate text-xs text-muted-foreground">
+            {row.original.major_name ?? row.original.program_name}
+          </p>
+        </div>
       ),
     },
     { accessorKey: "year_level", header: "Year Level" },
-    { accessorKey: "enrolled", header: "Enrolled" },
+    {
+      accessorKey: "enrolled",
+      header: "Enrolled",
+      cell: ({ row }) => (
+        <span>
+          <span className="font-semibold">{row.original.enrolled}</span>{" "}
+          <span className="text-muted-foreground">
+            {row.original.enrolled === 1 ? "student" : "students"}
+          </span>
+        </span>
+      ),
+    },
     {
       id: "class_representative",
       header: "Representative",
       accessorFn: (row) => row.class_representative ?? "",
-      cell: ({ row }) => row.original.class_representative || "—",
+      cell: ({ row }) =>
+        row.original.class_representative ? (
+          <span className="font-medium">
+            {row.original.class_representative}
+          </span>
+        ) : (
+          <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200">
+            Not assigned
+          </span>
+        ),
     },
     {
       id: "actions",
@@ -504,10 +528,10 @@ function SectionList({
           name={`${row.original.program_code} ${row.original.section_code}`}
           actions={[
             {
-              label: "Students",
-              title: "Students",
+              label: "View",
+              title: "View",
               variant: "tintTeal",
-              icon: <UsersRound aria-hidden="true" />,
+              icon: <Eye aria-hidden="true" />,
               onSelect: () =>
                 navigate({
                   to: "/sections/$sectionId/students",
@@ -520,6 +544,16 @@ function SectionList({
               variant: "tintBlue",
               icon: <Pencil aria-hidden="true" />,
               onSelect: () => openEdit(row.original),
+            },
+            {
+              label: "Add student",
+              title: "Add student",
+              variant: "tintGreen",
+              icon: <UserPlus aria-hidden="true" />,
+              onSelect: () => {
+                setAddTarget(row.original)
+                tools.setAddStudentOpen(true)
+              },
             },
           ]}
           items={[
