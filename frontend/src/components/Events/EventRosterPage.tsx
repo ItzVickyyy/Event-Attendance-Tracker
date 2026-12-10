@@ -1,6 +1,13 @@
 import { useQuery } from "@tanstack/react-query"
 import type { ColumnDef } from "@tanstack/react-table"
-import { RefreshCw } from "lucide-react"
+import {
+  IdCard,
+  Keyboard,
+  type LucideIcon,
+  Nfc,
+  QrCode,
+  RefreshCw,
+} from "lucide-react"
 import { useState } from "react"
 import { DataTable } from "@/components/Common/DataTable"
 import { ErrorState, LoadingState } from "@/components/Common/FeedbackState"
@@ -9,6 +16,8 @@ import {
   FilterSelect,
   ResetFiltersButton,
 } from "@/components/Common/FilterControls"
+import { badgeTone, statusTone } from "@/components/Common/statusStyles"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   type AttendanceSession,
@@ -81,27 +90,122 @@ const rosterMatches = (entry: SessionRosterEntry, filters: RosterFilters) => {
   return true
 }
 
+const scanMethods: Record<string, { label: string; icon: LucideIcon }> = {
+  nfc: { label: "NFC card", icon: Nfc },
+  qr: { label: "QR code", icon: QrCode },
+  manual: { label: "Manual search", icon: Keyboard },
+}
+
+const timeText = (value: string) => {
+  const date = new Date(value)
+  return Number.isNaN(date.getTime())
+    ? ""
+    : date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
+}
+
+const Dash = () => <span className="text-muted-foreground">—</span>
+
+function ScanCell({ entry }: { entry: SessionRosterEntry }) {
+  if (entry.scan_method) {
+    const method = scanMethods[entry.scan_method.toLowerCase()]
+    const Icon = method?.icon
+    return (
+      <Badge variant="outline" className={badgeTone.green}>
+        {Icon ? <Icon aria-hidden="true" /> : null}
+        {method?.label ?? capitalize(entry.scan_method)}
+      </Badge>
+    )
+  }
+  if (scanText(entry) === "Credential ready")
+    return (
+      <Badge variant="outline" className={badgeTone.teal}>
+        <IdCard aria-hidden="true" />
+        Credential ready
+      </Badge>
+    )
+  return <Dash />
+}
+
 const rosterColumns: ColumnDef<SessionRosterEntry>[] = [
   {
     accessorKey: "person_name",
-    header: "Name",
+    header: "Attendee",
     cell: ({ row }) => (
-      <span className="font-medium">{row.original.person_name}</span>
+      <div>
+        <div className="font-semibold">{row.original.person_name}</div>
+        <div className="font-mono text-xs text-muted-foreground">
+          {row.original.student_number ?? "Walk-in"}
+        </div>
+      </div>
     ),
   },
   {
-    id: "student_number",
-    header: "Student Number",
-    accessorFn: (row) => row.student_number ?? "Walk-in",
+    accessorKey: "registration_status",
+    header: "Registration",
+    cell: ({ row }) => {
+      const status = row.original.registration_status
+      return (
+        <Badge
+          variant="outline"
+          className={
+            status.toLowerCase() === "registered"
+              ? badgeTone.green
+              : statusTone(status)
+          }
+        >
+          {capitalize(status)}
+        </Badge>
+      )
+    },
   },
-  { accessorKey: "registration_status", header: "Registration" },
   {
     id: "attendance",
     header: "Attendance",
     accessorFn: attendanceText,
+    cell: ({ row }) => {
+      const entry = row.original
+      const status = attendanceText(entry)
+      const since = entry.time_in ? timeText(entry.time_in) : ""
+      return (
+        <div className="grid gap-1">
+          <Badge
+            variant="outline"
+            className={
+              entry.attendance_status ? statusTone(status) : badgeTone.grey
+            }
+          >
+            {capitalize(status)}
+          </Badge>
+          {since ? (
+            <span className="text-xs text-muted-foreground">In {since}</span>
+          ) : null}
+        </div>
+      )
+    },
   },
-  { id: "late", header: "Late", accessorFn: lateText },
-  { id: "scan", header: "Scan", accessorFn: scanText },
+  {
+    id: "late",
+    header: "Late",
+    accessorFn: lateText,
+    cell: ({ row }) =>
+      row.original.is_late ? (
+        <Badge variant="outline" className={badgeTone.amber}>
+          Late
+        </Badge>
+      ) : row.original.attendance_status ? (
+        <Badge variant="outline" className={badgeTone.green}>
+          On time
+        </Badge>
+      ) : (
+        <Dash />
+      ),
+  },
+  {
+    id: "scan",
+    header: "Scan",
+    accessorFn: scanText,
+    cell: ({ row }) => <ScanCell entry={row.original} />,
+  },
 ]
 
 // Export and Print of the ticked roster rows. Credential values stay out.
