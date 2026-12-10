@@ -30,6 +30,40 @@ import { useAcademicYear } from "@/context/AcademicYearContext"
 import { sectionStudentMutationQueryKeys } from "@/lib/academicRegistryQueryKeys"
 import { errorMessage } from "@/lib/errorMessage"
 
+// Name extensions offered in the Edit Student pop-up (a value already saved
+// on the student is kept in the list).
+const NAME_EXTENSIONS = ["Jr.", "Sr.", "II", "III", "IV", "V"]
+const NO_EXTENSION = "none"
+
+function ExtensionSelect({
+  value,
+  onChange,
+}: {
+  value: string
+  onChange: (value: string) => void
+}) {
+  return (
+    <Select
+      value={value || NO_EXTENSION}
+      onValueChange={(next) => onChange(next === NO_EXTENSION ? "" : next)}
+    >
+      <SelectTrigger className="w-full">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value={NO_EXTENSION}>None</SelectItem>
+        {[...new Set([...NAME_EXTENSIONS, ...(value ? [value] : [])])].map(
+          (extension) => (
+            <SelectItem key={extension} value={extension}>
+              {extension}
+            </SelectItem>
+          ),
+        )}
+      </SelectContent>
+    </Select>
+  )
+}
+
 export function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob)
   const anchor = document.createElement("a")
@@ -190,7 +224,7 @@ export function useSectionStudentTools(
   const dialogs = (
     <>
       <Dialog open={addStudentOpen} onOpenChange={setAddStudentOpen}>
-        <DialogContent className="max-w-2xl max-h-[calc(100dvh-1rem)] overflow-y-auto sm:max-h-[calc(100dvh-4rem)]">
+        <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-y-auto sm:max-h-[calc(100dvh-4rem)] sm:max-w-4xl">
           <DialogHeader>
             <DialogTitle>Add Student</DialogTitle>
             <DialogDescription>
@@ -199,91 +233,59 @@ export function useSectionStudentTools(
               {section?.section_code}.
             </DialogDescription>
           </DialogHeader>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2">
-              <span className="text-sm font-medium">Student Number</span>
-              <Input
-                value={newStudentForm.student_number ?? ""}
-                onChange={(event) =>
-                  setNewStudentForm((current) => ({
-                    ...current,
-                    student_number: event.target.value,
-                  }))
-                }
-              />
-            </div>
-            <div className="space-y-2">
-              <span className="text-sm font-medium">Last Name</span>
-              <Input
-                value={newStudentForm.last_name ?? ""}
-                onChange={(event) =>
-                  setNewStudentForm((current) => ({
-                    ...current,
-                    last_name: event.target.value,
-                  }))
-                }
-              />
-            </div>
-            <div className="space-y-2">
-              <span className="text-sm font-medium">First Name</span>
-              <Input
-                value={newStudentForm.first_name ?? ""}
-                onChange={(event) =>
-                  setNewStudentForm((current) => ({
-                    ...current,
-                    first_name: event.target.value,
-                  }))
-                }
-              />
-            </div>
-            <div className="space-y-2">
-              <span className="text-sm font-medium">Middle Name</span>
-              <Input
-                value={newStudentForm.middle_name ?? ""}
-                onChange={(event) =>
-                  setNewStudentForm((current) => ({
-                    ...current,
-                    middle_name: event.target.value,
-                  }))
-                }
-              />
-            </div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {(
+              [
+                ["first_name", "First Name"],
+                ["middle_name", "Middle Name"],
+                ["last_name", "Last Name"],
+              ] as const
+            ).map(([key, label]) => (
+              <div className="space-y-2" key={key}>
+                <span className="text-sm font-medium">{label}</span>
+                <Input
+                  value={newStudentForm[key] ?? ""}
+                  onChange={(event) =>
+                    setNewStudentForm((current) => ({
+                      ...current,
+                      [key]: event.target.value,
+                    }))
+                  }
+                />
+              </div>
+            ))}
             <div className="space-y-2">
               <span className="text-sm font-medium">Extension</span>
-              <Input
+              <ExtensionSelect
                 value={newStudentForm.name_extension ?? ""}
-                onChange={(event) =>
+                onChange={(value) =>
                   setNewStudentForm((current) => ({
                     ...current,
-                    name_extension: event.target.value,
+                    name_extension: value,
                   }))
                 }
               />
             </div>
-            <div className="space-y-2">
-              <span className="text-sm font-medium">Email</span>
-              <Input
-                value={newStudentForm.email ?? ""}
-                onChange={(event) =>
-                  setNewStudentForm((current) => ({
-                    ...current,
-                    email: event.target.value,
-                  }))
-                }
-              />
-            </div>
-            <div className="space-y-2">
-              <span className="text-sm font-medium">Contact Number</span>
-              <Input
-                value={newStudentForm.contact_number ?? ""}
-                onChange={(event) =>
-                  setNewStudentForm((current) => ({
-                    ...current,
-                    contact_number: event.target.value,
-                  }))
-                }
-              />
-            </div>
+            {(
+              [
+                ["student_number", "Student Number"],
+                ["email", "Email"],
+                ["contact_number", "Contact Number"],
+              ] as const
+            ).map(([key, label]) => (
+              <div className="space-y-2" key={key}>
+                <span className="text-sm font-medium">{label}</span>
+                <Input
+                  value={newStudentForm[key] ?? ""}
+                  onChange={(event) =>
+                    setNewStudentForm((current) => ({
+                      ...current,
+                      [key]: event.target.value,
+                    }))
+                  }
+                />
+              </div>
+            ))}
             <div className="space-y-2">
               <span className="text-sm font-medium">Academic Status</span>
               <Select
@@ -295,7 +297,7 @@ export function useSectionStudentTools(
                   }))
                 }
               >
-                <SelectTrigger>
+                <SelectTrigger className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -334,7 +336,7 @@ export function useSectionStudentTools(
         open={Boolean(studentTarget)}
         onOpenChange={(open) => !open && setStudentTarget(null)}
       >
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="sm:max-w-4xl">
           <DialogHeader>
             <DialogTitle>Edit Student</DialogTitle>
             <DialogDescription>
@@ -342,13 +344,39 @@ export function useSectionStudentTools(
               enrollment.
             </DialogDescription>
           </DialogHeader>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {[
-              ["student_number", "Student Number"],
-              ["last_name", "Last Name"],
               ["first_name", "First Name"],
               ["middle_name", "Middle Name"],
-              ["name_extension", "Extension"],
+              ["last_name", "Last Name"],
+            ].map(([key, label]) => (
+              <div className="space-y-2" key={key}>
+                <span className="text-sm font-medium">{label}</span>
+                <Input
+                  value={studentForm[key] ?? ""}
+                  onChange={(event) =>
+                    setStudentForm((current) => ({
+                      ...current,
+                      [key]: event.target.value,
+                    }))
+                  }
+                />
+              </div>
+            ))}
+            <div className="space-y-2">
+              <span className="text-sm font-medium">Extension</span>
+              <ExtensionSelect
+                value={studentForm.name_extension ?? ""}
+                onChange={(value) =>
+                  setStudentForm((current) => ({
+                    ...current,
+                    name_extension: value,
+                  }))
+                }
+              />
+            </div>
+            {[
+              ["student_number", "Student Number"],
               ["email", "Email"],
               ["contact_number", "Contact Number"],
             ].map(([key, label]) => (
@@ -376,7 +404,7 @@ export function useSectionStudentTools(
                   }))
                 }
               >
-                <SelectTrigger>
+                <SelectTrigger className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
