@@ -1,29 +1,21 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useQuery } from "@tanstack/react-query"
 import type { ColumnDef } from "@tanstack/react-table"
-import { UserPlus } from "lucide-react"
+import { RefreshCw } from "lucide-react"
 import { useState } from "react"
-import {
-  AttendeesService,
-  EventRegistrationsService,
-  PeopleService,
-} from "@/client"
 import { DataTable } from "@/components/Common/DataTable"
+import { ErrorState, LoadingState } from "@/components/Common/FeedbackState"
 import {
   FilterSearch,
   FilterSelect,
   ResetFiltersButton,
 } from "@/components/Common/FilterControls"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import {
   type AttendanceSession,
   getAttendanceSessions,
   getEventRoster,
   type SessionRosterEntry,
 } from "@/data/attendanceSessions"
-import { eventRosterRelatedQueryKeys } from "@/lib/eventRosterQueryKeys"
 
 const lateText = (entry: SessionRosterEntry) =>
   entry.is_late ? "Late" : entry.attendance_status ? "On time" : "—"
@@ -130,12 +122,9 @@ const rosterSelection = {
   ],
 }
 
-// The roster of an event, shown on the event page (View): walk-in form and roster table.
+// The roster of an event, shown on the event page (View): one table card with
+// its filters in the header band, as the other list pages.
 export function EventRosterPanel({ eventId }: { eventId: string }) {
-  const queryClient = useQueryClient()
-  const [firstName, setFirstName] = useState("")
-  const [lastName, setLastName] = useState("")
-  const [contact, setContact] = useState("")
   const [selectedSessionId, setSelectedSessionId] = useState<string>("")
   const [filters, setFilters] = useState<RosterFilters>(noRosterFilters)
   const setFilter = (key: keyof RosterFilters) => (value: string) =>
@@ -147,38 +136,6 @@ export function EventRosterPanel({ eventId }: { eventId: string }) {
   const rosterQuery = useQuery({
     queryKey: ["eventRoster", eventId, selectedSessionId],
     queryFn: () => getEventRoster(eventId, selectedSessionId || undefined),
-  })
-  const walkIn = useMutation({
-    meta: { skipGlobalInvalidation: true },
-    mutationFn: async () => {
-      const person = await PeopleService.createPerson({
-        body: {
-          first_name: firstName.trim(),
-          last_name: lastName.trim(),
-          contact_number: contact.trim() || null,
-        },
-      })
-      const attendee = await AttendeesService.createAttendee({
-        body: { person_id: person.data.id, attendee_type: "guest" },
-      })
-      return EventRegistrationsService.registrationsCreateEventRegistration({
-        body: {
-          event_id: eventId,
-          attendee_id: attendee.data.id,
-          registration_status: "registered",
-        },
-      })
-    },
-    onSuccess: async () => {
-      setFirstName("")
-      setLastName("")
-      setContact("")
-      await Promise.all(
-        eventRosterRelatedQueryKeys(eventId).map((queryKey) =>
-          queryClient.invalidateQueries({ queryKey }),
-        ),
-      )
-    },
   })
   const roster: SessionRosterEntry[] = rosterQuery.data ?? []
   const filteredRoster = roster.filter((entry) => rosterMatches(entry, filters))
@@ -198,67 +155,16 @@ export function EventRosterPanel({ eventId }: { eventId: string }) {
     })),
   ]
   return (
-    <div className="space-y-6">
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Manual Walk-In</CardTitle>
-        </CardHeader>
-        <CardContent className="grid gap-4 sm:grid-cols-3">
-          <div>
-            <Label htmlFor="walkin-first">First name</Label>
-            <Input
-              id="walkin-first"
-              value={firstName}
-              onChange={(e) => setFirstName(e.target.value)}
-            />
-          </div>
-          <div>
-            <Label htmlFor="walkin-last">Last name</Label>
-            <Input
-              id="walkin-last"
-              value={lastName}
-              onChange={(e) => setLastName(e.target.value)}
-            />
-          </div>
-          <div>
-            <Label htmlFor="walkin-contact">Contact (optional)</Label>
-            <Input
-              id="walkin-contact"
-              value={contact}
-              onChange={(e) => setContact(e.target.value)}
-            />
-          </div>
-          <div className="sm:col-span-3">
-            <Button
-              disabled={
-                !firstName.trim() || !lastName.trim() || walkIn.isPending
-              }
-              onClick={() => walkIn.mutate()}
-            >
-              <UserPlus />
-              {walkIn.isPending ? "Adding…" : "Add walk-in"}
-            </Button>
-            {walkIn.isSuccess && (
-              <p className="mt-2 text-sm text-muted-foreground">
-                Walk-in added to this event.
-              </p>
-            )}
-            {walkIn.isError && (
-              <p className="mt-2 text-sm text-destructive">
-                Unable to add walk-in.
-              </p>
-            )}
-          </div>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">
-            Live Roster ({filteredRoster.length})
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="mb-4 grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-[2fr_repeat(5,minmax(0,1fr))]">
+    <DataTable
+      title="Live Roster"
+      description={
+        selectedSessionId
+          ? "Registered attendees and their attendance in the chosen session."
+          : "Registered attendees. Pick a session to see who attended."
+      }
+      filters={
+        <div className="flex flex-col gap-3">
+          <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-[2fr_repeat(5,minmax(0,1fr))]">
             <FilterSearch
               className="sm:col-span-2 lg:col-span-3 2xl:col-span-1"
               ariaLabel="Search event roster"
@@ -318,57 +224,49 @@ export function EventRosterPanel({ eventId }: { eventId: string }) {
               ]}
             />
           </div>
-          {selectedSessionId && (
-            <div className="mb-4 flex justify-end">
+          {selectedSessionId ? (
+            <div className="flex justify-end">
               <Button
-                size="sm"
                 variant="outline"
+                className="min-h-11"
                 onClick={() => rosterQuery.refetch()}
               >
+                <RefreshCw aria-hidden="true" />
                 Refresh
               </Button>
             </div>
-          )}
-          {rosterQuery.isLoading ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">
-              Loading roster…
-            </p>
-          ) : rosterQuery.isError ? (
-            <div className="py-8 text-center">
-              <p className="font-medium">Unable to load roster.</p>
-              <Button
-                className="mt-3"
-                variant="outline"
-                size="sm"
-                onClick={() => rosterQuery.refetch()}
-              >
-                Retry
-              </Button>
-            </div>
-          ) : (
-            <DataTable
-              columns={rosterColumns}
-              data={filteredRoster}
-              selection={rosterSelection}
-              emptyTitle={
-                roster.length === 0
-                  ? "No attendees yet"
-                  : "No attendees match your filters"
-              }
-              emptyDescription={
-                roster.length === 0
-                  ? "No attendees have been registered for this event."
-                  : "Try a different search or filter."
-              }
-              emptyAction={
-                roster.length > 0 && hasFilters ? (
-                  <ResetFiltersButton onClick={resetFilters} />
-                ) : undefined
-              }
-            />
-          )}
-        </CardContent>
-      </Card>
-    </div>
+          ) : null}
+        </div>
+      }
+      state={
+        rosterQuery.isLoading ? (
+          <LoadingState title="Loading roster…" />
+        ) : rosterQuery.isError ? (
+          <ErrorState
+            title="Unable to load roster."
+            description="Check your connection and try again."
+            onRetry={() => rosterQuery.refetch()}
+          />
+        ) : undefined
+      }
+      columns={rosterColumns}
+      data={rosterQuery.isLoading || rosterQuery.isError ? [] : filteredRoster}
+      selection={rosterSelection}
+      emptyTitle={
+        roster.length === 0
+          ? "No attendees yet"
+          : "No attendees match your filters"
+      }
+      emptyDescription={
+        roster.length === 0
+          ? "No attendees have been registered for this event."
+          : "Try a different search or filter."
+      }
+      emptyAction={
+        roster.length > 0 && hasFilters ? (
+          <ResetFiltersButton onClick={resetFilters} />
+        ) : undefined
+      }
+    />
   )
 }
