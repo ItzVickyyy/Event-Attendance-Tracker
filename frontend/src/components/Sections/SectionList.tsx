@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useNavigate } from "@tanstack/react-router"
 import type { ColumnDef } from "@tanstack/react-table"
 import {
   Download,
@@ -8,11 +9,9 @@ import {
   Pencil,
   Plus,
   Printer,
-  QrCode,
-  Trash2,
   UsersRound,
 } from "lucide-react"
-import { type ReactNode, useMemo, useState } from "react"
+import { type ReactNode, useState } from "react"
 import { toast } from "sonner"
 import {
   AcademicCatalogService,
@@ -28,13 +27,11 @@ import {
   ResetFiltersButton,
 } from "@/components/Common/FilterControls"
 import { RowActions } from "@/components/Common/RowActions"
-import { statusTone } from "@/components/Common/statusStyles"
 import {
   downloadBlob,
   useSectionStudentTools,
 } from "@/components/Sections/SectionStudentTools"
 import { StudentImportDialog } from "@/components/Sections/StudentImportDialog"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -163,9 +160,10 @@ function SectionList({
   tabs: ReactNode
 }) {
   const queryClient = useQueryClient()
+  const navigate = useNavigate()
   const [sectionDialog, setSectionDialog] = useState(false)
   const [editingSection, setEditingSection] = useState<any>(null)
-  const [studentsTarget, setStudentsTarget] = useState<any>(null)
+  const [addTarget, setAddTarget] = useState<any>(null)
   const [downloadTarget, setDownloadTarget] = useState<any>(null)
   const [printTarget, setPrintTarget] = useState<any>(null)
   const [importDialog, setImportDialog] = useState(false)
@@ -174,15 +172,11 @@ function SectionList({
   const [yearLevel, setYearLevel] = useState("1st Year")
   const [sectionCode, setSectionCode] = useState("")
   const [majorId, setMajorId] = useState("")
-  const [studentSearch, setStudentSearch] = useState("")
-  const [rosterStatus, setRosterStatus] = useState("all")
   const [sectionFilters, setSectionFilters] =
     useState<SectionFilters>(noSectionFilters)
   const [addStudentSectionOpen, setAddStudentSectionOpen] = useState(false)
   const [addStudentSectionId, setAddStudentSectionId] = useState("")
-  const tools = useSectionStudentTools(studentsTarget, () =>
-    setStudentsTarget(null),
-  )
+  const tools = useSectionStudentTools(addTarget, () => setAddTarget(null))
   const { activeAcademicYear } = useAcademicYear()
 
   const programsQuery = useQuery({
@@ -217,68 +211,6 @@ function SectionList({
       ).data,
     enabled: Boolean(programId),
   })
-  const rosterQuery = useQuery({
-    queryKey: ["academicRegistryRoster", studentsTarget?.id],
-    queryFn: async () =>
-      (
-        await AcademicRegistryService.registryReadSectionStudents({
-          path: { section_id: studentsTarget.id },
-        })
-      ).data,
-    enabled: Boolean(studentsTarget),
-  })
-  const rosterStudents = rosterQuery.data?.data ?? []
-  const rosterStatusOptions = useMemo(
-    () => [
-      { value: "all", label: "All statuses" },
-      ...[
-        ...new Set<string>(
-          rosterStudents.map((student: any) =>
-            String(student.student_status ?? ""),
-          ),
-        ),
-      ]
-        .filter(Boolean)
-        .sort((a, b) => a.localeCompare(b))
-        .map((value) => {
-          const text = value.replaceAll("_", " ")
-          return {
-            value,
-            label: text.charAt(0).toUpperCase() + text.slice(1),
-          }
-        }),
-    ],
-    [rosterStudents],
-  )
-  const hasRosterFilters = studentSearch.trim() !== "" || rosterStatus !== "all"
-  const resetRosterFilters = () => {
-    setStudentSearch("")
-    setRosterStatus("all")
-  }
-  const filteredRosterStudents = useMemo(() => {
-    const query = studentSearch.trim().toLowerCase()
-    const byStatus =
-      rosterStatus === "all"
-        ? rosterStudents
-        : rosterStudents.filter(
-            (student: any) => String(student.student_status) === rosterStatus,
-          )
-    if (!query) return byStatus
-    return byStatus.filter((student: any) =>
-      [
-        student.student_number,
-        student.last_name,
-        student.first_name,
-        student.middle_name,
-        student.email,
-        student.contact_number,
-      ].some((value) =>
-        String(value ?? "")
-          .toLowerCase()
-          .includes(query),
-      ),
-    )
-  }, [rosterStudents, studentSearch, rosterStatus])
   const printRosterQuery = useQuery({
     queryKey: ["academicRegistryPrintRoster", printTarget?.id],
     queryFn: async () =>
@@ -331,12 +263,6 @@ function SectionList({
     setYearLevel("1st Year")
     setSectionCode("")
     setMajorId("")
-  }
-
-  const openRoster = (section: any) => {
-    setStudentSearch("")
-    setRosterStatus("all")
-    setStudentsTarget(section)
   }
 
   const openCreate = () => {
@@ -473,76 +399,6 @@ function SectionList({
     }
   }
 
-  const rosterColumns: ColumnDef<any>[] = [
-    {
-      accessorKey: "student_number",
-      header: "Student Number",
-      cell: ({ row }) => (
-        <span className="font-semibold tabular-nums">
-          {row.original.student_number}
-        </span>
-      ),
-    },
-    {
-      id: "full_name",
-      header: "Full Name",
-      accessorFn: (row) =>
-        `${row.last_name}, ${row.first_name}${row.middle_name ? ` ${row.middle_name}` : ""}${row.extension ? ` ${row.extension}` : ""}`,
-      cell: ({ row }) => (
-        <span className="font-medium">
-          {row.original.last_name}, {row.original.first_name}
-          {row.original.middle_name ? ` ${row.original.middle_name}` : ""}
-          {row.original.extension ? ` ${row.original.extension}` : ""}
-        </span>
-      ),
-    },
-    {
-      id: "status",
-      header: "Status",
-      accessorFn: (row) => String(row.student_status).replaceAll("_", " "),
-      cell: ({ row }) => (
-        <Badge
-          variant="outline"
-          className={`capitalize ${statusTone(String(row.original.student_status))}`}
-        >
-          {String(row.original.student_status).replaceAll("_", " ")}
-        </Badge>
-      ),
-    },
-    {
-      id: "actions",
-      header: "Actions",
-      cell: ({ row }) => (
-        <div className="flex gap-1">
-          <Button
-            variant="ghost"
-            size="icon"
-            title="QR Code"
-            onClick={() => void tools.openStudentQr(row.original)}
-          >
-            <QrCode />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            title="Edit student"
-            onClick={() => void tools.openStudent(row.original)}
-          >
-            <Pencil />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            title="Archive student"
-            onClick={() => tools.askArchive(row.original)}
-          >
-            <Trash2 />
-          </Button>
-        </div>
-      ),
-    },
-  ]
-
   const printPreview = printRosterQuery.data?.data ?? []
 
   const printRoster = () => {
@@ -602,7 +458,11 @@ function SectionList({
               title: "Students",
               variant: "tintTeal",
               icon: <UsersRound aria-hidden="true" />,
-              onSelect: () => openRoster(row.original),
+              onSelect: () =>
+                navigate({
+                  to: "/sections/$sectionId/students",
+                  params: { sectionId: row.original.id },
+                }),
             },
             {
               label: "Edit",
@@ -892,170 +752,6 @@ function SectionList({
         </DialogContent>
       </Dialog>
 
-      <Dialog
-        open={Boolean(studentsTarget) && !tools.addStudentOpen}
-        onOpenChange={(open) => {
-          if (!open) {
-            setStudentsTarget(null)
-            setStudentSearch("")
-            setRosterStatus("all")
-          }
-        }}
-      >
-        <DialogContent className="!w-[calc(100vw-16px)] sm:!w-[calc(100vw-48px)] !max-w-[1440px] !h-[calc(100dvh-16px)] sm:!h-[calc(100dvh-64px)] !max-h-[calc(100dvh-16px)] sm:!max-h-[900px] overflow-hidden p-0 gap-0">
-          <div className="flex h-full min-h-0 flex-col">
-            <DialogHeader className="shrink-0 border-b px-4 py-4 pr-12 sm:px-7 sm:py-5 sm:pr-16">
-              <div className="flex items-start justify-between gap-6">
-                <div className="min-w-0">
-                  <DialogTitle className="text-2xl font-semibold tracking-tight">
-                    {studentsTarget
-                      ? `${studentsTarget.program_code + (studentsTarget.major_code ? ` · ${studentsTarget.major_code}` : "")} ${studentsTarget.section_code}`
-                      : "Students"}
-                  </DialogTitle>
-                  <DialogDescription className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-                    <span>{studentsTarget?.program_code}</span>
-                    <span className="text-muted-foreground">·</span>
-                    <span>{studentsTarget?.year_level}</span>
-                    <span className="text-muted-foreground">·</span>
-                    <span>Academic Year {studentsTarget?.academic_year}</span>
-                  </DialogDescription>
-                </div>
-                <div className="shrink-0 rounded-lg border bg-muted/30 px-4 py-2.5 text-center">
-                  <div className="text-xl font-semibold tabular-nums">
-                    {rosterQuery.isLoading ? "—" : rosterStudents.length}
-                  </div>
-                  <div className="text-xs text-muted-foreground">
-                    {rosterStudents.length === 1 ? "Student" : "Students"}
-                  </div>
-                </div>
-              </div>
-            </DialogHeader>
-
-            <div className="flex shrink-0 flex-col gap-3 border-b bg-muted/[0.18] px-4 py-3 sm:flex-row sm:items-end sm:px-7 sm:py-4">
-              <div className="grid min-w-0 flex-1 gap-3 sm:grid-cols-[2fr_1fr]">
-                <FilterSearch
-                  value={studentSearch}
-                  onChange={setStudentSearch}
-                  placeholder="Search by student number or name..."
-                />
-                <FilterSelect
-                  id="section-roster-status-filter"
-                  label="Status"
-                  value={rosterStatus}
-                  onChange={setRosterStatus}
-                  options={rosterStatusOptions}
-                />
-              </div>
-              <Button
-                className="min-h-11 shrink-0"
-                onClick={() => tools.setAddStudentOpen(true)}
-              >
-                <Plus />
-                Add Student
-              </Button>
-            </div>
-
-            <div className="min-h-0 flex-1 overflow-auto overscroll-contain px-4 sm:px-7">
-              {rosterQuery.isLoading ? (
-                <div className="space-y-2 py-5">
-                  {Array.from({ length: 10 }).map((_, index) => (
-                    <div
-                      key={index}
-                      className="grid grid-cols-[48px_180px_minmax(280px,1.5fr)_180px_150px_120px] items-center gap-4 rounded-md border px-4 py-4"
-                    >
-                      {Array.from({ length: 6 }).map((__, cell) => (
-                        <div
-                          key={cell}
-                          className="h-4 animate-pulse rounded bg-muted"
-                        />
-                      ))}
-                    </div>
-                  ))}
-                </div>
-              ) : rosterQuery.isError ? (
-                <div className="flex min-h-[360px] flex-col items-center justify-center gap-3 text-center">
-                  <h3 className="text-lg font-semibold">
-                    Unable to load students
-                  </h3>
-                  <p className="max-w-md text-sm text-muted-foreground">
-                    The roster could not be loaded. Check your connection and
-                    retry.
-                  </p>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => void rosterQuery.refetch()}
-                    disabled={rosterQuery.isFetching}
-                  >
-                    {rosterQuery.isFetching ? "Retrying…" : "Retry"}
-                  </Button>
-                </div>
-              ) : rosterStudents.length === 0 ? (
-                <div className="flex min-h-[520px] flex-col items-center justify-center text-center">
-                  <div className="mb-4 flex size-14 items-center justify-center rounded-full bg-muted">
-                    <UsersRound className="size-7 text-muted-foreground" />
-                  </div>
-                  <h3 className="text-lg font-semibold">No students yet</h3>
-                  <p className="mt-1 max-w-md text-sm text-muted-foreground">
-                    This section has no active students for Academic Year{" "}
-                    {studentsTarget?.academic_year}.
-                  </p>
-                  <Button
-                    className="mt-5"
-                    onClick={() => tools.setAddStudentOpen(true)}
-                  >
-                    <Plus />
-                    Add Student
-                  </Button>
-                </div>
-              ) : (
-                <div className="py-4">
-                  <DataTable
-                    columns={rosterColumns}
-                    data={filteredRosterStudents}
-                    emptyTitle="No students found"
-                    emptyDescription="Try a different search or status."
-                    emptyAction={
-                      hasRosterFilters ? (
-                        <ResetFiltersButton onClick={resetRosterFilters} />
-                      ) : undefined
-                    }
-                    selection={{
-                      getRowId: (row: any) => row.id,
-                      getRowLabel: (row: any) =>
-                        `${row.last_name}, ${row.first_name}`,
-                      csvName: "section-students",
-                      csvRows: (rows: any[]) => [
-                        [
-                          "Student number",
-                          "Last name",
-                          "First name",
-                          "Middle name",
-                          "Status",
-                        ],
-                        ...rows.map((row) => [
-                          row.student_number,
-                          row.last_name,
-                          row.first_name,
-                          row.middle_name ?? "",
-                          String(row.student_status).replaceAll("_", " "),
-                        ]),
-                      ],
-                    }}
-                  />
-                </div>
-              )}
-            </div>
-
-            <DialogFooter className="shrink-0 border-t px-4 py-3 sm:px-7">
-              <Button variant="outline" onClick={() => setStudentsTarget(null)}>
-                Close
-              </Button>
-            </DialogFooter>
-          </div>
-        </DialogContent>
-      </Dialog>
-
       {tools.dialogs}
 
       <Dialog
@@ -1107,9 +803,7 @@ function SectionList({
                   (item: any) => item.id === addStudentSectionId,
                 )
                 if (!section) return
-                setStudentsTarget(section)
-                setStudentSearch("")
-                setRosterStatus("all")
+                setAddTarget(section)
                 setAddStudentSectionOpen(false)
                 tools.setAddStudentOpen(true)
               }}

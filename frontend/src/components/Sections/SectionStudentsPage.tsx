@@ -111,6 +111,16 @@ export function SectionStudentsPage({ sectionId }: { sectionId: string }) {
       id: "name",
       header: "Name",
       accessorFn: (row) => row.person_name ?? "Unknown",
+      cell: ({ row }) => (
+        <Link
+          className="font-medium underline-offset-4 hover:underline"
+          to="/sections/$sectionId/students/$studentId"
+          params={{ sectionId, studentId: row.original.id }}
+          search={{ from: "section" }}
+        >
+          {row.original.person_name ?? "Unknown"}
+        </Link>
+      ),
     },
     {
       id: "status",

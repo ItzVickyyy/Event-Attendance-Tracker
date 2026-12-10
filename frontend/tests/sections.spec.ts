@@ -106,72 +106,37 @@ test("section students page distinguishes section loading failures and can retry
   await expect(page.getByRole("heading", { name: "WMAD 3A" })).toBeVisible()
 })
 
-test("section roster paginates students and resets the page when filtering", async ({
+test("section students page paginates students and resets the page when filtering", async ({
   page,
 }) => {
   const sectionId = "550e8400-e29b-41d4-a716-446655440010"
-  const yearId = "550e8400-e29b-41d4-a716-446655440011"
+  const programId = "750e8400-e29b-41d4-a716-446655440010"
   const students = Array.from({ length: 25 }, (_, index) => ({
     id: `650e8400-e29b-41d4-a716-${String(index + 1).padStart(12, "0")}`,
+    person_id: `750e8400-e29b-41d4-a716-${String(index + 1).padStart(12, "0")}`,
     student_number: `ROSTER-${String(index + 1).padStart(3, "0")}`,
-    first_name: `Student`,
-    last_name: `Example ${index + 1}`,
-    middle_name: null,
-    extension: null,
-    student_status: "regular",
+    person_name: `Student Example ${index + 1}`,
+    academic_status: "regular",
+    section_id: sectionId,
   }))
 
-  await page.route("**/api/v1/academic-registry/**", async (route) => {
-    const url = new URL(route.request().url())
-    if (url.pathname.endsWith("/academic-years")) {
+  await page.route(
+    `**/api/v1/academic-sections/${sectionId}`,
+    async (route) => {
       await route.fulfill({
         status: 200,
         contentType: "application/json",
         body: JSON.stringify({
-          data: [
-            {
-              id: yearId,
-              academic_year: "2026-2027",
-              is_current: true,
-            },
-          ],
+          id: sectionId,
+          section_name: "BSIT 3A",
+          section_code: "3A",
+          program_id: programId,
+          year_level: "3rd Year",
+          academic_year: "2026-2027",
         }),
       })
-      return
-    }
-    if (url.pathname.endsWith(`/sections/${sectionId}/students`)) {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({ data: students, count: students.length }),
-      })
-      return
-    }
-    if (url.pathname.endsWith("/sections")) {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({
-          data: [
-            {
-              id: sectionId,
-              program_id: "750e8400-e29b-41d4-a716-446655440010",
-              program_code: "BSIT",
-              major_code: "WMAD",
-              section_code: "3A",
-              year_level: "3rd Year",
-              academic_year_id: yearId,
-              academic_year: "2026-2027",
-              enrolled: students.length,
-            },
-          ],
-          count: 1,
-        }),
-      })
-      return
-    }
-    await route.continue()
-  })
+    },
+  )
   await page.route("**/api/v1/academic-programs**", async (route) => {
     await route.fulfill({
       status: 200,
@@ -179,7 +144,7 @@ test("section roster paginates students and resets the page when filtering", asy
       body: JSON.stringify({
         data: [
           {
-            id: "750e8400-e29b-41d4-a716-446655440010",
+            id: programId,
             program_code: "BSIT",
             program_name: "Bachelor of Science in Information Technology",
           },
@@ -188,26 +153,44 @@ test("section roster paginates students and resets the page when filtering", asy
       }),
     })
   })
+  await page.route("**/api/v1/students**", async (route) => {
+    const url = new URL(route.request().url())
+    if (url.searchParams.get("section_id") !== sectionId) {
+      await route.continue()
+      return
+    }
+    const search = url.searchParams.get("search") ?? ""
+    const skip = Number(url.searchParams.get("skip") ?? 0)
+    const limit = Number(url.searchParams.get("limit") ?? 10)
+    const matches = students.filter((student) =>
+      student.student_number.includes(search),
+    )
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        data: matches.slice(skip, skip + limit),
+        count: matches.length,
+      }),
+    })
+  })
 
-  await page.goto("/sections")
-  await page.getByTitle("Students").first().click()
+  await page.goto(`/sections/${sectionId}/students`)
+  await expect(page.getByText("Page 1 of 3")).toBeVisible()
+  await expect(page.getByText("ROSTER-001").first()).toBeVisible()
+  await expect(page.getByText("ROSTER-010").first()).toBeVisible()
+  await expect(page.getByText("ROSTER-011")).toHaveCount(0)
 
-  const dialog = page.getByRole("dialog")
-  await expect(dialog.getByText("Page 1 of 3")).toBeVisible()
-  await expect(dialog.getByText("ROSTER-001").first()).toBeVisible()
-  await expect(dialog.getByText("ROSTER-010").first()).toBeVisible()
-  await expect(dialog.getByText("ROSTER-011")).toHaveCount(0)
+  await page.getByRole("button", { name: "Next" }).click()
+  await expect(page.getByText("Page 2 of 3")).toBeVisible()
+  await expect(page.getByText("ROSTER-011").first()).toBeVisible()
+  await expect(page.getByText("ROSTER-001")).toHaveCount(0)
 
-  await dialog.getByRole("button", { name: "Next" }).click()
-  await expect(dialog.getByText("Page 2 of 3")).toBeVisible()
-  await expect(dialog.getByText("ROSTER-011").first()).toBeVisible()
-  await expect(dialog.getByText("ROSTER-001")).toHaveCount(0)
-
-  await dialog
-    .getByPlaceholder("Search by student number or name...")
+  await page
+    .getByRole("textbox", { name: "Filter students in section" })
     .fill("ROSTER-024")
-  await expect(dialog.getByText("Page 1 of 1")).toBeVisible()
-  await expect(dialog.getByText("ROSTER-024").first()).toBeVisible()
+  await expect(page.getByText("Page 1 of 1")).toBeVisible()
+  await expect(page.getByText("ROSTER-024").first()).toBeVisible()
 })
 
 test("credential dialog retries failed credential lookup without claiming no card is registered", async ({
@@ -351,10 +334,51 @@ test("credential dialog retries failed credential lookup without claiming no car
     })
   })
 
-  await page.goto("/sections")
-  await page.getByTitle("Students").first().click()
-  const rosterDialog = page.getByRole("dialog").last()
-  await rosterDialog.getByTitle("Edit student").first().click()
+  await page.route(
+    `**/api/v1/academic-sections/${sectionId}`,
+    async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          id: sectionId,
+          section_name: "BSIT 3A",
+          section_code: "3A",
+          program_id: "950e8400-e29b-41d4-a716-446655440020",
+          year_level: "3rd Year",
+          academic_year: "2026-2027",
+          academic_year_id: yearId,
+        }),
+      })
+    },
+  )
+  await page.route("**/api/v1/students**", async (route) => {
+    const url = new URL(route.request().url())
+    if (url.searchParams.get("section_id") !== sectionId) {
+      await route.continue()
+      return
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        data: [
+          {
+            id: studentId,
+            person_id: personId,
+            student_number: "CRED-001",
+            person_name: "Credential Test",
+            academic_status: "regular",
+            section_id: sectionId,
+          },
+        ],
+        count: 1,
+      }),
+    })
+  })
+
+  await page.goto(`/sections/${sectionId}/students`)
+  await page.getByTitle("Edit student").first().click()
   await expect(
     page
       .getByRole("dialog")

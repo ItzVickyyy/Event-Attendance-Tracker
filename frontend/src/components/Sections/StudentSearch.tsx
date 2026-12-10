@@ -173,7 +173,21 @@ export function StudentSearch({
       cell: ({ row }) => (
         <div>
           <div className="font-medium">
-            {row.original.person_name ?? "Unknown"}
+            {row.original.section_id ? (
+              <Link
+                className="underline-offset-4 hover:underline"
+                to="/sections/$sectionId/students/$studentId"
+                params={{
+                  sectionId: row.original.section_id,
+                  studentId: row.original.id,
+                }}
+                search={{ from: "search" }}
+              >
+                {row.original.person_name ?? "Unknown"}
+              </Link>
+            ) : (
+              (row.original.person_name ?? "Unknown")
+            )}
           </div>
           <div className="font-mono text-xs text-muted-foreground">
             {row.original.student_number}
