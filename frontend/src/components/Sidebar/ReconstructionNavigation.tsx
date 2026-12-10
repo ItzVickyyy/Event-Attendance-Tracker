@@ -2,6 +2,7 @@ import { Link as RouterLink, useRouterState } from "@tanstack/react-router"
 import type { LucideIcon } from "lucide-react"
 import {
   Activity,
+  BarChart3,
   CalendarDays,
   ClipboardList,
   Gauge,
@@ -61,6 +62,11 @@ const navigationGroups: NavigationGroup[] = [
         icon: UserRoundCheck,
       },
       { title: "User Accounts", path: "/administration/users", icon: Users },
+      {
+        title: "Management Reports",
+        path: "/administration/reports",
+        icon: BarChart3,
+      },
       {
         title: "Audit Logs",
         path: "/administration/audit-logs",

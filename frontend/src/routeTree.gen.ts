@@ -34,6 +34,7 @@ import { Route as LayoutAdministrationAttendanceRouteImport } from './routes/_la
 import { Route as LayoutAdministrationAuditLogsRouteImport } from './routes/_layout/administration/audit-logs'
 import { Route as LayoutAdministrationClassRepresentativesRouteImport } from './routes/_layout/administration/class-representatives'
 import { Route as LayoutAdministrationOfficersRouteImport } from './routes/_layout/administration/officers'
+import { Route as LayoutAdministrationReportsRouteImport } from './routes/_layout/administration/reports'
 import { Route as LayoutAdministrationRolesRouteImport } from './routes/_layout/administration/roles'
 import { Route as LayoutAdministrationUsersRouteImport } from './routes/_layout/administration/users'
 import { Route as LayoutEventsEventIdRouteImport } from './routes/_layout/events/$eventId'
@@ -186,6 +187,12 @@ const LayoutAdministrationOfficersRoute =
     path: '/officers',
     getParentRoute: () => LayoutAdministrationRoute,
   } as any)
+const LayoutAdministrationReportsRoute =
+  LayoutAdministrationReportsRouteImport.update({
+    id: '/reports',
+    path: '/reports',
+    getParentRoute: () => LayoutAdministrationRoute,
+  } as any)
 const LayoutAdministrationRolesRoute =
   LayoutAdministrationRolesRouteImport.update({
     id: '/roles',
@@ -329,6 +336,7 @@ export interface FileRoutesByFullPath {
   '/administration/audit-logs': typeof LayoutAdministrationAuditLogsRoute
   '/administration/class-representatives': typeof LayoutAdministrationClassRepresentativesRoute
   '/administration/officers': typeof LayoutAdministrationOfficersRoute
+  '/administration/reports': typeof LayoutAdministrationReportsRoute
   '/administration/roles': typeof LayoutAdministrationRolesRoute
   '/administration/users': typeof LayoutAdministrationUsersRoute
   '/events/$eventId': typeof LayoutEventsEventIdRouteWithChildren
@@ -374,6 +382,7 @@ export interface FileRoutesByTo {
   '/administration/audit-logs': typeof LayoutAdministrationAuditLogsRoute
   '/administration/class-representatives': typeof LayoutAdministrationClassRepresentativesRoute
   '/administration/officers': typeof LayoutAdministrationOfficersRoute
+  '/administration/reports': typeof LayoutAdministrationReportsRoute
   '/administration/roles': typeof LayoutAdministrationRolesRoute
   '/administration/users': typeof LayoutAdministrationUsersRoute
   '/events/$eventId': typeof LayoutEventsEventIdRouteWithChildren
@@ -424,6 +433,7 @@ export interface FileRoutesById {
   '/_layout/administration/audit-logs': typeof LayoutAdministrationAuditLogsRoute
   '/_layout/administration/class-representatives': typeof LayoutAdministrationClassRepresentativesRoute
   '/_layout/administration/officers': typeof LayoutAdministrationOfficersRoute
+  '/_layout/administration/reports': typeof LayoutAdministrationReportsRoute
   '/_layout/administration/roles': typeof LayoutAdministrationRolesRoute
   '/_layout/administration/users': typeof LayoutAdministrationUsersRoute
   '/_layout/events/$eventId': typeof LayoutEventsEventIdRouteWithChildren
@@ -474,6 +484,7 @@ export interface FileRouteTypes {
     | '/administration/audit-logs'
     | '/administration/class-representatives'
     | '/administration/officers'
+    | '/administration/reports'
     | '/administration/roles'
     | '/administration/users'
     | '/events/$eventId'
@@ -519,6 +530,7 @@ export interface FileRouteTypes {
     | '/administration/audit-logs'
     | '/administration/class-representatives'
     | '/administration/officers'
+    | '/administration/reports'
     | '/administration/roles'
     | '/administration/users'
     | '/events/$eventId'
@@ -568,6 +580,7 @@ export interface FileRouteTypes {
     | '/_layout/administration/audit-logs'
     | '/_layout/administration/class-representatives'
     | '/_layout/administration/officers'
+    | '/_layout/administration/reports'
     | '/_layout/administration/roles'
     | '/_layout/administration/users'
     | '/_layout/events/$eventId'
@@ -780,6 +793,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayoutAdministrationOfficersRouteImport
       parentRoute: typeof LayoutAdministrationRoute
     }
+    '/_layout/administration/reports': {
+      id: '/_layout/administration/reports'
+      path: '/reports'
+      fullPath: '/administration/reports'
+      preLoaderRoute: typeof LayoutAdministrationReportsRouteImport
+      parentRoute: typeof LayoutAdministrationRoute
+    }
     '/_layout/administration/roles': {
       id: '/_layout/administration/roles'
       path: '/roles'
@@ -958,6 +978,7 @@ interface LayoutAdministrationRouteChildren {
   LayoutAdministrationAuditLogsRoute: typeof LayoutAdministrationAuditLogsRoute
   LayoutAdministrationClassRepresentativesRoute: typeof LayoutAdministrationClassRepresentativesRoute
   LayoutAdministrationOfficersRoute: typeof LayoutAdministrationOfficersRoute
+  LayoutAdministrationReportsRoute: typeof LayoutAdministrationReportsRoute
   LayoutAdministrationRolesRoute: typeof LayoutAdministrationRolesRoute
   LayoutAdministrationUsersRoute: typeof LayoutAdministrationUsersRoute
   LayoutAdministrationIndexRoute: typeof LayoutAdministrationIndexRoute
@@ -969,6 +990,7 @@ const LayoutAdministrationRouteChildren: LayoutAdministrationRouteChildren = {
   LayoutAdministrationClassRepresentativesRoute:
     LayoutAdministrationClassRepresentativesRoute,
   LayoutAdministrationOfficersRoute: LayoutAdministrationOfficersRoute,
+  LayoutAdministrationReportsRoute: LayoutAdministrationReportsRoute,
   LayoutAdministrationRolesRoute: LayoutAdministrationRolesRoute,
   LayoutAdministrationUsersRoute: LayoutAdministrationUsersRoute,
   LayoutAdministrationIndexRoute: LayoutAdministrationIndexRoute,

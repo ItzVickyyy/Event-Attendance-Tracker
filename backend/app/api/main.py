@@ -23,6 +23,7 @@ from app.api.routes import (
     people,
     private,
     public_student_qr,
+    reports,
     roster,
     students,
     users,
@@ -55,6 +56,7 @@ api_router.include_router(attendance_sessions.router)
 api_router.include_router(attendance_corrections.router)
 api_router.include_router(class_representatives.router)
 api_router.include_router(import_batches.router)
+api_router.include_router(reports.router)
 
 if settings.FASTAPI_ENV in ("development", "test"):
     api_router.include_router(private.router)

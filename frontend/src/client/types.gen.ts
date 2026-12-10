@@ -417,6 +417,36 @@ export type ActivityResponse = {
 };
 
 /**
+ * AttendanceByEventReport
+ */
+export type AttendanceByEventReport = {
+    /**
+     * Events
+     */
+    events: number;
+    /**
+     * Registered
+     */
+    registered: number;
+    /**
+     * Attended
+     */
+    attended: number;
+    /**
+     * Late
+     */
+    late: number;
+    /**
+     * Attendance Rate
+     */
+    attendance_rate?: number | null;
+    /**
+     * Data
+     */
+    data: Array<EventAttendanceRow>;
+};
+
+/**
  * AttendanceCorrectionCreate
  */
 export type AttendanceCorrectionCreate = {
@@ -1264,6 +1294,56 @@ export type DeveloperHealthResponse = {
      * Platform System
      */
     platform_system: string;
+};
+
+/**
+ * EventAttendanceRow
+ */
+export type EventAttendanceRow = {
+    /**
+     * Event Id
+     */
+    event_id: string;
+    /**
+     * Event Name
+     */
+    event_name: string;
+    /**
+     * Event Date
+     */
+    event_date: string;
+    /**
+     * Status
+     */
+    status: string;
+    /**
+     * Registered
+     */
+    registered: number;
+    /**
+     * Attended
+     */
+    attended: number;
+    /**
+     * Late
+     */
+    late: number;
+    /**
+     * Nfc
+     */
+    nfc: number;
+    /**
+     * Qr
+     */
+    qr: number;
+    /**
+     * Manual
+     */
+    manual: number;
+    /**
+     * Attendance Rate
+     */
+    attendance_rate?: number | null;
 };
 
 /**
@@ -7417,6 +7497,44 @@ export type importBatchesPromoteImportBatchResponses = {
 };
 
 export type importBatchesPromoteImportBatchResponse = importBatchesPromoteImportBatchResponses[keyof importBatchesPromoteImportBatchResponses];
+
+export type reportsAttendanceByEventData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Academic Year Id
+         */
+        academic_year_id?: string | null;
+        /**
+         * Date From
+         */
+        date_from?: string | null;
+        /**
+         * Date To
+         */
+        date_to?: string | null;
+    };
+    url: '/api/v1/reports/attendance-by-event';
+};
+
+export type reportsAttendanceByEventErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type reportsAttendanceByEventError = reportsAttendanceByEventErrors[keyof reportsAttendanceByEventErrors];
+
+export type reportsAttendanceByEventResponses = {
+    /**
+     * Successful Response
+     */
+    200: AttendanceByEventReport;
+};
+
+export type reportsAttendanceByEventResponse = reportsAttendanceByEventResponses[keyof reportsAttendanceByEventResponses];
 
 export type privateCreateUserData = {
     body: PrivateUserCreate;
