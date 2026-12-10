@@ -1,7 +1,15 @@
 import { useQuery } from "@tanstack/react-query"
-import { Link } from "@tanstack/react-router"
+import { Link, useNavigate } from "@tanstack/react-router"
 import type { ColumnDef } from "@tanstack/react-table"
-import { ArrowLeft, UsersRound } from "lucide-react"
+import {
+  ArrowLeft,
+  Eye,
+  Pencil,
+  Plus,
+  QrCode,
+  Trash2,
+  UsersRound,
+} from "lucide-react"
 import { useEffect, useState } from "react"
 import {
   AcademicProgramsService,
@@ -15,7 +23,9 @@ import {
   FilterSelect,
   ResetFiltersButton,
 } from "@/components/Common/FilterControls"
+import { RowActions } from "@/components/Common/RowActions"
 import { statusTone } from "@/components/Common/statusStyles"
+import { useSectionStudentTools } from "@/components/Sections/SectionStudentTools"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -82,6 +92,11 @@ export function SectionStudentsPage({ sectionId }: { sectionId: string }) {
         (item) => item.id === section.program_id,
       )
     : undefined
+  const navigate = useNavigate()
+  // The section row the student tools expect (the roster rows carry the codes).
+  const tools = useSectionStudentTools(
+    section ? { ...section, program_code: program?.program_code } : null,
+  )
   const students = studentsQuery.data?.data.data ?? []
   const count = studentsQuery.data?.data.count ?? 0
   const columns: ColumnDef<StudentPublic>[] = [
@@ -117,15 +132,45 @@ export function SectionStudentsPage({ sectionId }: { sectionId: string }) {
       id: "actions",
       header: "Actions",
       cell: ({ row }) => (
-        <Button variant="outline" size="sm" asChild>
-          <Link
-            to="/sections/$sectionId/students/$studentId"
-            params={{ sectionId, studentId: row.original.id }}
-            search={{ from: "section" }}
-          >
-            View
-          </Link>
-        </Button>
+        <RowActions
+          name={row.original.person_name ?? row.original.student_number}
+          actions={[
+            {
+              label: "View",
+              title: "View details",
+              variant: "tintTeal",
+              icon: <Eye aria-hidden="true" />,
+              onSelect: () =>
+                navigate({
+                  to: "/sections/$sectionId/students/$studentId",
+                  params: { sectionId, studentId: row.original.id },
+                  search: { from: "section" },
+                }),
+            },
+            {
+              label: "QR Code",
+              title: "QR Code",
+              variant: "tintViolet",
+              icon: <QrCode aria-hidden="true" />,
+              onSelect: () => void tools.openStudentQr(row.original),
+            },
+            {
+              label: "Edit",
+              title: "Edit student",
+              variant: "tintBlue",
+              icon: <Pencil aria-hidden="true" />,
+              onSelect: () => void tools.openStudent(row.original),
+            },
+          ]}
+          items={[
+            {
+              label: "Archive student",
+              icon: <Trash2 aria-hidden="true" />,
+              destructive: true,
+              onSelect: () => tools.askArchive(row.original),
+            },
+          ]}
+        />
       ),
     },
   ]
@@ -188,10 +233,22 @@ export function SectionStudentsPage({ sectionId }: { sectionId: string }) {
           </Link>
         </Button>
         <div>
-          <p className="text-sm text-muted-foreground">Students</p>
-          <h1 className="text-2xl font-semibold tracking-tight">
-            {section.section_name}
-          </h1>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-sm text-muted-foreground">Students</p>
+              <h1 className="text-2xl font-semibold tracking-tight">
+                {section.section_name}
+              </h1>
+            </div>
+            <Button
+              variant="cta"
+              size="cta"
+              onClick={() => tools.setAddStudentOpen(true)}
+            >
+              <Plus />
+              Add Student
+            </Button>
+          </div>
           <p className="mt-1 text-sm text-muted-foreground">
             {programsQuery.isLoading ? (
               "Loading program details…"
@@ -304,6 +361,7 @@ export function SectionStudentsPage({ sectionId }: { sectionId: string }) {
           )}
         </CardContent>
       </Card>
+      {tools.dialogs}
     </div>
   )
 }

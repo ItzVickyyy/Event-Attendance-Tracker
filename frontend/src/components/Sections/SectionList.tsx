@@ -12,14 +12,13 @@ import {
   Trash2,
   UsersRound,
 } from "lucide-react"
-import { type ReactNode, useMemo, useRef, useState } from "react"
+import { type ReactNode, useMemo, useState } from "react"
 import { toast } from "sonner"
 import {
   AcademicCatalogService,
   AcademicProgramsService,
   AcademicRegistryService,
   AcademicSectionsService,
-  type StudentPublic,
   StudentsService,
 } from "@/client"
 import { DataTable } from "@/components/Common/DataTable"
@@ -29,10 +28,12 @@ import {
   ResetFiltersButton,
 } from "@/components/Common/FilterControls"
 import { RowActions } from "@/components/Common/RowActions"
-import { StudentQrCode, saveQrPng } from "@/components/Common/StudentQrCode"
 import { statusTone } from "@/components/Common/statusStyles"
+import {
+  downloadBlob,
+  useSectionStudentTools,
+} from "@/components/Sections/SectionStudentTools"
 import { StudentImportDialog } from "@/components/Sections/StudentImportDialog"
-import { StudentCredentialsDialog } from "@/components/Students/StudentCredentialsDialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -60,7 +61,6 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { useAcademicYear } from "@/context/AcademicYearContext"
-import { sectionStudentMutationQueryKeys } from "@/lib/academicRegistryQueryKeys"
 import { errorMessage } from "@/lib/errorMessage"
 
 type SectionFilters = {
@@ -142,17 +142,6 @@ function sectionFilterOptions(sections: any[]) {
   }
 }
 
-function downloadBlob(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob)
-  const anchor = document.createElement("a")
-  anchor.href = url
-  anchor.download = filename
-  document.body.appendChild(anchor)
-  anchor.click()
-  anchor.remove()
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
-
 function escapeHtml(value: unknown) {
   return String(value ?? "")
     .replaceAll("&", "&amp;")
@@ -179,33 +168,21 @@ function SectionList({
   const [studentsTarget, setStudentsTarget] = useState<any>(null)
   const [downloadTarget, setDownloadTarget] = useState<any>(null)
   const [printTarget, setPrintTarget] = useState<any>(null)
-  const [studentTarget, setStudentTarget] = useState<any>(null)
-  const [deleteTarget, setDeleteTarget] = useState<any>(null)
-  const [qrTarget, setQrTarget] = useState<any>(null)
   const [importDialog, setImportDialog] = useState(false)
   const [programId, setProgramId] = useState("")
   const [academicYearId, setAcademicYearId] = useState("")
   const [yearLevel, setYearLevel] = useState("1st Year")
   const [sectionCode, setSectionCode] = useState("")
   const [majorId, setMajorId] = useState("")
-  const [studentForm, setStudentForm] = useState<Record<string, string>>({})
   const [studentSearch, setStudentSearch] = useState("")
   const [rosterStatus, setRosterStatus] = useState("all")
   const [sectionFilters, setSectionFilters] =
     useState<SectionFilters>(noSectionFilters)
-  const [addStudentOpen, setAddStudentOpen] = useState(false)
   const [addStudentSectionOpen, setAddStudentSectionOpen] = useState(false)
   const [addStudentSectionId, setAddStudentSectionId] = useState("")
-  const [newStudentForm, setNewStudentForm] = useState<Record<string, string>>({
-    student_number: "",
-    first_name: "",
-    middle_name: "",
-    last_name: "",
-    name_extension: "",
-    email: "",
-    contact_number: "",
-    student_status: "regular",
-  })
+  const tools = useSectionStudentTools(studentsTarget, () =>
+    setStudentsTarget(null),
+  )
   const { activeAcademicYear } = useAcademicYear()
 
   const programsQuery = useQuery({
@@ -417,129 +394,6 @@ function SectionList({
       toast.error(errorMessage(error, "Unable to save section")),
   })
 
-  const openStudent = async (student: any) => {
-    setStudentTarget(student)
-    try {
-      const { data: details }: { data: any } =
-        await AcademicRegistryService.registryReadStudentDetails({
-          path: { student_id: student.id },
-        })
-      setStudentTarget({ ...student, ...details })
-      setStudentForm(
-        Object.fromEntries(
-          Object.entries(details).map(([key, value]) => [
-            key,
-            value == null ? "" : String(value),
-          ]),
-        ),
-      )
-      return details
-    } catch (error) {
-      setStudentTarget(null)
-      toast.error(errorMessage(error, "Unable to load student details"))
-      return null
-    }
-  }
-
-  const openStudentQr = async (student: any) => {
-    try {
-      const { data: details }: { data: any } =
-        await AcademicRegistryService.registryReadStudentDetails({
-          path: { student_id: student.id },
-        })
-      if (details.qr_registered !== true || !details.qr_credential_value) {
-        toast.error("This student does not have an active QR credential.")
-        return
-      }
-      setQrTarget(details)
-    } catch (error) {
-      toast.error(errorMessage(error, "Unable to load the student's QR code"))
-    }
-  }
-
-  const createStudent = useMutation({
-    meta: { skipGlobalInvalidation: true },
-    mutationFn: () => {
-      if (!studentsTarget) throw new Error("Section is required")
-      return AcademicRegistryService.registryCreateStudentInSection({
-        body: {
-          ...newStudentForm,
-          section_id: studentsTarget.id,
-          academic_year_id: studentsTarget.academic_year_id,
-        },
-      })
-    },
-    onSuccess: () => {
-      toast.success("Student added")
-      setAddStudentOpen(false)
-      setNewStudentForm({
-        student_number: "",
-        first_name: "",
-        middle_name: "",
-        last_name: "",
-        name_extension: "",
-        email: "",
-        contact_number: "",
-        student_status: "regular",
-      })
-      void Promise.all(
-        sectionStudentMutationQueryKeys(
-          studentsTarget?.id,
-          studentsTarget?.academic_year_id ?? activeAcademicYear?.id,
-        ).map((queryKey) => queryClient.invalidateQueries({ queryKey })),
-      )
-    },
-    onError: (error) =>
-      toast.error(errorMessage(error, "Unable to add student")),
-  })
-
-  const saveStudent = useMutation({
-    meta: { skipGlobalInvalidation: true },
-    mutationFn: () =>
-      AcademicRegistryService.registryUpdateStudentDetails({
-        path: { student_id: studentTarget.id },
-        body: studentForm,
-      }),
-    onSuccess: () => {
-      toast.success("Student updated")
-      setStudentTarget(null)
-      void Promise.all(
-        sectionStudentMutationQueryKeys(
-          studentsTarget?.id,
-          studentsTarget?.academic_year_id ?? activeAcademicYear?.id,
-        ).map((queryKey) => queryClient.invalidateQueries({ queryKey })),
-      )
-    },
-    onError: (error) =>
-      toast.error(errorMessage(error, "Unable to update student")),
-  })
-
-  const qrCanvas = useRef<HTMLCanvasElement>(null)
-  const downloadStudentQr = () =>
-    saveQrPng(
-      qrCanvas.current,
-      `${qrTarget?.student_number}-QR.png`,
-      downloadBlob,
-    )
-
-  const archiveStudent = useMutation({
-    meta: { skipGlobalInvalidation: true },
-    mutationFn: () =>
-      StudentsService.deleteStudent({ path: { student_id: deleteTarget.id } }),
-    onSuccess: () => {
-      toast.success("Student archived")
-      setDeleteTarget(null)
-      void Promise.all(
-        sectionStudentMutationQueryKeys(
-          studentsTarget?.id,
-          studentsTarget?.academic_year_id ?? activeAcademicYear?.id,
-        ).map((queryKey) => queryClient.invalidateQueries({ queryKey })),
-      )
-    },
-    onError: (error) =>
-      toast.error(errorMessage(error, "Unable to archive student")),
-  })
-
   const exportFile = async (section: any, format: "xlsx" | "docx") => {
     try {
       const options = {
@@ -664,7 +518,7 @@ function SectionList({
             variant="ghost"
             size="icon"
             title="QR Code"
-            onClick={() => void openStudentQr(row.original)}
+            onClick={() => void tools.openStudentQr(row.original)}
           >
             <QrCode />
           </Button>
@@ -672,7 +526,7 @@ function SectionList({
             variant="ghost"
             size="icon"
             title="Edit student"
-            onClick={() => void openStudent(row.original)}
+            onClick={() => void tools.openStudent(row.original)}
           >
             <Pencil />
           </Button>
@@ -680,7 +534,7 @@ function SectionList({
             variant="ghost"
             size="icon"
             title="Archive student"
-            onClick={() => setDeleteTarget(row.original)}
+            onClick={() => tools.askArchive(row.original)}
           >
             <Trash2 />
           </Button>
@@ -1039,7 +893,7 @@ function SectionList({
       </Dialog>
 
       <Dialog
-        open={Boolean(studentsTarget) && !addStudentOpen}
+        open={Boolean(studentsTarget) && !tools.addStudentOpen}
         onOpenChange={(open) => {
           if (!open) {
             setStudentsTarget(null)
@@ -1094,7 +948,7 @@ function SectionList({
               </div>
               <Button
                 className="min-h-11 shrink-0"
-                onClick={() => setAddStudentOpen(true)}
+                onClick={() => tools.setAddStudentOpen(true)}
               >
                 <Plus />
                 Add Student
@@ -1148,7 +1002,7 @@ function SectionList({
                   </p>
                   <Button
                     className="mt-5"
-                    onClick={() => setAddStudentOpen(true)}
+                    onClick={() => tools.setAddStudentOpen(true)}
                   >
                     <Plus />
                     Add Student
@@ -1201,6 +1055,8 @@ function SectionList({
           </div>
         </DialogContent>
       </Dialog>
+
+      {tools.dialogs}
 
       <Dialog
         open={addStudentSectionOpen}
@@ -1255,350 +1111,10 @@ function SectionList({
                 setStudentSearch("")
                 setRosterStatus("all")
                 setAddStudentSectionOpen(false)
-                setAddStudentOpen(true)
+                tools.setAddStudentOpen(true)
               }}
             >
               Continue
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={addStudentOpen} onOpenChange={setAddStudentOpen}>
-        <DialogContent className="max-w-2xl max-h-[calc(100dvh-1rem)] overflow-y-auto sm:max-h-[calc(100dvh-4rem)]">
-          <DialogHeader>
-            <DialogTitle>Add Student</DialogTitle>
-            <DialogDescription>
-              Add a student to {studentsTarget?.program_code}
-              {studentsTarget?.major_code
-                ? ` ${studentsTarget.major_code}`
-                : ""}{" "}
-              {studentsTarget?.section_code}.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2">
-              <span className="text-sm font-medium">Student Number</span>
-              <Input
-                value={newStudentForm.student_number ?? ""}
-                onChange={(event) =>
-                  setNewStudentForm((current) => ({
-                    ...current,
-                    student_number: event.target.value,
-                  }))
-                }
-              />
-            </div>
-            <div className="space-y-2">
-              <span className="text-sm font-medium">Last Name</span>
-              <Input
-                value={newStudentForm.last_name ?? ""}
-                onChange={(event) =>
-                  setNewStudentForm((current) => ({
-                    ...current,
-                    last_name: event.target.value,
-                  }))
-                }
-              />
-            </div>
-            <div className="space-y-2">
-              <span className="text-sm font-medium">First Name</span>
-              <Input
-                value={newStudentForm.first_name ?? ""}
-                onChange={(event) =>
-                  setNewStudentForm((current) => ({
-                    ...current,
-                    first_name: event.target.value,
-                  }))
-                }
-              />
-            </div>
-            <div className="space-y-2">
-              <span className="text-sm font-medium">Middle Name</span>
-              <Input
-                value={newStudentForm.middle_name ?? ""}
-                onChange={(event) =>
-                  setNewStudentForm((current) => ({
-                    ...current,
-                    middle_name: event.target.value,
-                  }))
-                }
-              />
-            </div>
-            <div className="space-y-2">
-              <span className="text-sm font-medium">Extension</span>
-              <Input
-                value={newStudentForm.name_extension ?? ""}
-                onChange={(event) =>
-                  setNewStudentForm((current) => ({
-                    ...current,
-                    name_extension: event.target.value,
-                  }))
-                }
-              />
-            </div>
-            <div className="space-y-2">
-              <span className="text-sm font-medium">Email</span>
-              <Input
-                value={newStudentForm.email ?? ""}
-                onChange={(event) =>
-                  setNewStudentForm((current) => ({
-                    ...current,
-                    email: event.target.value,
-                  }))
-                }
-              />
-            </div>
-            <div className="space-y-2">
-              <span className="text-sm font-medium">Contact Number</span>
-              <Input
-                value={newStudentForm.contact_number ?? ""}
-                onChange={(event) =>
-                  setNewStudentForm((current) => ({
-                    ...current,
-                    contact_number: event.target.value,
-                  }))
-                }
-              />
-            </div>
-            <div className="space-y-2">
-              <span className="text-sm font-medium">Academic Status</span>
-              <Select
-                value={newStudentForm.student_status}
-                onValueChange={(value) =>
-                  setNewStudentForm((current) => ({
-                    ...current,
-                    student_status: value,
-                  }))
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="regular">Regular</SelectItem>
-                  <SelectItem value="irregular">Irregular</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => {
-                setAddStudentOpen(false)
-                setStudentsTarget(null)
-              }}
-            >
-              Cancel
-            </Button>
-            <Button
-              onClick={() => createStudent.mutate()}
-              disabled={
-                createStudent.isPending ||
-                !newStudentForm.student_number.trim() ||
-                !newStudentForm.first_name.trim() ||
-                !newStudentForm.last_name.trim()
-              }
-            >
-              {createStudent.isPending ? "Adding…" : "Add Student"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog
-        open={Boolean(studentTarget)}
-        onOpenChange={(open) => !open && setStudentTarget(null)}
-      >
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>Edit Student</DialogTitle>
-            <DialogDescription>
-              Identity details are separate from the student's academic
-              enrollment.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="grid gap-4 sm:grid-cols-2">
-            {[
-              ["student_number", "Student Number"],
-              ["last_name", "Last Name"],
-              ["first_name", "First Name"],
-              ["middle_name", "Middle Name"],
-              ["name_extension", "Extension"],
-              ["email", "Email"],
-              ["contact_number", "Contact Number"],
-            ].map(([key, label]) => (
-              <div className="space-y-2" key={key}>
-                <span className="text-sm font-medium">{label}</span>
-                <Input
-                  value={studentForm[key] ?? ""}
-                  onChange={(event) =>
-                    setStudentForm((current) => ({
-                      ...current,
-                      [key]: event.target.value,
-                    }))
-                  }
-                />
-              </div>
-            ))}
-            <div className="space-y-2">
-              <span className="text-sm font-medium">Student Status</span>
-              <Select
-                value={studentForm.student_status ?? "regular"}
-                onValueChange={(value) =>
-                  setStudentForm((current) => ({
-                    ...current,
-                    student_status: value,
-                  }))
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="regular">Regular</SelectItem>
-                  <SelectItem value="irregular">Irregular</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          <div className="rounded-md border p-3 text-sm">
-            <div className="font-medium">Credentials</div>
-            <div className="mt-2 grid gap-2 sm:grid-cols-2">
-              <div className="flex flex-col gap-2 rounded-md bg-muted/40 px-3 py-2">
-                <span className="text-muted-foreground">NFC:</span>
-                {studentForm.nfc_registered === "true" ? (
-                  <div className="space-y-1">
-                    <span className="font-medium">Registered</span>
-                    {studentForm.nfc_credential_value ? (
-                      <p className="break-all font-mono text-xs">
-                        {studentForm.nfc_credential_value}
-                      </p>
-                    ) : null}
-                  </div>
-                ) : (
-                  <span className="text-muted-foreground">Not registered</span>
-                )}
-                {studentTarget ? (
-                  <StudentCredentialsDialog
-                    student={studentTarget as StudentPublic}
-                  />
-                ) : null}
-              </div>
-              <div className="rounded-md bg-muted/40 px-3 py-2">
-                <span className="text-muted-foreground">QR: </span>
-                {studentForm.qr_registered === "true" ? (
-                  <div className="space-y-2">
-                    <span className="font-medium">
-                      Registered
-                      {studentForm.qr_credential_value
-                        ? ` · ${studentForm.qr_credential_value}`
-                        : ""}
-                    </span>
-                    {studentForm.qr_credential_value ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="w-full"
-                        onClick={() =>
-                          setQrTarget({
-                            ...studentForm,
-                            qr_credential_value:
-                              studentForm.qr_credential_value,
-                          })
-                        }
-                      >
-                        <QrCode /> View QR Code
-                      </Button>
-                    ) : null}
-                  </div>
-                ) : (
-                  <span className="text-muted-foreground">Not registered</span>
-                )}
-              </div>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setStudentTarget(null)}>
-              Cancel
-            </Button>
-            <Button
-              onClick={() => saveStudent.mutate()}
-              disabled={saveStudent.isPending}
-            >
-              {saveStudent.isPending ? "Saving…" : "Save student"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog
-        open={Boolean(qrTarget)}
-        onOpenChange={(open) => !open && setQrTarget(null)}
-      >
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Student QR Code</DialogTitle>
-            <DialogDescription>
-              Show or save this QR code for event attendance.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex flex-col items-center gap-4">
-            <div className="rounded-2xl border bg-white p-4 shadow-sm">
-              {qrTarget?.qr_credential_value ? (
-                <StudentQrCode
-                  value={qrTarget.qr_credential_value}
-                  canvasRef={qrCanvas}
-                />
-              ) : null}
-            </div>
-            <div className="w-full rounded-md bg-muted/40 px-3 py-2 text-center text-sm">
-              <div className="font-medium">
-                {qrTarget?.last_name}, {qrTarget?.first_name}
-              </div>
-              <div className="text-muted-foreground">
-                {qrTarget?.student_number}
-              </div>
-              <div className="mt-1 font-mono text-xs text-muted-foreground">
-                {qrTarget?.qr_credential_value}
-              </div>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setQrTarget(null)}>
-              Close
-            </Button>
-            <Button onClick={downloadStudentQr}>
-              <Download /> Download QR
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog
-        open={Boolean(deleteTarget)}
-        onOpenChange={(open) => !open && setDeleteTarget(null)}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Archive student?</DialogTitle>
-            <DialogDescription>
-              The student identity remains in the database. The current
-              enrollment will no longer appear in active rosters.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setDeleteTarget(null)}>
-              Cancel
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={() => archiveStudent.mutate()}
-              disabled={archiveStudent.isPending}
-            >
-              {archiveStudent.isPending ? "Archiving…" : "Archive student"}
             </Button>
           </DialogFooter>
         </DialogContent>
