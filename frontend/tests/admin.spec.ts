@@ -9,7 +9,7 @@ test("User accounts administration is accessible to a super admin", async ({
 }) => {
   await page.goto("/administration/users")
   await expect(
-    page.getByRole("heading", { name: "User Accounts" }),
+    page.getByRole("heading", { name: "Accounts", exact: true }),
   ).toBeVisible()
   await expect(page.getByRole("button", { name: "Add account" })).toBeVisible()
 })
@@ -214,7 +214,7 @@ test.describe("Administration access control", () => {
     await page.goto("/administration/users")
     await expect(page).toHaveURL(/\/dashboard$/)
     await expect(
-      page.getByRole("heading", { name: "User Accounts" }),
+      page.getByRole("heading", { name: "Accounts", exact: true }),
     ).not.toBeVisible()
   })
 
@@ -222,7 +222,7 @@ test.describe("Administration access control", () => {
     await logInUser(page, firstSuperuser, firstSuperuserPassword)
     await page.goto("/administration/users")
     await expect(
-      page.getByRole("heading", { name: "User Accounts" }),
+      page.getByRole("heading", { name: "Accounts", exact: true }),
     ).toBeVisible()
   })
 })

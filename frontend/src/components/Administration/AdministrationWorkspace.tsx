@@ -31,7 +31,7 @@ type AdministrationSection = {
 const sections: AdministrationSection[] = [
   {
     to: "/administration/users",
-    title: "User Accounts",
+    title: "Accounts",
     description: "Create accounts, update roles, and manage account access.",
     detail: "Accounts and access",
     icon: Users,
@@ -133,7 +133,7 @@ export function AdministrationWorkspace() {
         className="grid gap-4 sm:grid-cols-2"
       >
         <MetricCard
-          title="User Accounts"
+          title="Accounts"
           value={users.data?.data.count}
           description="Accounts in the system"
           loading={users.isLoading}

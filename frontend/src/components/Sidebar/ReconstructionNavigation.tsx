@@ -9,7 +9,6 @@ import {
   LayoutDashboard,
   ScanLine,
   ShieldCheck,
-  UserRoundCheck,
   Users,
   UsersRound,
 } from "lucide-react"
@@ -57,13 +56,7 @@ const navigationGroups: NavigationGroup[] = [
     title: "Administration",
     items: [
       { title: "Overview", path: "/administration", icon: ShieldCheck },
-      { title: "User Accounts", path: "/administration/users", icon: Users },
-      {
-        title: "Class Representatives",
-        path: "/administration/class-representatives",
-        icon: UserRoundCheck,
-        superAdminOnly: true,
-      },
+      { title: "Accounts", path: "/administration/users", icon: Users },
       {
         title: "Audit Logs",
         path: "/administration/audit-logs",

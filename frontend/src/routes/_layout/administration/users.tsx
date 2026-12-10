@@ -1,10 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
-import { UserRound } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
 import { type UserRole, UsersService } from "@/client"
+import {
+  ClassRepresentativesActions,
+  ClassRepresentativesPanel,
+} from "@/components/ClassRepresentatives/ClassRepresentativesTab"
 import { DataTable } from "@/components/Common/DataTable"
+import { TabBand } from "@/components/Common/TabBand"
 import { AddAccount } from "@/components/Users/AddAccount"
 import {
   type Access,
@@ -26,12 +30,41 @@ export const Route = createFileRoute("/_layout/administration/users")({
   component: UserAccounts,
 })
 
+const TAB_KEY = "accounts-page-tab"
+
+const TABS = [
+  { id: "users", label: "Users" },
+  { id: "class-representatives", label: "Class Representatives" },
+] as const
+type Tab = (typeof TABS)[number]["id"]
+
+function readSavedTab(): Tab {
+  try {
+    return sessionStorage.getItem(TAB_KEY) === "class-representatives"
+      ? "class-representatives"
+      : "users"
+  } catch {
+    return "users"
+  }
+}
+
 function UserAccounts() {
   const qc = useQueryClient()
   const { user: currentUser } = useAuth()
   const isSuperAdmin = Boolean(
     currentUser?.is_superuser || currentUser?.role === "super_admin",
   )
+  // Class Representatives is only for Super Admins, as its sidebar item was.
+  const [savedTab, setSavedTab] = useState<Tab>(readSavedTab)
+  const tab: Tab = isSuperAdmin ? savedTab : "users"
+  const changeTab = (next: Tab) => {
+    setSavedTab(next)
+    try {
+      sessionStorage.setItem(TAB_KEY, next)
+    } catch {
+      // Storage may be unavailable; the tab still changes.
+    }
+  }
   const [q, setQ] = useState("")
   const [debouncedQ, setDebouncedQ] = useState("")
   // Unsaved role, Active and Scanner changes, by account id.
@@ -134,56 +167,75 @@ function UserAccounts() {
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-          User Accounts
+          Accounts
         </h1>
         <div className="flex flex-wrap gap-2">
-          {isSuperAdmin && (
+          {tab === "class-representatives" ? (
+            <ClassRepresentativesActions />
+          ) : (
             <>
-              <ImportAccounts />
-              <ManagePositions />
+              {isSuperAdmin && (
+                <>
+                  <ImportAccounts />
+                  <ManagePositions />
+                </>
+              )}
+              <AddAccount isSuperAdmin={isSuperAdmin} />
             </>
           )}
-          <AddAccount isSuperAdmin={isSuperAdmin} />
         </div>
       </div>
-      <Input
-        placeholder="Search by name, email, or position"
-        aria-label="Search by name, email, student ID, or position"
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-      />
-      {query.isError && (
-        <Card>
-          <CardContent className="py-8 text-center text-sm text-destructive">
-            Unable to load users.
-          </CardContent>
-        </Card>
+      {isSuperAdmin ? (
+        <TabBand
+          label="Accounts page views"
+          tabs={TABS}
+          value={tab}
+          onChange={changeTab}
+        />
+      ) : null}
+      {tab === "class-representatives" ? (
+        <ClassRepresentativesPanel />
+      ) : (
+        <>
+          <Input
+            placeholder="Search by name, email, or position"
+            aria-label="Search by name, email, student ID, or position"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+          {query.isError && (
+            <Card>
+              <CardContent className="py-8 text-center text-sm text-destructive">
+                Unable to load users.
+              </CardContent>
+            </Card>
+          )}
+          <DataTable
+            columns={columns}
+            data={users}
+            meta={meta}
+            getRowKey={(user) => user.id}
+            emptyTitle={
+              query.isLoading ? "Loading users..." : "No users found."
+            }
+            selection={{
+              getRowId: (user) => user.id,
+              getRowLabel: (user) => user.full_name || user.email,
+              csvName: "user-accounts",
+              csvRows: (rows) => [
+                ["Name", "Email", "Role", "Position", "Status"],
+                ...rows.map((user) => [
+                  user.full_name ?? "",
+                  user.email,
+                  roleLabel(user.role ?? "student"),
+                  positionName(user.position_id),
+                  user.is_active ? "Active" : "Inactive",
+                ]),
+              ],
+            }}
+          />
+        </>
       )}
-      <DataTable
-        title="Accounts"
-        icon={UserRound}
-        description="Change access, then choose Save access on that row."
-        columns={columns}
-        data={users}
-        meta={meta}
-        getRowKey={(user) => user.id}
-        emptyTitle={query.isLoading ? "Loading users..." : "No users found."}
-        selection={{
-          getRowId: (user) => user.id,
-          getRowLabel: (user) => user.full_name || user.email,
-          csvName: "user-accounts",
-          csvRows: (rows) => [
-            ["Name", "Email", "Role", "Position", "Status"],
-            ...rows.map((user) => [
-              user.full_name ?? "",
-              user.email,
-              roleLabel(user.role ?? "student"),
-              positionName(user.position_id),
-              user.is_active ? "Active" : "Inactive",
-            ]),
-          ],
-        }}
-      />
       {editing && edited && (
         <EditAccount
           user={edited}
