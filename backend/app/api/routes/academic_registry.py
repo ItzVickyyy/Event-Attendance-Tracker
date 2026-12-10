@@ -47,7 +47,23 @@ def _section_row_query() -> str:
         SELECT s.id, s.program_id, p.program_code, p.program_name,
                m.code AS major_code, m.name AS major_name, s.section_code,
                s.section_name, s.year_level, ay.id AS academic_year_id, ay.label AS academic_year,
-               COUNT(DISTINCT CASE WHEN st.archived_at IS NULL THEN se.id END) AS enrolled
+               COUNT(DISTINCT CASE WHEN st.archived_at IS NULL THEN se.id END) AS enrolled,
+               (
+                   SELECT string_agg(
+                              COALESCE(
+                                  NULLIF(btrim(u.full_name), ''),
+                                  NULLIF(btrim(concat_ws(' ', u.first_name, u.last_name)), ''),
+                                  u.email
+                              ),
+                              ', '
+                              ORDER BY u.last_name, u.first_name, u.email
+                          )
+                   FROM class_representative_assignments cra
+                   JOIN "user" u ON u.id = cra.user_id
+                   WHERE cra.section_id = s.id
+                     AND cra.academic_year_id = ay.id
+                     AND u.is_active
+               ) AS class_representative
         FROM academic_sections s
         JOIN academic_programs p ON p.id = s.program_id
         JOIN academic_years ay ON ay.id = s.academic_year_id

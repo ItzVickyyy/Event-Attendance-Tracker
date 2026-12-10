@@ -102,6 +102,7 @@ function sectionMatches(
     section.section_code,
     section.section_name,
     section.year_level,
+    section.class_representative,
   ]
     .join(" ")
     .toLowerCase()
@@ -453,6 +454,12 @@ function SectionList({
     { accessorKey: "year_level", header: "Year Level" },
     { accessorKey: "enrolled", header: "Enrolled" },
     {
+      id: "class_representative",
+      header: "Class Representative",
+      accessorFn: (row) => row.class_representative ?? "",
+      cell: ({ row }) => row.original.class_representative || "—",
+    },
+    {
       id: "actions",
       header: "Actions",
       cell: ({ row }) => (
@@ -618,13 +625,21 @@ function SectionList({
               `${row.program_code} ${row.section_code}`,
             csvName: "sections",
             csvRows: (rows: any[]) => [
-              ["Course", "Major", "Section", "Year level", "Enrolled"],
+              [
+                "Course",
+                "Major",
+                "Section",
+                "Year level",
+                "Enrolled",
+                "Class Representative",
+              ],
               ...rows.map((row) => [
                 row.program_code,
                 row.major_code ?? "",
                 row.section_code,
                 row.year_level,
                 row.enrolled,
+                row.class_representative ?? "",
               ]),
             ],
           }}

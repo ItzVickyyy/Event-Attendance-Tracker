@@ -137,6 +137,7 @@ class SectionRegistryRow(SQLModel):
     academic_year_id: uuid.UUID
     academic_year: str
     enrolled: int
+    class_representative: str | None = None
 
 
 class SectionRegistryPublic(SQLModel):

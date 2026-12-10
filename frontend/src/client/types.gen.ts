@@ -2312,6 +2312,10 @@ export type SectionRegistryRow = {
      * Enrolled
      */
     enrolled: number;
+    /**
+     * Class Representative
+     */
+    class_representative?: string | null;
 };
 
 /**
