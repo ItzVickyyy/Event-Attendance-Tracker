@@ -1,13 +1,22 @@
 import { useSuspenseQuery } from "@tanstack/react-query"
 import { createFileRoute, Outlet, useRouterState } from "@tanstack/react-router"
-import { Search } from "lucide-react"
+import { Search, X } from "lucide-react"
 import { Suspense, useState } from "react"
-import { EventsService } from "@/client"
+import { type EventPublic, EventsService } from "@/client"
 import { DataTable } from "@/components/Common/DataTable"
+import { DateRangeField } from "@/components/Common/DateRangeField"
 import { formControlClass } from "@/components/Common/formStyles"
 import AddEvent from "@/components/Events/AddEvent"
 import { eventsColumns, eventsSelection } from "@/components/Events/columns"
 import PendingEvents from "@/components/Pending/PendingEvents"
+import { Button } from "@/components/ui/button"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { useAcademicYear } from "@/context/AcademicYearContext"
 
 function getEventsQueryOptions(academicYearId: string | undefined) {
@@ -65,55 +74,172 @@ export const Route = createFileRoute("/_layout/events")({
   }),
 })
 
-function EventsTableContent({
-  search,
-  onSearchChange,
-}: {
+type EventFilters = {
   search: string
-  onSearchChange: (value: string) => void
+  status: string
+  mode: string
+  startDate: string
+  endDate: string
+}
+
+const noFilters: EventFilters = {
+  search: "",
+  status: "all",
+  mode: "all",
+  startDate: "",
+  endDate: "",
+}
+
+const STATUSES = [
+  { value: "all", label: "All statuses" },
+  { value: "draft", label: "Draft" },
+  { value: "open", label: "Open" },
+  { value: "closed", label: "Closed" },
+] as const
+
+const MODES = [
+  { value: "all", label: "All modes" },
+  { value: "time_in_only", label: "Time-In Only" },
+  { value: "time_in_time_out", label: "Time-In & Time-Out" },
+] as const
+
+const filterLabelClass =
+  "flex min-w-0 flex-col gap-1.5 text-xs font-medium text-muted-foreground"
+const selectTriggerClass = "w-full data-[size=default]:h-11"
+
+function matches(event: EventPublic, f: EventFilters) {
+  if (f.status !== "all" && (event.status ?? "draft") !== f.status) return false
+  if (f.mode !== "all" && event.attendance_mode !== f.mode) return false
+  // Event dates are YYYY-MM-DD text, so plain comparison orders them by day.
+  if (f.startDate && event.event_date < f.startDate) return false
+  if (f.endDate && event.event_date > f.endDate) return false
+  const words = f.search.toLowerCase().split(/\s+/).filter(Boolean)
+  if (words.length === 0) return true
+  const text = `${event.event_name} ${event.description ?? ""}`.toLowerCase()
+  return words.every((word) => text.includes(word))
+}
+
+function EventsTableContent({
+  filters,
+  onChange,
+}: {
+  filters: EventFilters
+  onChange: (next: EventFilters) => void
 }) {
   const { data: eventsResponse } = useSuspenseQuery(
     getEventsQueryOptions(useAcademicYear().activeAcademicYear?.id),
   )
   const events = eventsResponse.data
+  const set = (patch: Partial<EventFilters>) =>
+    onChange({ ...filters, ...patch })
 
-  let filtered = events
-  if (search) {
-    const pattern = search.toLowerCase()
-    filtered = events.filter((e: { event_name: string }) =>
-      e.event_name.toLowerCase().includes(pattern),
-    )
-  }
+  const rangeInvalid = Boolean(
+    filters.startDate && filters.endDate && filters.startDate > filters.endDate,
+  )
+  const hasFilters = JSON.stringify(filters) !== JSON.stringify(noFilters)
+  const filtered = rangeInvalid ? [] : events.filter((e) => matches(e, filters))
 
   return (
     <DataTable
       title="Event list"
       description="Events for the selected academic year."
       filters={
-        <label className="relative block min-w-0 flex-1 sm:max-w-sm">
-          <span className="sr-only">Search events</span>
-          <Search
-            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-            aria-hidden="true"
+        <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-[2fr_repeat(2,minmax(0,1fr))_17.5rem]">
+          <label className={`${filterLabelClass} sm:col-span-2 xl:col-span-1`}>
+            <span>Search</span>
+            <span className="relative block">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <input
+                name="search"
+                type="search"
+                aria-label="Search events"
+                value={filters.search}
+                onChange={(event) => set({ search: event.target.value })}
+                placeholder="Event name or description"
+                className={`${formControlClass} pl-9`}
+              />
+            </span>
+          </label>
+          <label htmlFor="events-status-filter" className={filterLabelClass}>
+            <span>Status</span>
+            <Select
+              value={filters.status}
+              onValueChange={(value) => set({ status: value })}
+            >
+              <SelectTrigger
+                id="events-status-filter"
+                className={selectTriggerClass}
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {STATUSES.map((item) => (
+                  <SelectItem key={item.value} value={item.value}>
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </label>
+          <label htmlFor="events-mode-filter" className={filterLabelClass}>
+            <span>Mode</span>
+            <Select
+              value={filters.mode}
+              onValueChange={(value) => set({ mode: value })}
+            >
+              <SelectTrigger
+                id="events-mode-filter"
+                className={selectTriggerClass}
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {MODES.map((item) => (
+                  <SelectItem key={item.value} value={item.value}>
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </label>
+          <DateRangeField
+            className="sm:col-span-2 xl:col-span-1"
+            label="Event date"
+            fromLabel="Event date from"
+            toLabel="Event date to"
+            from={filters.startDate}
+            to={filters.endDate}
+            onFromChange={(value) => set({ startDate: value })}
+            onToChange={(value) => set({ endDate: value })}
           />
-          <input
-            name="search"
-            type="search"
-            value={search}
-            onChange={(event) => onSearchChange(event.target.value)}
-            placeholder="Search by event name..."
-            className={`${formControlClass} pl-9`}
-          />
-        </label>
+        </div>
       }
       columns={eventsColumns}
       data={filtered}
       selection={eventsSelection}
-      emptyTitle="No events found"
+      emptyTitle={rangeInvalid ? "Check the dates." : "No events found"}
       emptyDescription={
-        search
-          ? "Try a different search term"
-          : "Add a new event to get started"
+        rangeInvalid
+          ? "The start date must be on or before the end date."
+          : hasFilters
+            ? "Try other words or dates, or clear the filters."
+            : "Add a new event to get started"
+      }
+      emptyAction={
+        hasFilters ? (
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11"
+            onClick={() => onChange(noFilters)}
+          >
+            <X aria-hidden="true" />
+            Reset filters
+          </Button>
+        ) : undefined
       }
     />
   )
@@ -123,7 +249,7 @@ function Events() {
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   })
-  const [search, setSearch] = useState("")
+  const [filters, setFilters] = useState<EventFilters>(noFilters)
 
   if (pathname !== "/events" && pathname !== "/events/") {
     return <Outlet />
@@ -140,7 +266,7 @@ function Events() {
         <AddEvent />
       </div>
       <Suspense fallback={<PendingEvents />}>
-        <EventsTableContent search={search} onSearchChange={setSearch} />
+        <EventsTableContent filters={filters} onChange={setFilters} />
       </Suspense>
     </div>
   )
