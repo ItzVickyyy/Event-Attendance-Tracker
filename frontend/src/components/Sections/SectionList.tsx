@@ -26,6 +26,13 @@ import {
   FilterSelect,
   ResetFiltersButton,
 } from "@/components/Common/FilterControls"
+import {
+  ModalSection,
+  modalBody,
+  modalFooter,
+  modalHeader,
+  modalShell,
+} from "@/components/Common/ModalLayout"
 import { RowActions } from "@/components/Common/RowActions"
 import {
   downloadBlob,
@@ -139,6 +146,35 @@ function sectionFilterOptions(sections: any[]) {
       distinct(sections.map((section) => section.year_level)),
     ),
   }
+}
+
+// A labelled field of the section dialog, with a red * (all its fields are required).
+function SectionField({
+  id,
+  label,
+  hint,
+  className,
+  children,
+}: {
+  id: string
+  label: string
+  hint?: string
+  className?: string
+  children: ReactNode
+}) {
+  return (
+    <div className={`grid content-start gap-2 ${className ?? ""}`}>
+      <label htmlFor={id} className="text-sm font-medium">
+        {label}
+        <span className="text-destructive" aria-hidden="true">
+          {" "}
+          *
+        </span>
+      </label>
+      {children}
+      {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
+    </div>
+  )
 }
 
 function escapeHtml(value: unknown) {
@@ -668,116 +704,161 @@ function SectionList({
       />
 
       <Dialog open={sectionDialog} onOpenChange={setSectionDialog}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>
+        <DialogContent className={`${modalShell} sm:max-w-xl sm:p-0`}>
+          <DialogHeader className={modalHeader}>
+            <DialogTitle className="text-xl">
               {editingSection ? "Edit Section" : "Add Section"}
             </DialogTitle>
             <DialogDescription>
-              Course, major, section code, year level, and academic year are
-              stored separately.
+              {editingSection
+                ? "Update the section's course, year level or academic year. Fields marked * are required."
+                : "Create a section for an academic year. Fields marked * are required."}
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <span className="text-sm font-medium">Course</span>
-              <Select
-                value={programId}
-                onValueChange={(value) => {
-                  setProgramId(value)
-                  setMajorId("")
-                }}
+          <form
+            className="flex min-h-0 flex-1 flex-col"
+            onSubmit={(event) => {
+              event.preventDefault()
+              saveSection.mutate()
+            }}
+            noValidate
+          >
+            <div className={`${modalBody} flex flex-col gap-6`}>
+              <ModalSection title="Section details" className="sm:grid-cols-2">
+                <SectionField
+                  id="section-program"
+                  label="Course"
+                  className="sm:col-span-2"
+                >
+                  <Select
+                    value={programId}
+                    onValueChange={(value) => {
+                      setProgramId(value)
+                      setMajorId("")
+                    }}
+                  >
+                    <SelectTrigger
+                      id="section-program"
+                      className="w-full data-[size=default]:h-11"
+                    >
+                      <SelectValue placeholder="Select course" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {programs.map((program: any) => (
+                        <SelectItem key={program.id} value={program.id}>
+                          {program.program_code} · {program.program_name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </SectionField>
+                <SectionField id="section-year" label="Academic Year">
+                  <Select
+                    value={academicYearId}
+                    onValueChange={setAcademicYearId}
+                  >
+                    <SelectTrigger
+                      id="section-year"
+                      className="w-full data-[size=default]:h-11"
+                    >
+                      <SelectValue placeholder="Select academic year" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {years.map((year: any) => (
+                        <SelectItem key={year.id} value={year.id}>
+                          {year.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </SectionField>
+                <SectionField id="section-year-level" label="Year Level">
+                  <Select
+                    value={yearLevel}
+                    onValueChange={(value) => {
+                      setYearLevel(value)
+                      if (value === "1st Year" || value === "2nd Year")
+                        setMajorId("")
+                    }}
+                  >
+                    <SelectTrigger
+                      id="section-year-level"
+                      className="w-full data-[size=default]:h-11"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {["1st Year", "2nd Year", "3rd Year", "4th Year"].map(
+                        (year) => (
+                          <SelectItem key={year} value={year}>
+                            {year}
+                          </SelectItem>
+                        ),
+                      )}
+                    </SelectContent>
+                  </Select>
+                </SectionField>
+                {canChooseMajor && (
+                  <SectionField
+                    id="section-major"
+                    label="Major"
+                    hint="Required for third- and fourth-year sections."
+                    className="sm:col-span-2"
+                  >
+                    <Select value={majorId} onValueChange={setMajorId}>
+                      <SelectTrigger
+                        id="section-major"
+                        className="w-full data-[size=default]:h-11"
+                      >
+                        <SelectValue placeholder="Select major" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {majorOptions.map((major: any) => (
+                          <SelectItem key={major.id} value={major.id}>
+                            {major.code} · {major.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </SectionField>
+                )}
+                <SectionField
+                  id="section-code"
+                  label="Section"
+                  hint="The section code, for example 3A."
+                  className="sm:col-span-2"
+                >
+                  <Input
+                    id="section-code"
+                    value={sectionCode}
+                    onChange={(event) =>
+                      setSectionCode(event.target.value.toUpperCase())
+                    }
+                    placeholder="3A"
+                    maxLength={20}
+                    className="h-11"
+                  />
+                </SectionField>
+              </ModalSection>
+            </div>
+            <DialogFooter className={modalFooter}>
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11"
+                onClick={() => setSectionDialog(false)}
               >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select course" />
-                </SelectTrigger>
-                <SelectContent>
-                  {programs.map((program: any) => (
-                    <SelectItem key={program.id} value={program.id}>
-                      {program.program_code} · {program.program_name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <span className="text-sm font-medium">Academic Year</span>
-              <Select value={academicYearId} onValueChange={setAcademicYearId}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select academic year" />
-                </SelectTrigger>
-                <SelectContent>
-                  {years.map((year: any) => (
-                    <SelectItem key={year.id} value={year.id}>
-                      {year.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <span className="text-sm font-medium">Year Level</span>
-              <Select
-                value={yearLevel}
-                onValueChange={(value) => {
-                  setYearLevel(value)
-                  if (value === "1st Year" || value === "2nd Year")
-                    setMajorId("")
-                }}
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                className="min-h-11"
+                disabled={saveSection.isPending}
               >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {["1st Year", "2nd Year", "3rd Year", "4th Year"].map(
-                    (year) => (
-                      <SelectItem key={year} value={year}>
-                        {year}
-                      </SelectItem>
-                    ),
-                  )}
-                </SelectContent>
-              </Select>
-            </div>
-            {canChooseMajor && (
-              <div className="space-y-2">
-                <span className="text-sm font-medium">Major</span>
-                <Select value={majorId} onValueChange={setMajorId}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select major" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {majorOptions.map((major: any) => (
-                      <SelectItem key={major.id} value={major.id}>
-                        {major.code} · {major.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
-            <div className="space-y-2">
-              <span className="text-sm font-medium">Section</span>
-              <Input
-                value={sectionCode}
-                onChange={(event) =>
-                  setSectionCode(event.target.value.toUpperCase())
-                }
-                placeholder="3A"
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setSectionDialog(false)}>
-              Cancel
-            </Button>
-            <Button
-              onClick={() => saveSection.mutate()}
-              disabled={saveSection.isPending}
-            >
-              {saveSection.isPending ? "Saving…" : "Save section"}
-            </Button>
-          </DialogFooter>
+                {saveSection.isPending ? "Saving…" : "Save section"}
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 

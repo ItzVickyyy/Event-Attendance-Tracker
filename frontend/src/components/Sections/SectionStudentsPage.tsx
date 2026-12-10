@@ -2,12 +2,15 @@ import { useQuery } from "@tanstack/react-query"
 import { Link, useNavigate } from "@tanstack/react-router"
 import type { ColumnDef } from "@tanstack/react-table"
 import {
+  AlertCircle,
   ArrowLeft,
+  CircleCheck,
   Eye,
   Pencil,
   Plus,
   QrCode,
   Trash2,
+  TriangleAlert,
   UsersRound,
 } from "lucide-react"
 import { useEffect, useState } from "react"
@@ -18,17 +21,19 @@ import {
   StudentsService,
 } from "@/client"
 import { DataTable } from "@/components/Common/DataTable"
+import { ErrorState, LoadingState } from "@/components/Common/FeedbackState"
 import {
   FilterSearch,
   FilterSelect,
   ResetFiltersButton,
 } from "@/components/Common/FilterControls"
 import { RowActions } from "@/components/Common/RowActions"
-import { statusTone } from "@/components/Common/statusStyles"
+import { SummaryCard } from "@/components/Common/SummaryCard"
+import { badgeTone, statusTone } from "@/components/Common/statusStyles"
 import { useSectionStudentTools } from "@/components/Sections/SectionStudentTools"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Skeleton } from "@/components/ui/skeleton"
 import { STUDENT_SEARCH_PAGE_SIZE } from "@/lib/studentPagination"
 
 const PAGE_SIZE = STUDENT_SEARCH_PAGE_SIZE
@@ -41,6 +46,26 @@ const STATUS_OPTIONS = [
 
 const statusText = (student: StudentPublic) =>
   student.academic_status ? String(student.academic_status) : "—"
+
+function useSectionCount(
+  sectionId: string,
+  academicStatus?: "regular" | "irregular",
+) {
+  return useQuery({
+    queryKey: ["students", "section", sectionId, "overview", academicStatus],
+    queryFn: async () =>
+      (
+        await StudentsService.readStudents({
+          query: {
+            section_id: sectionId,
+            academic_status: academicStatus,
+            skip: 0,
+            limit: 1,
+          },
+        })
+      ).data.count,
+  })
+}
 
 export function SectionStudentsPage({ sectionId }: { sectionId: string }) {
   const [page, setPage] = useState(0)
@@ -85,6 +110,11 @@ export function SectionStudentsPage({ sectionId }: { sectionId: string }) {
         },
       }),
   })
+
+  // Whole-section figures for the Overview; they ignore the table filters.
+  const totalCount = useSectionCount(sectionId)
+  const regularCount = useSectionCount(sectionId, "regular")
+  const irregularCount = useSectionCount(sectionId, "irregular")
 
   const section = sectionQuery.data?.data
   const program = section
@@ -185,13 +215,26 @@ export function SectionStudentsPage({ sectionId }: { sectionId: string }) {
     },
   ]
 
+  const backLink = (
+    <div>
+      <Button variant="ghost" size="sm" className="-ml-2" asChild>
+        <Link to="/sections/$sectionId" params={{ sectionId }}>
+          <ArrowLeft />
+          Section Details
+        </Link>
+      </Button>
+    </div>
+  )
+
   if (sectionQuery.isLoading) {
     return (
-      <Card>
-        <CardContent className="py-12 text-center text-sm text-muted-foreground">
-          Loading section…
-        </CardContent>
-      </Card>
+      <div className="flex flex-col gap-6">
+        {backLink}
+        <div className="rounded-xl border bg-card p-6 shadow-sm">
+          <Skeleton className="h-8 w-48 max-w-full" aria-hidden="true" />
+          <p className="mt-4 text-sm text-muted-foreground">Loading section…</p>
+        </div>
+      </div>
     )
   }
 
@@ -200,98 +243,138 @@ export function SectionStudentsPage({ sectionId }: { sectionId: string }) {
       sectionQuery.error instanceof Error &&
       /404|not found/i.test(sectionQuery.error.message)
     return (
-      <Card>
-        <CardContent className="py-12 text-center">
-          <p className="font-medium">
+      <div className="flex flex-col gap-6">
+        <div>
+          <Button variant="ghost" size="sm" className="-ml-2" asChild>
+            <Link to="/sections">
+              <ArrowLeft />
+              Classes
+            </Link>
+          </Button>
+        </div>
+        <div className="flex flex-col items-center gap-2 rounded-xl border bg-card p-8 text-center shadow-sm">
+          <div className="rounded-full bg-destructive/10 p-3">
+            <AlertCircle
+              className="size-6 text-destructive"
+              aria-hidden="true"
+            />
+          </div>
+          <p className="mt-1 text-base font-medium">
             {sectionNotFound
               ? "Section not found."
               : "Unable to load section details."}
           </p>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             {sectionNotFound
               ? "The requested academic section could not be found."
               : "Check your connection and try again."}
           </p>
-          <div className="mt-4 flex justify-center gap-2">
+          <div className="mt-3 flex flex-wrap justify-center gap-2">
             {!sectionNotFound && (
               <Button
-                variant="default"
+                className="min-h-11"
                 onClick={() => void sectionQuery.refetch()}
               >
                 Retry loading section
               </Button>
             )}
-            <Button variant="outline" asChild>
+            <Button variant="outline" className="min-h-11" asChild>
               <Link to="/sections">
                 <ArrowLeft />
                 Back to sections
               </Link>
             </Button>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </div>
     )
   }
 
   return (
-    <div className="space-y-6">
-      <header className="space-y-3">
-        <Button variant="ghost" size="sm" asChild>
-          <Link to="/sections/$sectionId" params={{ sectionId }}>
-            <ArrowLeft />
-            Section Details
-          </Link>
-        </Button>
-        <div>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p className="text-sm text-muted-foreground">Students</p>
-              <h1 className="text-2xl font-semibold tracking-tight">
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-2">
+        {backLink}
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 flex-col gap-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-3">
+              <h1 className="break-words text-2xl font-bold tracking-tight sm:text-3xl">
                 {section.section_name}
               </h1>
+              <Badge variant="outline" className={badgeTone.blue}>
+                {section.year_level}
+              </Badge>
+              <Badge variant="outline">{section.academic_year}</Badge>
             </div>
-            <Button
-              variant="cta"
-              size="cta"
-              onClick={() => tools.setAddStudentOpen(true)}
-            >
-              <Plus />
-              Add Student
-            </Button>
+            <p className="text-sm text-muted-foreground">
+              {programsQuery.isLoading ? (
+                "Loading program details…"
+              ) : programsQuery.isError ? (
+                <span className="inline-flex flex-wrap items-center gap-2">
+                  Program details unavailable.
+                  <Button
+                    variant="link"
+                    size="sm"
+                    className="h-auto p-0"
+                    onClick={() => void programsQuery.refetch()}
+                  >
+                    Retry program details
+                  </Button>
+                </span>
+              ) : program ? (
+                `${program.program_code} · ${program.program_name}`
+              ) : (
+                "Program unavailable"
+              )}
+            </p>
           </div>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {programsQuery.isLoading ? (
-              "Loading program details…"
-            ) : programsQuery.isError ? (
-              <span className="inline-flex flex-wrap items-center gap-2">
-                Program details unavailable.
-                <Button
-                  variant="link"
-                  size="sm"
-                  className="h-auto p-0"
-                  onClick={() => void programsQuery.refetch()}
-                >
-                  Retry program details
-                </Button>
-              </span>
-            ) : program ? (
-              `${program.program_code} · ${program.program_name}`
-            ) : (
-              "Program unavailable"
-            )}{" "}
-            · {section.academic_year}
-          </p>
+          <Button
+            variant="cta"
+            size="cta"
+            className="sm:shrink-0"
+            onClick={() => tools.setAddStudentOpen(true)}
+          >
+            <Plus />
+            Add Student
+          </Button>
         </div>
-      </header>
+      </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <UsersRound className="size-4" />
-            Students in this section
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
+      <section
+        aria-label="Overview"
+        className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3"
+      >
+        <div className="col-span-2 lg:col-span-1">
+          <SummaryCard
+            title="Students"
+            value={totalCount.data}
+            loading={totalCount.isLoading}
+            description="Students enrolled in this section"
+            icon={UsersRound}
+          />
+        </div>
+        <SummaryCard
+          title="Regular"
+          value={regularCount.data}
+          loading={regularCount.isLoading}
+          description="Students with a regular load"
+          icon={CircleCheck}
+        />
+        <SummaryCard
+          title="Irregular"
+          value={irregularCount.data}
+          loading={irregularCount.isLoading}
+          description="Students with an irregular load"
+          icon={TriangleAlert}
+        />
+      </section>
+
+      <DataTable
+        columns={columns}
+        data={students}
+        title="Students in this section"
+        description="Search, tick rows to export, or open a student."
+        icon={UsersRound}
+        filters={
           <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-[2fr_1fr]">
             <FilterSearch
               className="sm:col-span-2 xl:col-span-1"
@@ -314,63 +397,51 @@ export function SectionStudentsPage({ sectionId }: { sectionId: string }) {
               options={STATUS_OPTIONS}
             />
           </div>
-          {studentsQuery.isLoading ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">
-              Loading students…
-            </p>
+        }
+        state={
+          studentsQuery.isLoading ? (
+            <LoadingState title="Loading students…" lines={5} />
           ) : studentsQuery.isError ? (
-            <div className="py-8 text-center">
-              <p className="font-medium">Unable to load students.</p>
-              <Button
-                className="mt-3"
-                variant="outline"
-                size="sm"
-                onClick={() => studentsQuery.refetch()}
-              >
-                Retry
-              </Button>
-            </div>
-          ) : (
-            <DataTable
-              columns={columns}
-              data={students}
-              emptyTitle="No students found"
-              emptyDescription="Try a different filter."
-              emptyAction={
-                hasFilters ? (
-                  <ResetFiltersButton
-                    onClick={() => {
-                      setSearch("")
-                      setDebouncedSearch("")
-                      setStatus("all")
-                      setPage(0)
-                    }}
-                  />
-                ) : undefined
-              }
-              manual={{
-                total: count,
-                pageIndex: page,
-                pageSize: PAGE_SIZE,
-                onPageChange: setPage,
-              }}
-              selection={{
-                getRowId: (row) => row.id,
-                getRowLabel: (row) => row.person_name ?? row.student_number,
-                csvName: `${section.section_name}-students`,
-                csvRows: (rows) => [
-                  ["Student number", "Name", "Status"],
-                  ...rows.map((row) => [
-                    row.student_number,
-                    row.person_name ?? "Unknown",
-                    statusText(row),
-                  ]),
-                ],
+            <ErrorState
+              title="Unable to load students."
+              onRetry={() => void studentsQuery.refetch()}
+            />
+          ) : undefined
+        }
+        emptyTitle="No students found"
+        emptyDescription="Try a different filter."
+        emptyAction={
+          hasFilters ? (
+            <ResetFiltersButton
+              onClick={() => {
+                setSearch("")
+                setDebouncedSearch("")
+                setStatus("all")
+                setPage(0)
               }}
             />
-          )}
-        </CardContent>
-      </Card>
+          ) : undefined
+        }
+        manual={{
+          total: count,
+          pageIndex: page,
+          pageSize: PAGE_SIZE,
+          onPageChange: setPage,
+        }}
+        selection={{
+          getRowId: (row) => row.id,
+          getRowLabel: (row) => row.person_name ?? row.student_number,
+          csvName: `${section.section_name}-students`,
+          csvRows: (rows) => [
+            ["Student number", "Name", "Status"],
+            ...rows.map((row) => [
+              row.student_number,
+              row.person_name ?? "Unknown",
+              statusText(row),
+            ]),
+          ],
+        }}
+      />
       {tools.dialogs}
     </div>
   )
