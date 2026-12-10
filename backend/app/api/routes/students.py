@@ -3,11 +3,12 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import text
-from sqlmodel import col, func, select
+from sqlmodel import col, func, or_, select
 
 from app.api.deps import CurrentUser, SessionDep, class_rep_assignment, require_admin
 from app.models import (
     AcademicSection,
+    AcademicStatus,
     Attendee,
     Person,
     Student,
@@ -81,7 +82,11 @@ def read_students(
     skip: int = 0,
     limit: int = 100,
     search: str | None = None,
+    academic_status: AcademicStatus | None = None,
 ) -> Any:
+    """Students, by student number. `search` takes words: each must match the
+    student number or a part of the name, so "Casey Learner" finds Casey R. Learner.
+    """
     if not _current_user.is_superuser and _current_user.role not in (
         UserRole.super_admin,
         UserRole.admin,
@@ -135,20 +140,26 @@ def read_students(
         count_statement = count_statement.where(col(Student.person_id) == person_id)
         statement = statement.where(col(Student.person_id) == person_id)
 
-    if search:
-        pattern = f"%{search}%"
-        count_statement = count_statement.join(Person, isouter=True).where(
-            col(Student.student_number).ilike(pattern)
-            | col(Person.first_name).ilike(pattern)
-            | col(Person.middle_name).ilike(pattern)
-            | col(Person.last_name).ilike(pattern)
+    if academic_status:
+        count_statement = count_statement.where(
+            col(Student.academic_status) == academic_status
         )
-        statement = statement.where(
-            col(Student.student_number).ilike(pattern)
-            | col(Person.first_name).ilike(pattern)
-            | col(Person.middle_name).ilike(pattern)
-            | col(Person.last_name).ilike(pattern)
+        statement = statement.where(col(Student.academic_status) == academic_status)
+
+    words = (search or "").split()
+    if words:
+        count_statement = count_statement.join(Person, isouter=True)
+    for word in words:
+        escaped = word.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        pattern = f"%{escaped}%"
+        word_matches = or_(
+            col(Student.student_number).ilike(pattern, escape="\\"),
+            col(Person.first_name).ilike(pattern, escape="\\"),
+            col(Person.middle_name).ilike(pattern, escape="\\"),
+            col(Person.last_name).ilike(pattern, escape="\\"),
         )
+        count_statement = count_statement.where(word_matches)
+        statement = statement.where(word_matches)
 
     count = session.exec(count_statement).one()
     statement = (

@@ -5209,6 +5209,10 @@ export type studentsReadStudentsData = {
          * Search
          */
         search?: string | null;
+        /**
+         * Academic Status
+         */
+        academic_status?: AcademicStatus | null;
     };
     url: '/api/v1/students/';
 };

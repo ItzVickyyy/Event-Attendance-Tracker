@@ -10,14 +10,24 @@ import {
   StudentsService,
 } from "@/client"
 import { DataTable } from "@/components/Common/DataTable"
+import {
+  FilterSearch,
+  FilterSelect,
+  ResetFiltersButton,
+} from "@/components/Common/FilterControls"
 import { statusTone } from "@/components/Common/statusStyles"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
 import { STUDENT_SEARCH_PAGE_SIZE } from "@/lib/studentPagination"
 
 const PAGE_SIZE = STUDENT_SEARCH_PAGE_SIZE
+
+const STATUS_OPTIONS = [
+  { value: "all", label: "All statuses" },
+  { value: "regular", label: "Regular" },
+  { value: "irregular", label: "Irregular" },
+] as const
 
 const statusText = (student: StudentPublic) =>
   student.academic_status ? String(student.academic_status) : "—"
@@ -26,6 +36,8 @@ export function SectionStudentsPage({ sectionId }: { sectionId: string }) {
   const [page, setPage] = useState(0)
   const [search, setSearch] = useState("")
   const [debouncedSearch, setDebouncedSearch] = useState("")
+  const [status, setStatus] = useState("all")
+  const hasFilters = search.trim() !== "" || status !== "all"
 
   useEffect(() => {
     const timeout = window.setTimeout(() => {
@@ -50,12 +62,14 @@ export function SectionStudentsPage({ sectionId }: { sectionId: string }) {
       }),
   })
   const studentsQuery = useQuery({
-    queryKey: ["students", "section", sectionId, debouncedSearch, page],
+    queryKey: ["students", "section", sectionId, debouncedSearch, status, page],
     queryFn: () =>
       StudentsService.readStudents({
         query: {
           section_id: sectionId,
           search: debouncedSearch || undefined,
+          academic_status:
+            status === "all" ? undefined : (status as "regular" | "irregular"),
           skip: page * PAGE_SIZE,
           limit: PAGE_SIZE,
         },
@@ -211,15 +225,28 @@ export function SectionStudentsPage({ sectionId }: { sectionId: string }) {
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <Input
-            value={search}
-            onChange={(event) => {
-              setSearch(event.target.value)
-              setPage(0)
-            }}
-            placeholder="Search this section by student number or full name"
-            aria-label="Filter students in section"
-          />
+          <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-[2fr_1fr]">
+            <FilterSearch
+              className="sm:col-span-2 xl:col-span-1"
+              ariaLabel="Filter students in section"
+              value={search}
+              onChange={(value) => {
+                setSearch(value)
+                setPage(0)
+              }}
+              placeholder="Search this section by student number or full name"
+            />
+            <FilterSelect
+              id="section-students-status-filter"
+              label="Status"
+              value={status}
+              onChange={(value) => {
+                setStatus(value)
+                setPage(0)
+              }}
+              options={STATUS_OPTIONS}
+            />
+          </div>
           {studentsQuery.isLoading ? (
             <p className="py-8 text-center text-sm text-muted-foreground">
               Loading students…
@@ -242,6 +269,18 @@ export function SectionStudentsPage({ sectionId }: { sectionId: string }) {
               data={students}
               emptyTitle="No students found"
               emptyDescription="Try a different filter."
+              emptyAction={
+                hasFilters ? (
+                  <ResetFiltersButton
+                    onClick={() => {
+                      setSearch("")
+                      setDebouncedSearch("")
+                      setStatus("all")
+                      setPage(0)
+                    }}
+                  />
+                ) : undefined
+              }
               manual={{
                 total: count,
                 pageIndex: page,

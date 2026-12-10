@@ -23,6 +23,11 @@ import {
   StudentsService,
 } from "@/client"
 import { DataTable } from "@/components/Common/DataTable"
+import {
+  FilterSearch,
+  FilterSelect,
+  ResetFiltersButton,
+} from "@/components/Common/FilterControls"
 import { RowActions } from "@/components/Common/RowActions"
 import { StudentQrCode, saveQrPng } from "@/components/Common/StudentQrCode"
 import { statusTone } from "@/components/Common/statusStyles"
@@ -58,6 +63,80 @@ import {
 import { useAcademicYear } from "@/context/AcademicYearContext"
 import { sectionStudentMutationQueryKeys } from "@/lib/academicRegistryQueryKeys"
 import { errorMessage } from "@/lib/errorMessage"
+
+type SectionFilters = {
+  search: string
+  program: string
+  major: string
+  yearLevel: string
+}
+
+const noSectionFilters: SectionFilters = {
+  search: "",
+  program: "all",
+  major: "all",
+  yearLevel: "all",
+}
+
+// Sections that have no major are picked with this value.
+const NO_MAJOR = "none"
+
+function sectionMatches(section: any, f: SectionFilters) {
+  if (f.program !== "all" && section.program_code !== f.program) return false
+  if (f.yearLevel !== "all" && section.year_level !== f.yearLevel) return false
+  if (f.major === NO_MAJOR && section.major_code) return false
+  if (
+    f.major !== "all" &&
+    f.major !== NO_MAJOR &&
+    section.major_code !== f.major
+  )
+    return false
+  const words = f.search.toLowerCase().split(/\s+/).filter(Boolean)
+  if (words.length === 0) return true
+  const text = [
+    section.program_code,
+    section.program_name,
+    section.major_code,
+    section.major_name,
+    section.section_code,
+    section.section_name,
+    section.year_level,
+  ]
+    .join(" ")
+    .toLowerCase()
+  return words.every((word) => text.includes(word))
+}
+
+function sectionFilterOptions(sections: any[]) {
+  const collator = new Intl.Collator(undefined, { numeric: true })
+  const distinct = (values: (string | null | undefined)[]) =>
+    [...new Set(values.filter((v): v is string => Boolean(v)))].sort(
+      collator.compare,
+    )
+  const pick = (all: string, values: string[]) => [
+    { value: "all", label: all },
+    ...values.map((value) => ({ value, label: value })),
+  ]
+  return {
+    programs: pick(
+      "All courses",
+      distinct(sections.map((section) => section.program_code)),
+    ),
+    majors: [
+      ...pick(
+        "All majors",
+        distinct(sections.map((section) => section.major_code)),
+      ),
+      ...(sections.some((section) => !section.major_code)
+        ? [{ value: NO_MAJOR, label: "No major" }]
+        : []),
+    ],
+    yearLevels: pick(
+      "All year levels",
+      distinct(sections.map((section) => section.year_level)),
+    ),
+  }
+}
 
 function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob)
@@ -96,6 +175,8 @@ function SectionList() {
   const [majorId, setMajorId] = useState("")
   const [studentForm, setStudentForm] = useState<Record<string, string>>({})
   const [studentSearch, setStudentSearch] = useState("")
+  const [sectionFilters, setSectionFilters] =
+    useState<SectionFilters>(noSectionFilters)
   const [addStudentOpen, setAddStudentOpen] = useState(false)
   const [addStudentSectionOpen, setAddStudentSectionOpen] = useState(false)
   const [addStudentSectionId, setAddStudentSectionId] = useState("")
@@ -185,7 +266,12 @@ function SectionList() {
   const programs = programsQuery.data?.data.data ?? []
   const years = yearsQuery.data?.data ?? []
   const sections = sectionsQuery.data?.data ?? []
-  const filteredSections = sections
+  const filteredSections = sections.filter((section: any) =>
+    sectionMatches(section, sectionFilters),
+  )
+  const sectionOptions = sectionFilterOptions(sections)
+  const hasSectionFilters =
+    JSON.stringify(sectionFilters) !== JSON.stringify(noSectionFilters)
 
   const selectedProgram = programs.find(
     (program: any) => program.id === programId,
@@ -676,8 +762,61 @@ function SectionList() {
         <DataTable
           columns={sectionColumns}
           data={filteredSections}
-          emptyTitle="No sections found"
-          emptyDescription="Add a section to see it here."
+          filters={
+            <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-[2fr_repeat(3,minmax(0,1fr))]">
+              <FilterSearch
+                className="sm:col-span-2 xl:col-span-1"
+                ariaLabel="Search sections"
+                value={sectionFilters.search}
+                onChange={(search) =>
+                  setSectionFilters({ ...sectionFilters, search })
+                }
+                placeholder="Course, major or section"
+              />
+              <FilterSelect
+                id="sections-program-filter"
+                label="Course"
+                value={sectionFilters.program}
+                onChange={(program) =>
+                  setSectionFilters({ ...sectionFilters, program })
+                }
+                options={sectionOptions.programs}
+              />
+              <FilterSelect
+                id="sections-major-filter"
+                label="Major"
+                value={sectionFilters.major}
+                onChange={(major) =>
+                  setSectionFilters({ ...sectionFilters, major })
+                }
+                options={sectionOptions.majors}
+              />
+              <FilterSelect
+                id="sections-year-level-filter"
+                label="Year level"
+                value={sectionFilters.yearLevel}
+                onChange={(yearLevel) =>
+                  setSectionFilters({ ...sectionFilters, yearLevel })
+                }
+                options={sectionOptions.yearLevels}
+              />
+            </div>
+          }
+          emptyTitle={
+            hasSectionFilters ? "No sections match." : "No sections found"
+          }
+          emptyDescription={
+            hasSectionFilters
+              ? "Try other words, or clear the filters."
+              : "Add a section to see it here."
+          }
+          emptyAction={
+            hasSectionFilters ? (
+              <ResetFiltersButton
+                onClick={() => setSectionFilters(noSectionFilters)}
+              />
+            ) : undefined
+          }
           selection={{
             getRowId: (row: any) => row.id,
             getRowLabel: (row: any) =>

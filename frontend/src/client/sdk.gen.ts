@@ -1101,6 +1101,9 @@ export class PeopleService {
 export class StudentsService {
     /**
      * Read Students
+     *
+     * Students, by student number. `search` takes words: each must match the
+     * student number or a part of the name, so "Casey Learner" finds Casey R. Learner.
      */
     public static readStudents<ThrowOnError extends boolean = true>(options?: Options<studentsReadStudentsData, ThrowOnError>) {
         return (options?.client ?? client).get<studentsReadStudentsResponses, studentsReadStudentsErrors, ThrowOnError>({

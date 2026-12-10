@@ -2,9 +2,13 @@ import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { useEffect, useRef, useState } from "react"
 import { AcademicRegistryService, StudentsService } from "@/client"
+import {
+  FilterSearch,
+  FilterSelect,
+  ResetFiltersButton,
+} from "@/components/Common/FilterControls"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
 import {
   Table,
   TableBody,
@@ -13,30 +17,50 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { useAcademicYear } from "@/context/AcademicYearContext"
 import { STUDENT_SEARCH_PAGE_SIZE } from "@/lib/studentPagination"
 
 const PAGE_SIZE = STUDENT_SEARCH_PAGE_SIZE
 const SEARCH_STATE_KEY = "section-students-global-search"
 
-function readSavedSearchState(): {
+const STATUS_OPTIONS = [
+  { value: "all", label: "All statuses" },
+  { value: "regular", label: "Regular" },
+  { value: "irregular", label: "Irregular" },
+] as const
+
+type SavedSearchState = {
   search: string
   submitted: string
   page: number
-} {
-  if (typeof window === "undefined") {
-    return { search: "", submitted: "", page: 0 }
-  }
+  sectionId: string
+  status: string
+}
+
+const emptySearchState: SavedSearchState = {
+  search: "",
+  submitted: "",
+  page: 0,
+  sectionId: "all",
+  status: "all",
+}
+
+function readSavedSearchState(): SavedSearchState {
+  if (typeof window === "undefined") return emptySearchState
   try {
     const saved = sessionStorage.getItem(SEARCH_STATE_KEY)
-    if (!saved) return { search: "", submitted: "", page: 0 }
+    if (!saved) return emptySearchState
     const parsed = JSON.parse(saved)
     return {
       search: typeof parsed.search === "string" ? parsed.search : "",
       submitted: typeof parsed.submitted === "string" ? parsed.submitted : "",
       page: Number.isInteger(parsed.page) && parsed.page >= 0 ? parsed.page : 0,
+      sectionId:
+        typeof parsed.sectionId === "string" ? parsed.sectionId : "all",
+      status: typeof parsed.status === "string" ? parsed.status : "all",
     }
   } catch {
-    return { search: "", submitted: "", page: 0 }
+    return emptySearchState
   }
 }
 
@@ -45,6 +69,9 @@ export function StudentSearch() {
   const [search, setSearch] = useState(initialState.search)
   const [submitted, setSubmitted] = useState(initialState.submitted)
   const [page, setPage] = useState(initialState.page)
+  const [sectionId, setSectionId] = useState(initialState.sectionId)
+  const [status, setStatus] = useState(initialState.status)
+  const { activeAcademicYear } = useAcademicYear()
   const lastSubmittedRef = useRef(initialState.submitted)
 
   useEffect(() => {
@@ -62,22 +89,43 @@ export function StudentSearch() {
   useEffect(() => {
     sessionStorage.setItem(
       SEARCH_STATE_KEY,
-      JSON.stringify({ search, submitted, page }),
+      JSON.stringify({ search, submitted, page, sectionId, status }),
     )
-  }, [search, submitted, page])
+  }, [search, submitted, page, sectionId, status])
+
+  // Results show as soon as there is a word or a filter to look for.
+  const looking =
+    submitted.length > 0 || sectionId !== "all" || status !== "all"
+  const hasFilters =
+    search.trim() !== "" || sectionId !== "all" || status !== "all"
+  const resetFilters = () => {
+    setSearch("")
+    setSubmitted("")
+    lastSubmittedRef.current = ""
+    setSectionId("all")
+    setStatus("all")
+    setPage(0)
+  }
 
   const query = useQuery({
-    queryKey: ["students", "global-search", submitted, page],
+    queryKey: ["students", "global-search", submitted, sectionId, status, page],
     queryFn: () =>
       StudentsService.readStudents({
-        query: { search: submitted, skip: page * PAGE_SIZE, limit: PAGE_SIZE },
+        query: {
+          search: submitted || undefined,
+          section_id: sectionId === "all" ? undefined : sectionId,
+          academic_status:
+            status === "all" ? undefined : (status as "regular" | "irregular"),
+          skip: page * PAGE_SIZE,
+          limit: PAGE_SIZE,
+        },
       }),
-    enabled: submitted.trim().length > 0,
+    enabled: looking,
   })
+  // Loaded at once: the Section filter needs the list before anything is typed.
   const sectionsQuery = useQuery({
     queryKey: ["academicRegistrySections", "student-search"],
     queryFn: () => AcademicRegistryService.registryReadSections(),
-    enabled: submitted.trim().length > 0,
   })
 
   const students = query.data?.data.data ?? []
@@ -105,15 +153,56 @@ export function StudentSearch() {
     }),
   )
 
+  // The Section filter offers the selected academic year's sections.
+  const sectionOptions = [
+    { value: "all", label: "All sections" },
+    ...sections
+      .filter(
+        (section) =>
+          !activeAcademicYear ||
+          section.academic_year_id === activeAcademicYear.id,
+      )
+      .map((section) => ({
+        value: section.id,
+        label: sectionNames.get(section.id) ?? section.section_name,
+      }))
+      .sort((a, b) =>
+        a.label.localeCompare(b.label, undefined, { numeric: true }),
+      ),
+  ]
+
   return (
     <Card>
       <CardContent className="space-y-4">
-        <Input
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search by student number or full name"
-          aria-label="Search students"
-        />
+        <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-[2fr_repeat(2,minmax(0,1fr))]">
+          <FilterSearch
+            className="sm:col-span-2 xl:col-span-1"
+            ariaLabel="Search students"
+            value={search}
+            onChange={setSearch}
+            placeholder="Search by student number or full name"
+          />
+          <FilterSelect
+            id="student-search-section-filter"
+            label="Section"
+            value={sectionId}
+            onChange={(value) => {
+              setSectionId(value)
+              setPage(0)
+            }}
+            options={sectionOptions}
+          />
+          <FilterSelect
+            id="student-search-status-filter"
+            label="Status"
+            value={status}
+            onChange={(value) => {
+              setStatus(value)
+              setPage(0)
+            }}
+            options={STATUS_OPTIONS}
+          />
+        </div>
         {query.isLoading && (
           <p className="text-sm text-muted-foreground">Searching…</p>
         )}
@@ -127,11 +216,16 @@ export function StudentSearch() {
         )}
         {!query.isLoading &&
           !query.isError &&
-          submitted &&
+          looking &&
           students.length === 0 && (
-            <p className="text-sm text-muted-foreground">
-              No students match your search.
-            </p>
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="text-sm text-muted-foreground">
+                No students match your search.
+              </p>
+              {hasFilters ? (
+                <ResetFiltersButton onClick={resetFilters} />
+              ) : null}
+            </div>
           )}
         {students.length > 0 && (
           <Table>
