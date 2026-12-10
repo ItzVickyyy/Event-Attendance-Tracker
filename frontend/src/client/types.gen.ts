@@ -2702,6 +2702,10 @@ export type StudentPublic = {
      */
     person_name?: string | null;
     /**
+     * Email
+     */
+    email?: string | null;
+    /**
      * Attendee Id
      */
     attendee_id?: string | null;

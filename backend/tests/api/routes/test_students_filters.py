@@ -85,3 +85,20 @@ def test_students_filter_by_status_and_words(
         params={"search": f"{tag} casey", "academic_status": "regular"},
     ).json()
     assert counted["count"] == 1
+
+
+def test_students_list_carries_the_email(
+    client: TestClient, superuser_token_headers: dict[str, str]
+) -> None:
+    headers = superuser_token_headers
+    number = f"EML-{random_lower_string()[:8].upper()}"
+    _add_student(
+        client, headers, first="Morgan", last="Mail", status="regular", number=number
+    )
+    response = client.get(
+        _api("/students/"), headers=headers, params={"search": number}
+    )
+    assert response.status_code == 200
+    rows = response.json()["data"]
+    assert len(rows) == 1
+    assert "@" in rows[0]["email"]

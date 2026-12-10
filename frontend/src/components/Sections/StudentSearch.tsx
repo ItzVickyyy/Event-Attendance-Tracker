@@ -145,6 +145,12 @@ export function StudentSearch({
     }),
   )
 
+  const yearLevels = new Map(
+    sections.map((section) => [section.id, section.year_level]),
+  )
+  const yearLevelOf = (student: StudentRow) =>
+    (student.section_id ? yearLevels.get(student.section_id) : undefined) ?? ""
+
   // The Section filter offers the selected academic year's sections.
   const sectionOptions = [
     { value: "all", label: "All sections" },
@@ -193,20 +199,14 @@ export function StudentSearch({
       ),
     },
     {
-      id: "status",
-      header: "Status",
-      cell: ({ row }) => {
-        const value = row.original.academic_status
-          ? String(row.original.academic_status)
-          : ""
-        return value ? (
-          <Badge variant="outline" className={statusTone(value)}>
-            {value.charAt(0).toUpperCase() + value.slice(1)}
-          </Badge>
-        ) : (
-          "—"
-        )
-      },
+      id: "email",
+      header: "Email",
+      cell: ({ row }) => row.original.email || "—",
+    },
+    {
+      id: "year_level",
+      header: "Year Level",
+      cell: ({ row }) => yearLevelOf(row.original) || "—",
     },
     {
       id: "section",
@@ -226,6 +226,22 @@ export function StudentSearch({
         ) : (
           "—"
         ),
+    },
+    {
+      id: "status",
+      header: "Status",
+      cell: ({ row }) => {
+        const value = row.original.academic_status
+          ? String(row.original.academic_status)
+          : ""
+        return value ? (
+          <Badge variant="outline" className={statusTone(value)}>
+            {value.charAt(0).toUpperCase() + value.slice(1)}
+          </Badge>
+        ) : (
+          "—"
+        )
+      },
     },
     {
       id: "actions",
@@ -268,14 +284,23 @@ export function StudentSearch({
         getRowLabel: (student) => student.person_name ?? student.student_number,
         csvName: "students",
         csvRows: (rows) => [
-          ["Student number", "Name", "Status", "Section"],
+          [
+            "Student number",
+            "Name",
+            "Email",
+            "Year level",
+            "Section",
+            "Status",
+          ],
           ...rows.map((student) => [
             student.student_number,
             student.person_name ?? "Unknown",
-            student.academic_status ? String(student.academic_status) : "—",
+            student.email ?? "",
+            yearLevelOf(student),
             student.section_id
               ? (sectionNames.get(student.section_id) ?? "")
               : "",
+            student.academic_status ? String(student.academic_status) : "—",
           ]),
         ],
       }}

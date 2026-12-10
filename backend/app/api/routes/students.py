@@ -179,6 +179,7 @@ def read_students(
                     )
                     if part and part.strip()
                 ),
+                email=person.email,
                 attendee_id=attendee.id if attendee else None,
             )
             for student, person, attendee in rows

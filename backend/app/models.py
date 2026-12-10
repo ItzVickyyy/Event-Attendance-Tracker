@@ -708,6 +708,7 @@ class StudentPublic(StudentBase):
     created_at: datetime | None = None
     updated_at: datetime | None = None
     person_name: str | None = None
+    email: str | None = None
     attendee_id: uuid.UUID | None = None
 
 
