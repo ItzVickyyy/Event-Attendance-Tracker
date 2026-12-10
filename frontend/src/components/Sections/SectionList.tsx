@@ -65,14 +65,12 @@ import { sectionStudentMutationQueryKeys } from "@/lib/academicRegistryQueryKeys
 import { errorMessage } from "@/lib/errorMessage"
 
 type SectionFilters = {
-  search: string
   program: string
   major: string
   yearLevel: string
 }
 
 const noSectionFilters: SectionFilters = {
-  search: "",
   program: "all",
   major: "all",
   yearLevel: "all",
@@ -81,7 +79,12 @@ const noSectionFilters: SectionFilters = {
 // Sections that have no major are picked with this value.
 const NO_MAJOR = "none"
 
-function sectionMatches(section: any, f: SectionFilters) {
+function sectionMatches(
+  section: any,
+  f: SectionFilters,
+  search: string,
+  studentSectionIds: Set<string>,
+) {
   if (f.program !== "all" && section.program_code !== f.program) return false
   if (f.yearLevel !== "all" && section.year_level !== f.yearLevel) return false
   if (f.major === NO_MAJOR && section.major_code) return false
@@ -91,8 +94,10 @@ function sectionMatches(section: any, f: SectionFilters) {
     section.major_code !== f.major
   )
     return false
-  const words = f.search.toLowerCase().split(/\s+/).filter(Boolean)
+  const words = search.toLowerCase().split(/\s+/).filter(Boolean)
   if (words.length === 0) return true
+  // A section also matches when a student found by the search is in it.
+  if (studentSectionIds.has(section.id)) return true
   const text = [
     section.program_code,
     section.program_name,
@@ -157,7 +162,15 @@ function escapeHtml(value: unknown) {
     .replaceAll('"', "&quot;")
 }
 
-function SectionList() {
+function SectionList({
+  search,
+  debouncedSearch,
+  onSearchChange,
+}: {
+  search: string
+  debouncedSearch: string
+  onSearchChange: (value: string) => void
+}) {
   const queryClient = useQueryClient()
   const [sectionDialog, setSectionDialog] = useState(false)
   const [editingSection, setEditingSection] = useState<any>(null)
@@ -297,15 +310,34 @@ function SectionList() {
       ).data,
     enabled: Boolean(printTarget),
   })
+  // Sections of the students the search finds (first 100 matches).
+  const studentMatchesQuery = useQuery({
+    queryKey: ["students", "section-matches", debouncedSearch],
+    queryFn: () =>
+      StudentsService.readStudents({
+        query: { search: debouncedSearch, limit: 100 },
+      }),
+    enabled: debouncedSearch.length > 0,
+  })
   const programs = programsQuery.data?.data.data ?? []
   const years = yearsQuery.data?.data ?? []
   const sections = sectionsQuery.data?.data ?? []
+  const studentSectionIds = new Set(
+    (studentMatchesQuery.data?.data.data ?? [])
+      .map((student) => student.section_id)
+      .filter((id): id is string => Boolean(id)),
+  )
   const filteredSections = sections.filter((section: any) =>
-    sectionMatches(section, sectionFilters),
+    sectionMatches(section, sectionFilters, debouncedSearch, studentSectionIds),
   )
   const sectionOptions = sectionFilterOptions(sections)
   const hasSectionFilters =
+    search.trim() !== "" ||
     JSON.stringify(sectionFilters) !== JSON.stringify(noSectionFilters)
+  const resetSectionFilters = () => {
+    setSectionFilters(noSectionFilters)
+    onSearchChange("")
+  }
 
   const selectedProgram = programs.find(
     (program: any) => program.id === programId,
@@ -801,12 +833,10 @@ function SectionList() {
             <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-[2fr_repeat(3,minmax(0,1fr))]">
               <FilterSearch
                 className="sm:col-span-2 xl:col-span-1"
-                ariaLabel="Search sections"
-                value={sectionFilters.search}
-                onChange={(search) =>
-                  setSectionFilters({ ...sectionFilters, search })
-                }
-                placeholder="Course, major or section"
+                ariaLabel="Search students"
+                value={search}
+                onChange={onSearchChange}
+                placeholder="Student, course, major or section"
               />
               <FilterSelect
                 id="sections-program-filter"
@@ -847,9 +877,7 @@ function SectionList() {
           }
           emptyAction={
             hasSectionFilters ? (
-              <ResetFiltersButton
-                onClick={() => setSectionFilters(noSectionFilters)}
-              />
+              <ResetFiltersButton onClick={resetSectionFilters} />
             ) : undefined
           }
           selection={{

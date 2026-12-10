@@ -3,7 +3,6 @@ import { Link } from "@tanstack/react-router"
 import { useEffect, useRef, useState } from "react"
 import { AcademicRegistryService, StudentsService } from "@/client"
 import {
-  FilterSearch,
   FilterSelect,
   ResetFiltersButton,
 } from "@/components/Common/FilterControls"
@@ -30,16 +29,12 @@ const STATUS_OPTIONS = [
 ] as const
 
 type SavedSearchState = {
-  search: string
-  submitted: string
   page: number
   sectionId: string
   status: string
 }
 
 const emptySearchState: SavedSearchState = {
-  search: "",
-  submitted: "",
   page: 0,
   sectionId: "all",
   status: "all",
@@ -52,8 +47,6 @@ function readSavedSearchState(): SavedSearchState {
     if (!saved) return emptySearchState
     const parsed = JSON.parse(saved)
     return {
-      search: typeof parsed.search === "string" ? parsed.search : "",
-      submitted: typeof parsed.submitted === "string" ? parsed.submitted : "",
       page: Number.isInteger(parsed.page) && parsed.page >= 0 ? parsed.page : 0,
       sectionId:
         typeof parsed.sectionId === "string" ? parsed.sectionId : "all",
@@ -64,55 +57,54 @@ function readSavedSearchState(): SavedSearchState {
   }
 }
 
-export function StudentSearch() {
+// Results for the Students page's one search box (in the sections table),
+// with this card's Section and Status filters.
+export function StudentSearch({
+  search,
+  onSearchChange,
+}: {
+  /** The search text, already trimmed and debounced. */
+  search: string
+  onSearchChange: (value: string) => void
+}) {
   const [initialState] = useState(readSavedSearchState)
-  const [search, setSearch] = useState(initialState.search)
-  const [submitted, setSubmitted] = useState(initialState.submitted)
   const [page, setPage] = useState(initialState.page)
   const [sectionId, setSectionId] = useState(initialState.sectionId)
   const [status, setStatus] = useState(initialState.status)
   const { activeAcademicYear } = useAcademicYear()
-  const lastSubmittedRef = useRef(initialState.submitted)
+  const lastSearchRef = useRef(search)
 
+  // A new search starts at the first page.
   useEffect(() => {
-    const timeout = window.setTimeout(() => {
-      const nextSearch = search.trim()
-      if (nextSearch !== lastSubmittedRef.current) {
-        lastSubmittedRef.current = nextSearch
-        setSubmitted(nextSearch)
-        setPage(0)
-      }
-    }, 250)
-    return () => window.clearTimeout(timeout)
+    if (search !== lastSearchRef.current) {
+      lastSearchRef.current = search
+      setPage(0)
+    }
   }, [search])
 
   useEffect(() => {
     sessionStorage.setItem(
       SEARCH_STATE_KEY,
-      JSON.stringify({ search, submitted, page, sectionId, status }),
+      JSON.stringify({ page, sectionId, status }),
     )
-  }, [search, submitted, page, sectionId, status])
+  }, [page, sectionId, status])
 
   // Results show as soon as there is a word or a filter to look for.
-  const looking =
-    submitted.length > 0 || sectionId !== "all" || status !== "all"
-  const hasFilters =
-    search.trim() !== "" || sectionId !== "all" || status !== "all"
+  const looking = search.length > 0 || sectionId !== "all" || status !== "all"
+  const hasFilters = looking
   const resetFilters = () => {
-    setSearch("")
-    setSubmitted("")
-    lastSubmittedRef.current = ""
+    onSearchChange("")
     setSectionId("all")
     setStatus("all")
     setPage(0)
   }
 
   const query = useQuery({
-    queryKey: ["students", "global-search", submitted, sectionId, status, page],
+    queryKey: ["students", "global-search", search, sectionId, status, page],
     queryFn: () =>
       StudentsService.readStudents({
         query: {
-          search: submitted || undefined,
+          search: search || undefined,
           section_id: sectionId === "all" ? undefined : sectionId,
           academic_status:
             status === "all" ? undefined : (status as "regular" | "irregular"),
@@ -174,14 +166,7 @@ export function StudentSearch() {
   return (
     <Card>
       <CardContent className="space-y-4">
-        <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-[2fr_repeat(2,minmax(0,1fr))]">
-          <FilterSearch
-            className="sm:col-span-2 xl:col-span-1"
-            ariaLabel="Search students"
-            value={search}
-            onChange={setSearch}
-            placeholder="Search by student number or full name"
-          />
+        <div className="grid min-w-0 gap-3 sm:grid-cols-2">
           <FilterSelect
             id="student-search-section-filter"
             label="Section"
@@ -203,6 +188,12 @@ export function StudentSearch() {
             options={STATUS_OPTIONS}
           />
         </div>
+        {!looking && (
+          <p className="text-sm text-muted-foreground">
+            Type a student number or name in Search, or pick a Section or
+            Status, to list students.
+          </p>
+        )}
         {query.isLoading && (
           <p className="text-sm text-muted-foreground">Searching…</p>
         )}
