@@ -403,9 +403,6 @@ export function SectionStudentsPage({ sectionId }: { sectionId: string }) {
       <DataTable
         columns={columns}
         data={students}
-        title="Students in this section"
-        description="Search, tick rows to export, or open a student."
-        icon={UsersRound}
         filters={
           <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-[2fr_1fr]">
             <FilterSearch
