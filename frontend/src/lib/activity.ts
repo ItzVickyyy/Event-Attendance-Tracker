@@ -29,10 +29,14 @@ const VERBS: Record<string, [done: string, tried: string]> = {
   DELETE: ["Deleted", "delete"],
 }
 
+/** An area (the first part of a resource, e.g. "events") in plain words. */
+export function areaLabel(root: string) {
+  return AREAS[root] ?? root.replace(/-/g, " ")
+}
+
 /** The part of the system an action touched, in plain words. */
 export function activityArea(entry: ActivityEntry) {
-  const root = entry.resource.split("/")[0]
-  return AREAS[root] ?? root.replace(/-/g, " ")
+  return areaLabel(entry.resource.split("/")[0])
 }
 
 /** "Updated: Events", or "Could not delete: Students". */
@@ -66,8 +70,20 @@ export async function readActivity(query: {
   limit?: number
   outcome?: "success" | "failure"
   others_only?: boolean
+  q?: string
+  area?: string
+  actor_user_id?: string
+  /** Local calendar days, YYYY-MM-DD, both included. */
+  date_from?: string
+  date_to?: string
 }) {
   const response = await ActivityService.readActivity({ query })
   if (!response.data) throw new Error("Unable to load activity")
+  return response.data
+}
+
+export async function readActivityOptions() {
+  const response = await ActivityService.readActivityOptions()
+  if (!response.data) throw new Error("Unable to load activity filters")
   return response.data
 }

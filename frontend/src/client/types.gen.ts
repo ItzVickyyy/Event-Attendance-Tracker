@@ -343,6 +343,20 @@ export type AcademicYearsPublic = {
 };
 
 /**
+ * ActivityActor
+ */
+export type ActivityActor = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
  * ActivityEntry
  */
 export type ActivityEntry = {
@@ -370,6 +384,22 @@ export type ActivityEntry = {
      * Occurred At
      */
     occurred_at: string;
+};
+
+/**
+ * ActivityOptions
+ *
+ * Choices for the filter drop-downs: only what the caller may see.
+ */
+export type ActivityOptions = {
+    /**
+     * Areas
+     */
+    areas: Array<string>;
+    /**
+     * Actors
+     */
+    actors: Array<ActivityActor>;
 };
 
 /**
@@ -3256,6 +3286,36 @@ export type activityReadActivityData = {
          * Others Only
          */
         others_only?: boolean;
+        /**
+         * Q
+         *
+         * Words matched against the person, action and area
+         */
+        q?: string | null;
+        /**
+         * Area
+         *
+         * One area, e.g. events or students
+         */
+        area?: string | null;
+        /**
+         * Actor User Id
+         *
+         * Only this person's actions
+         */
+        actor_user_id?: string | null;
+        /**
+         * Date From
+         *
+         * Local date, inclusive
+         */
+        date_from?: string | null;
+        /**
+         * Date To
+         *
+         * Local date, inclusive
+         */
+        date_to?: string | null;
     };
     url: '/api/v1/activity/';
 };
@@ -3277,6 +3337,22 @@ export type activityReadActivityResponses = {
 };
 
 export type activityReadActivityResponse = activityReadActivityResponses[keyof activityReadActivityResponses];
+
+export type activityReadActivityOptionsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/activity/options';
+};
+
+export type activityReadActivityOptionsResponses = {
+    /**
+     * Successful Response
+     */
+    200: ActivityOptions;
+};
+
+export type activityReadActivityOptionsResponse = activityReadActivityOptionsResponses[keyof activityReadActivityOptionsResponses];
 
 export type notificationsListNotificationsData = {
     body?: never;

@@ -101,6 +101,8 @@ interface DataTableProps<TData, TValue> {
   manual?: ManualPaging
   emptyTitle?: string
   emptyDescription?: string
+  /** Optional next step under the empty text, e.g. a "Reset filters" button. */
+  emptyAction?: ReactNode
   /** BMIRMS card header band and filter band. */
   title?: string
   description?: string
@@ -127,6 +129,7 @@ export function DataTable<TData, TValue>({
   manual,
   emptyTitle,
   emptyDescription,
+  emptyAction,
   selection,
   title,
   description,
@@ -329,6 +332,7 @@ export function DataTable<TData, TValue>({
               description={
                 emptyDescription ?? "There are no records to display."
               }
+              action={emptyAction}
             />
           ) : null}
           <TablePagination

@@ -47,20 +47,19 @@ def require_audit_log_access(current_user: CurrentUser) -> User:
     )
 
 
+def account_display_name(account: User) -> str:
+    """First and last name, or the email when the account has neither."""
+    return " ".join(
+        part for part in (account.first_name, account.last_name) if part
+    ).strip() or str(account.email)
+
+
 def read_actor_names(session: Session, rows: Sequence[AuditLog]) -> dict[UUID, str]:
     actor_ids = {row.actor_user_id for row in rows if row.actor_user_id}
     if not actor_ids:
         return {}
     actors = session.exec(select(User).where(col(User.id).in_(actor_ids))).all()
-    return {
-        actor.id: (
-            " ".join(
-                part for part in (actor.first_name, actor.last_name) if part
-            ).strip()
-            or str(actor.email)
-        )
-        for actor in actors
-    }
+    return {actor.id: account_display_name(actor) for actor in actors}
 
 
 class DeveloperHealthResponse(BaseModel):
