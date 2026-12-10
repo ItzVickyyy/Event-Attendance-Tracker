@@ -1,26 +1,15 @@
-import { createFileRoute } from "@tanstack/react-router"
-import { StudentDetailsPage } from "@/components/Sections/StudentDetailsPage"
+import { createFileRoute, redirect } from "@tanstack/react-router"
 
+// Student details open in a pop-up on the students list; an old link to the
+// page lands on that list.
 export const Route = createFileRoute(
   "/_layout/sections/$sectionId/students/$studentId",
 )({
-  component: StudentDetails,
-  validateSearch: (search: Record<string, unknown>) => ({
-    from: search.from === "search" ? ("search" as const) : ("section" as const),
-  }),
-  head: () => ({
-    meta: [{ title: "Student Details - Event Attendance Tracker" }],
-  }),
+  beforeLoad: ({ params }) => {
+    throw redirect({
+      to: "/sections/$sectionId/students",
+      params: { sectionId: params.sectionId },
+      replace: true,
+    })
+  },
 })
-
-function StudentDetails() {
-  const { sectionId, studentId } = Route.useParams()
-  const { from } = Route.useSearch()
-  return (
-    <StudentDetailsPage
-      sectionId={sectionId}
-      studentId={studentId}
-      returnToSearch={from === "search"}
-    />
-  )
-}

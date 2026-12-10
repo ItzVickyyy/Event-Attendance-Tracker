@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
-import { Link, useNavigate } from "@tanstack/react-router"
+import { Link } from "@tanstack/react-router"
 import type { ColumnDef } from "@tanstack/react-table"
 import { Eye } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
@@ -12,6 +12,7 @@ import {
 } from "@/components/Common/FilterControls"
 import { RowActions } from "@/components/Common/RowActions"
 import { statusTone } from "@/components/Common/statusStyles"
+import { StudentDetailsDialog } from "@/components/Sections/StudentDetailsDialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { useAcademicYear } from "@/context/AcademicYearContext"
@@ -73,7 +74,10 @@ export function StudentSearch({
   const [sectionId, setSectionId] = useState(initialState.sectionId)
   const [status, setStatus] = useState(initialState.status)
   const { activeAcademicYear } = useAcademicYear()
-  const navigate = useNavigate()
+  const [viewing, setViewing] = useState<{
+    sectionId: string
+    studentId: string
+  } | null>(null)
   const lastSearchRef = useRef(search)
 
   // A new search starts at the first page.
@@ -177,17 +181,18 @@ export function StudentSearch({
         <div>
           <div className="font-medium">
             {row.original.section_id ? (
-              <Link
-                className="underline-offset-4 hover:underline"
-                to="/sections/$sectionId/students/$studentId"
-                params={{
-                  sectionId: row.original.section_id,
-                  studentId: row.original.id,
-                }}
-                search={{ from: "search" }}
+              <button
+                type="button"
+                className="text-left underline-offset-4 hover:underline"
+                onClick={() =>
+                  setViewing({
+                    sectionId: row.original.section_id as string,
+                    studentId: row.original.id,
+                  })
+                }
               >
                 {row.original.person_name ?? "Unknown"}
-              </Link>
+              </button>
             ) : (
               (row.original.person_name ?? "Unknown")
             )}
@@ -257,13 +262,9 @@ export function StudentSearch({
                 variant: "tintTeal",
                 icon: <Eye aria-hidden="true" />,
                 onSelect: () =>
-                  navigate({
-                    to: "/sections/$sectionId/students/$studentId",
-                    params: {
-                      sectionId: row.original.section_id as string,
-                      studentId: row.original.id,
-                    },
-                    search: { from: "search" },
+                  setViewing({
+                    sectionId: row.original.section_id as string,
+                    studentId: row.original.id,
                   }),
               },
             ]}
@@ -275,95 +276,105 @@ export function StudentSearch({
   ]
 
   return (
-    <DataTable
-      columns={columns}
-      data={students}
-      getRowKey={(student) => student.id}
-      selection={{
-        getRowId: (student) => student.id,
-        getRowLabel: (student) => student.person_name ?? student.student_number,
-        csvName: "students",
-        csvRows: (rows) => [
-          [
-            "Student number",
-            "Name",
-            "Email",
-            "Year level",
-            "Section",
-            "Status",
+    <>
+      <DataTable
+        columns={columns}
+        data={students}
+        getRowKey={(student) => student.id}
+        selection={{
+          getRowId: (student) => student.id,
+          getRowLabel: (student) =>
+            student.person_name ?? student.student_number,
+          csvName: "students",
+          csvRows: (rows) => [
+            [
+              "Student number",
+              "Name",
+              "Email",
+              "Year level",
+              "Section",
+              "Status",
+            ],
+            ...rows.map((student) => [
+              student.student_number,
+              student.person_name ?? "Unknown",
+              student.email ?? "",
+              yearLevelOf(student),
+              student.section_id
+                ? (sectionNames.get(student.section_id) ?? "")
+                : "",
+              student.academic_status ? String(student.academic_status) : "—",
+            ]),
           ],
-          ...rows.map((student) => [
-            student.student_number,
-            student.person_name ?? "Unknown",
-            student.email ?? "",
-            yearLevelOf(student),
-            student.section_id
-              ? (sectionNames.get(student.section_id) ?? "")
-              : "",
-            student.academic_status ? String(student.academic_status) : "—",
-          ]),
-        ],
-      }}
-      manual={{
-        total: count,
-        pageIndex: page,
-        pageSize: PAGE_SIZE,
-        onPageChange: setPage,
-      }}
-      filters={
-        <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-[2fr_repeat(2,minmax(0,1fr))]">
-          <FilterSearch
-            className="sm:col-span-2 xl:col-span-1"
-            ariaLabel="Search students"
-            value={rawSearch}
-            onChange={onSearchChange}
-            placeholder="Student number or name"
-          />
-          <FilterSelect
-            id="student-search-section-filter"
-            label="Section"
-            value={sectionId}
-            onChange={(value) => {
-              setSectionId(value)
-              setPage(0)
-            }}
-            options={sectionOptions}
-          />
-          <FilterSelect
-            id="student-search-status-filter"
-            label="Status"
-            value={status}
-            onChange={(value) => {
-              setStatus(value)
-              setPage(0)
-            }}
-            options={STATUS_OPTIONS}
-          />
-        </div>
-      }
-      state={
-        query.isLoading ? (
-          <p className="py-12 text-center text-sm text-muted-foreground">
-            Loading students…
-          </p>
-        ) : query.isError ? (
-          <div className="flex flex-col items-center gap-3 py-12 text-center">
-            <p>Unable to load students.</p>
-            <Button variant="outline" onClick={() => query.refetch()}>
-              Retry
-            </Button>
+        }}
+        manual={{
+          total: count,
+          pageIndex: page,
+          pageSize: PAGE_SIZE,
+          onPageChange: setPage,
+        }}
+        filters={
+          <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-[2fr_repeat(2,minmax(0,1fr))]">
+            <FilterSearch
+              className="sm:col-span-2 xl:col-span-1"
+              ariaLabel="Search students"
+              value={rawSearch}
+              onChange={onSearchChange}
+              placeholder="Student number or name"
+            />
+            <FilterSelect
+              id="student-search-section-filter"
+              label="Section"
+              value={sectionId}
+              onChange={(value) => {
+                setSectionId(value)
+                setPage(0)
+              }}
+              options={sectionOptions}
+            />
+            <FilterSelect
+              id="student-search-status-filter"
+              label="Status"
+              value={status}
+              onChange={(value) => {
+                setStatus(value)
+                setPage(0)
+              }}
+              options={STATUS_OPTIONS}
+            />
           </div>
-        ) : undefined
-      }
-      emptyTitle={hasFilters ? "No students match." : "No students found"}
-      emptyDescription={
-        hasFilters
-          ? "Try other words, or clear the filters."
-          : "Import students or add one to a section to see them here."
-      }
-      emptyAction={
-        hasFilters ? <ResetFiltersButton onClick={resetFilters} /> : undefined
-      }
-    />
+        }
+        state={
+          query.isLoading ? (
+            <p className="py-12 text-center text-sm text-muted-foreground">
+              Loading students…
+            </p>
+          ) : query.isError ? (
+            <div className="flex flex-col items-center gap-3 py-12 text-center">
+              <p>Unable to load students.</p>
+              <Button variant="outline" onClick={() => query.refetch()}>
+                Retry
+              </Button>
+            </div>
+          ) : undefined
+        }
+        emptyTitle={hasFilters ? "No students match." : "No students found"}
+        emptyDescription={
+          hasFilters
+            ? "Try other words, or clear the filters."
+            : "Import students or add one to a section to see them here."
+        }
+        emptyAction={
+          hasFilters ? <ResetFiltersButton onClick={resetFilters} /> : undefined
+        }
+      />
+      {viewing ? (
+        <StudentDetailsDialog
+          sectionId={viewing.sectionId}
+          studentId={viewing.studentId}
+          onClose={() => setViewing(null)}
+        />
+      ) : null}
+    </>
   )
 }

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
-import { Link, useNavigate } from "@tanstack/react-router"
+import { Link } from "@tanstack/react-router"
 import type { ColumnDef } from "@tanstack/react-table"
 import {
   AlertCircle,
@@ -32,6 +32,7 @@ import { RowActions } from "@/components/Common/RowActions"
 import { SummaryCard } from "@/components/Common/SummaryCard"
 import { badgeTone, statusTone } from "@/components/Common/statusStyles"
 import { useSectionStudentTools } from "@/components/Sections/SectionStudentTools"
+import { StudentDetailsDialog } from "@/components/Sections/StudentDetailsDialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -73,6 +74,7 @@ export function SectionStudentsPage({ sectionId }: { sectionId: string }) {
   const [search, setSearch] = useState("")
   const [debouncedSearch, setDebouncedSearch] = useState("")
   const [status, setStatus] = useState("all")
+  const [viewingId, setViewingId] = useState<string | null>(null)
   const hasFilters = search.trim() !== "" || status !== "all"
 
   useEffect(() => {
@@ -131,7 +133,6 @@ export function SectionStudentsPage({ sectionId }: { sectionId: string }) {
         (item) => item.id === section.program_id,
       )
     : undefined
-  const navigate = useNavigate()
   // The section row the student tools expect (the roster rows carry the codes).
   const tools = useSectionStudentTools(
     section ? { ...section, program_code: program?.program_code } : null,
@@ -166,14 +167,13 @@ export function SectionStudentsPage({ sectionId }: { sectionId: string }) {
       cell: ({ row }) => (
         <div>
           <div className="font-medium">
-            <Link
-              className="underline-offset-4 hover:underline"
-              to="/sections/$sectionId/students/$studentId"
-              params={{ sectionId, studentId: row.original.id }}
-              search={{ from: "section" }}
+            <button
+              type="button"
+              className="text-left underline-offset-4 hover:underline"
+              onClick={() => setViewingId(row.original.id)}
             >
               {row.original.person_name ?? "Unknown"}
-            </Link>
+            </button>
           </div>
           <div className="font-mono text-xs text-muted-foreground">
             {row.original.student_number}
@@ -214,12 +214,7 @@ export function SectionStudentsPage({ sectionId }: { sectionId: string }) {
               title: "View details",
               variant: "tintTeal",
               icon: <Eye aria-hidden="true" />,
-              onSelect: () =>
-                navigate({
-                  to: "/sections/$sectionId/students/$studentId",
-                  params: { sectionId, studentId: row.original.id },
-                  search: { from: "section" },
-                }),
+              onSelect: () => setViewingId(row.original.id),
             },
             {
               label: "QR Code",
@@ -474,6 +469,13 @@ export function SectionStudentsPage({ sectionId }: { sectionId: string }) {
           ],
         }}
       />
+      {viewingId ? (
+        <StudentDetailsDialog
+          sectionId={sectionId}
+          studentId={viewingId}
+          onClose={() => setViewingId(null)}
+        />
+      ) : null}
       {tools.dialogs}
     </div>
   )

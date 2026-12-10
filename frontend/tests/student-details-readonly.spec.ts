@@ -108,7 +108,28 @@ test("viewing student details never creates an attendee record", async ({
     })
   })
 
-  await page.goto(`/sections/${sectionId}/students/${studentId}`)
+  await page.route(/\/api\/v1\/students\/(\?.*)?$/, async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        data: [
+          {
+            id: studentId,
+            person_id: personId,
+            student_number: "READONLY-001",
+            person_name: "Test Student",
+            academic_status: "regular",
+            section_id: sectionId,
+          },
+        ],
+        count: 1,
+      }),
+    })
+  })
+
+  await page.goto(`/sections/${sectionId}/students`)
+  await page.getByRole("button", { name: "Test Student" }).click()
 
   await expect(
     page.getByText("Student Information", { exact: true }),

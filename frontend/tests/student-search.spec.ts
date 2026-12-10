@@ -75,14 +75,32 @@ test("direct student details URL renders the nested details route", async ({
     },
   )
 
-  await page.goto(`/sections/${sectionId}/students/${studentId}`)
+  await page.route(/\/api\/v1\/students\/(\?.*)?$/, async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        data: [
+          {
+            id: studentId,
+            person_id: personId,
+            student_number: "TEST-STUDENT-123",
+            person_name: "Test Student",
+            academic_status: "regular",
+            section_id: sectionId,
+          },
+        ],
+        count: 1,
+      }),
+    })
+  })
+
+  await page.goto(`/sections/${sectionId}/students`)
+  await page.getByRole("button", { name: "Test Student" }).click()
 
   await expect(
     page.getByText("Student is not part of this section.", { exact: true }),
   ).toBeVisible()
-  await expect(
-    page.getByText("Students in this section", { exact: true }),
-  ).toHaveCount(0)
 })
 
 test("global student search shows the full program, major, and section name", async ({
