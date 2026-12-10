@@ -1,7 +1,7 @@
 import csv
 import io
 import uuid
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from sqlalchemy import text
@@ -25,6 +25,7 @@ from app.student_academics import (
     ClassRepresentativeAssignment,
     ClassRepresentativeCreate,
     StudentEnrollment,
+    StudentStatus,
 )
 from app.utils import generate_new_account_email, send_email
 
@@ -95,7 +96,14 @@ def read_my_students(
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=25, ge=1, le=100),
     unregistered_only: bool = False,
+    card_status: Literal["registered", "unregistered"] | None = None,
+    student_status: StudentStatus | None = None,
 ) -> dict[str, Any]:
+    """The assigned section's students. `search` takes words: each must match the
+    student number or a part of the name. `card_status` keeps students with or
+    without an active NFC card; `unregistered_only` is the older form of
+    `card_status=unregistered`.
+    """
     if current_user.role != UserRole.class_representative:
         raise HTTPException(
             status_code=403, detail="Class Representative access required"
@@ -153,17 +161,33 @@ def read_my_students(
     )
 
     filters = ""
-    if search and search.strip():
-        filters += """
+    for index, word in enumerate((search or "").split()):
+        key = f"search_{index}"
+        filters += f"""
           AND (
-              s.student_number ILIKE :search
-              OR p.first_name ILIKE :search
-              OR p.middle_name ILIKE :search
-              OR p.last_name ILIKE :search
+              s.student_number ILIKE :{key} ESCAPE '\\'
+              OR p.first_name ILIKE :{key} ESCAPE '\\'
+              OR p.middle_name ILIKE :{key} ESCAPE '\\'
+              OR p.last_name ILIKE :{key} ESCAPE '\\'
           )
         """
-        params["search"] = f"%{search.strip()}%"
-    if unregistered_only:
+        escaped = word.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        params[key] = f"%{escaped}%"
+    if student_status:
+        filters += " AND se.student_status = :student_status"
+        params["student_status"] = student_status.value
+    if card_status == "registered":
+        filters += """
+          AND EXISTS (
+              SELECT 1
+              FROM attendees a
+              JOIN attendee_credentials ac ON ac.attendee_id = a.id
+              WHERE a.person_id = p.id
+                AND ac.credential_type = 'nfc'
+                AND ac.is_active IS TRUE
+          )
+        """
+    if unregistered_only or card_status == "unregistered":
         filters += """
           AND NOT EXISTS (
               SELECT 1

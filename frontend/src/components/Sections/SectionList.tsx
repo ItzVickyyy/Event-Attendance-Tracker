@@ -175,6 +175,7 @@ function SectionList() {
   const [majorId, setMajorId] = useState("")
   const [studentForm, setStudentForm] = useState<Record<string, string>>({})
   const [studentSearch, setStudentSearch] = useState("")
+  const [rosterStatus, setRosterStatus] = useState("all")
   const [sectionFilters, setSectionFilters] =
     useState<SectionFilters>(noSectionFilters)
   const [addStudentOpen, setAddStudentOpen] = useState(false)
@@ -235,10 +236,43 @@ function SectionList() {
     enabled: Boolean(studentsTarget),
   })
   const rosterStudents = rosterQuery.data?.data ?? []
+  const rosterStatusOptions = useMemo(
+    () => [
+      { value: "all", label: "All statuses" },
+      ...[
+        ...new Set<string>(
+          rosterStudents.map((student: any) =>
+            String(student.student_status ?? ""),
+          ),
+        ),
+      ]
+        .filter(Boolean)
+        .sort((a, b) => a.localeCompare(b))
+        .map((value) => {
+          const text = value.replaceAll("_", " ")
+          return {
+            value,
+            label: text.charAt(0).toUpperCase() + text.slice(1),
+          }
+        }),
+    ],
+    [rosterStudents],
+  )
+  const hasRosterFilters = studentSearch.trim() !== "" || rosterStatus !== "all"
+  const resetRosterFilters = () => {
+    setStudentSearch("")
+    setRosterStatus("all")
+  }
   const filteredRosterStudents = useMemo(() => {
     const query = studentSearch.trim().toLowerCase()
-    if (!query) return rosterStudents
-    return rosterStudents.filter((student: any) =>
+    const byStatus =
+      rosterStatus === "all"
+        ? rosterStudents
+        : rosterStudents.filter(
+            (student: any) => String(student.student_status) === rosterStatus,
+          )
+    if (!query) return byStatus
+    return byStatus.filter((student: any) =>
       [
         student.student_number,
         student.last_name,
@@ -252,7 +286,7 @@ function SectionList() {
           .includes(query),
       ),
     )
-  }, [rosterStudents, studentSearch])
+  }, [rosterStudents, studentSearch, rosterStatus])
   const printRosterQuery = useQuery({
     queryKey: ["academicRegistryPrintRoster", printTarget?.id],
     queryFn: async () =>
@@ -290,6 +324,7 @@ function SectionList() {
 
   const openRoster = (section: any) => {
     setStudentSearch("")
+    setRosterStatus("all")
     setStudentsTarget(section)
   }
 
@@ -973,6 +1008,7 @@ function SectionList() {
           if (!open) {
             setStudentsTarget(null)
             setStudentSearch("")
+            setRosterStatus("all")
           }
         }}
       >
@@ -1005,19 +1041,23 @@ function SectionList() {
               </div>
             </DialogHeader>
 
-            <div className="flex shrink-0 flex-col gap-3 border-b bg-muted/[0.18] px-4 py-3 sm:flex-row sm:items-center sm:px-7 sm:py-4">
-              <div className="relative min-w-0 flex-1">
-                <Input
+            <div className="flex shrink-0 flex-col gap-3 border-b bg-muted/[0.18] px-4 py-3 sm:flex-row sm:items-end sm:px-7 sm:py-4">
+              <div className="grid min-w-0 flex-1 gap-3 sm:grid-cols-[2fr_1fr]">
+                <FilterSearch
                   value={studentSearch}
-                  onChange={(event) => {
-                    setStudentSearch(event.target.value)
-                  }}
+                  onChange={setStudentSearch}
                   placeholder="Search by student number or name..."
-                  className="h-10 bg-background"
+                />
+                <FilterSelect
+                  id="section-roster-status-filter"
+                  label="Status"
+                  value={rosterStatus}
+                  onChange={setRosterStatus}
+                  options={rosterStatusOptions}
                 />
               </div>
               <Button
-                className="shrink-0"
+                className="min-h-11 shrink-0"
                 onClick={() => setAddStudentOpen(true)}
               >
                 <Plus />
@@ -1084,7 +1124,12 @@ function SectionList() {
                     columns={rosterColumns}
                     data={filteredRosterStudents}
                     emptyTitle="No students found"
-                    emptyDescription="Try a different student number or name."
+                    emptyDescription="Try a different search or status."
+                    emptyAction={
+                      hasRosterFilters ? (
+                        <ResetFiltersButton onClick={resetRosterFilters} />
+                      ) : undefined
+                    }
                     selection={{
                       getRowId: (row: any) => row.id,
                       getRowLabel: (row: any) =>
@@ -1172,6 +1217,7 @@ function SectionList() {
                 if (!section) return
                 setStudentsTarget(section)
                 setStudentSearch("")
+                setRosterStatus("all")
                 setAddStudentSectionOpen(false)
                 setAddStudentOpen(true)
               }}

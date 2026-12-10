@@ -9,7 +9,6 @@ import {
   Pencil,
   Plus,
   QrCode,
-  Search,
   Wifi,
 } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
@@ -18,9 +17,15 @@ import {
   AcademicRegistryService,
   AttendeeCredentialsService,
   ClassRepresentativesService,
+  type StudentStatus,
   StudentsService,
 } from "@/client"
 import { DataTable } from "@/components/Common/DataTable"
+import {
+  FilterSearch,
+  FilterSelect,
+  ResetFiltersButton,
+} from "@/components/Common/FilterControls"
 import { StudentQrCode, saveQrPng } from "@/components/Common/StudentQrCode"
 import { statusTone } from "@/components/Common/statusStyles"
 import { Badge } from "@/components/ui/badge"
@@ -47,6 +52,21 @@ type StudentPage = {
   registered_count: number
   unregistered_count: number
 }
+
+const CARD_OPTIONS = [
+  { value: "all", label: "All cards" },
+  { value: "registered", label: "Registered" },
+  { value: "unregistered", label: "Not registered" },
+] as const
+
+const STATUS_OPTIONS = [
+  { value: "all", label: "All statuses" },
+  { value: "regular", label: "Regular" },
+  { value: "irregular", label: "Irregular" },
+  { value: "inactive", label: "Inactive" },
+  { value: "graduated", label: "Graduated" },
+  { value: "transferred", label: "Transferred" },
+] as const
 
 const emptyForm = {
   student_number: "",
@@ -75,7 +95,17 @@ export function ClassRepresentativeSectionWorkspace() {
   const [search, setSearch] = useState("")
   const [debouncedSearch, setDebouncedSearch] = useState("")
   const [page, setPage] = useState(0)
-  const [unregisteredOnly, setUnregisteredOnly] = useState(false)
+  const [cardStatus, setCardStatus] = useState("all")
+  const [studentStatus, setStudentStatus] = useState("all")
+  const hasFilters =
+    search.trim() !== "" || cardStatus !== "all" || studentStatus !== "all"
+  const resetFilters = () => {
+    setSearch("")
+    setDebouncedSearch("")
+    setCardStatus("all")
+    setStudentStatus("all")
+    setPage(0)
+  }
 
   useEffect(() => {
     const timeout = window.setTimeout(
@@ -110,7 +140,8 @@ export function ClassRepresentativeSectionWorkspace() {
       activeAcademicYear?.id,
       debouncedSearch,
       page,
-      unregisteredOnly,
+      cardStatus,
+      studentStatus,
     ],
     queryFn: async (): Promise<StudentPage> => {
       if (!activeAcademicYear) {
@@ -129,7 +160,14 @@ export function ClassRepresentativeSectionWorkspace() {
             skip: page * pageSize,
             limit: pageSize,
             search: debouncedSearch || undefined,
-            unregistered_only: unregisteredOnly || undefined,
+            card_status:
+              cardStatus === "all"
+                ? undefined
+                : (cardStatus as "registered" | "unregistered"),
+            student_status:
+              studentStatus === "all"
+                ? undefined
+                : (studentStatus as StudentStatus),
           },
           headers: { "X-Academic-Year-ID": activeAcademicYear.id },
         })
@@ -492,28 +530,37 @@ export function ClassRepresentativeSectionWorkspace() {
               </p>
             </div>
           </div>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <div className="relative max-w-sm">
-              <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                className="pl-9"
-                placeholder="Search students"
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value)
-                  setPage(0)
-                }}
-              />
-            </div>
-            <Button
-              variant={unregisteredOnly ? "default" : "outline"}
-              onClick={() => {
-                setUnregisteredOnly((value) => !value)
+          <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-[2fr_1fr_1fr]">
+            <FilterSearch
+              className="sm:col-span-2 xl:col-span-1"
+              ariaLabel="Search students"
+              value={search}
+              onChange={(value) => {
+                setSearch(value)
                 setPage(0)
               }}
-            >
-              {unregisteredOnly ? "Showing unregistered" : "Unregistered only"}
-            </Button>
+              placeholder="Search by student number or full name"
+            />
+            <FilterSelect
+              id="class-rep-card-filter"
+              label="Card"
+              value={cardStatus}
+              onChange={(value) => {
+                setCardStatus(value)
+                setPage(0)
+              }}
+              options={CARD_OPTIONS}
+            />
+            <FilterSelect
+              id="class-rep-status-filter"
+              label="Status"
+              value={studentStatus}
+              onChange={(value) => {
+                setStudentStatus(value)
+                setPage(0)
+              }}
+              options={STATUS_OPTIONS}
+            />
           </div>
           {students.isLoading ? (
             <p className="py-8 text-center text-sm text-muted-foreground">
@@ -524,7 +571,12 @@ export function ClassRepresentativeSectionWorkspace() {
               columns={studentColumns}
               data={filtered}
               emptyTitle="No students found"
-              emptyDescription="Try a different search."
+              emptyDescription="Try a different search or filter."
+              emptyAction={
+                hasFilters ? (
+                  <ResetFiltersButton onClick={resetFilters} />
+                ) : undefined
+              }
               manual={{
                 total: students.data?.filtered_count ?? 0,
                 pageIndex: page,

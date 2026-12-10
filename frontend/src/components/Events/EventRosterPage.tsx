@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import type { ColumnDef } from "@tanstack/react-table"
-import { ArrowLeft, Search, UserPlus } from "lucide-react"
+import { ArrowLeft, UserPlus } from "lucide-react"
 import { useState } from "react"
 import {
   AttendeesService,
@@ -10,6 +10,11 @@ import {
   PeopleService,
 } from "@/client"
 import { DataTable } from "@/components/Common/DataTable"
+import {
+  FilterSearch,
+  FilterSelect,
+  ResetFiltersButton,
+} from "@/components/Common/FilterControls"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -31,6 +36,61 @@ const scanText = (entry: SessionRosterEntry) =>
     ? "Credential ready"
     : "—")
 
+type RosterFilters = {
+  search: string
+  attendance: string
+  registration: string
+  attendee: string
+  late: string
+}
+
+const noRosterFilters: RosterFilters = {
+  search: "",
+  attendance: "all",
+  registration: "all",
+  attendee: "all",
+  late: "all",
+}
+
+const attendanceText = (entry: SessionRosterEntry) =>
+  entry.attendance_status ?? "Absent"
+
+const capitalize = (value: string) =>
+  value ? value.charAt(0).toLocaleUpperCase() + value.slice(1) : value
+
+// Options built from the loaded roster, so only values that occur are offered.
+const valueOptions = (values: string[], allLabel: string) => [
+  { value: "all", label: allLabel },
+  ...[...new Set(values.filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b))
+    .map((value) => ({ value, label: capitalize(value) })),
+]
+
+// Every typed word must match the name or the student number.
+const rosterMatches = (entry: SessionRosterEntry, filters: RosterFilters) => {
+  const words = filters.search.trim().toLocaleLowerCase().split(/\s+/)
+  const haystack = [entry.person_name, entry.student_number ?? ""]
+    .join(" ")
+    .toLocaleLowerCase()
+  if (!words.every((word) => haystack.includes(word))) return false
+  if (
+    filters.attendance !== "all" &&
+    attendanceText(entry) !== filters.attendance
+  )
+    return false
+  if (
+    filters.registration !== "all" &&
+    entry.registration_status !== filters.registration
+  )
+    return false
+  if (filters.attendee === "student" && !entry.student_number) return false
+  if (filters.attendee === "walk-in" && entry.student_number) return false
+  if (filters.late === "late" && !entry.is_late) return false
+  if (filters.late === "on-time" && (entry.is_late || !entry.attendance_status))
+    return false
+  return true
+}
+
 const rosterColumns: ColumnDef<SessionRosterEntry>[] = [
   {
     accessorKey: "person_name",
@@ -48,7 +108,7 @@ const rosterColumns: ColumnDef<SessionRosterEntry>[] = [
   {
     id: "attendance",
     header: "Attendance",
-    accessorFn: (row) => row.attendance_status ?? "Absent",
+    accessorFn: attendanceText,
   },
   { id: "late", header: "Late", accessorFn: lateText },
   { id: "scan", header: "Scan", accessorFn: scanText },
@@ -78,7 +138,9 @@ export function EventRosterPage({ eventId }: { eventId: string }) {
   const [lastName, setLastName] = useState("")
   const [contact, setContact] = useState("")
   const [selectedSessionId, setSelectedSessionId] = useState<string>("")
-  const [rosterSearch, setRosterSearch] = useState("")
+  const [filters, setFilters] = useState<RosterFilters>(noRosterFilters)
+  const setFilter = (key: keyof RosterFilters) => (value: string) =>
+    setFilters((current) => ({ ...current, [key]: value }))
   const eventQuery = useQuery({
     queryKey: ["event", eventId],
     queryFn: () => EventsService.readEvent({ path: { event_id: eventId } }),
@@ -125,14 +187,22 @@ export function EventRosterPage({ eventId }: { eventId: string }) {
   })
   const event = eventQuery.data?.data
   const roster: SessionRosterEntry[] = rosterQuery.data ?? []
-  const normalizedRosterSearch = rosterSearch.trim().toLocaleLowerCase()
-  const filteredRoster = roster.filter((entry) =>
-    [entry.person_name, entry.student_number ?? ""]
-      .join(" ")
-      .toLocaleLowerCase()
-      .includes(normalizedRosterSearch),
-  )
+  const filteredRoster = roster.filter((entry) => rosterMatches(entry, filters))
+  const hasFilters =
+    JSON.stringify(filters) !== JSON.stringify(noRosterFilters) ||
+    selectedSessionId !== ""
+  const resetFilters = () => {
+    setFilters(noRosterFilters)
+    setSelectedSessionId("")
+  }
   const sessions: AttendanceSession[] = sessionsQuery.data ?? []
+  const sessionOptions = [
+    { value: "all", label: "All sessions" },
+    ...sessions.map((session) => ({
+      value: session.id,
+      label: `${session.name} · ${session.session_date}`,
+    })),
+  ]
   if (eventQuery.isLoading)
     return (
       <Card>
@@ -231,30 +301,68 @@ export function EventRosterPage({ eventId }: { eventId: string }) {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center">
-            <div className="relative min-w-0 flex-1">
-              <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                aria-label="Search event roster"
-                placeholder="Search by attendee name or student number"
-                value={rosterSearch}
-                onChange={(event) => setRosterSearch(event.target.value)}
-                className="pl-9"
-              />
-            </div>
-            <select
-              className="h-10 rounded-md border bg-background px-3 text-sm"
-              value={selectedSessionId}
-              onChange={(e) => setSelectedSessionId(e.target.value)}
-            >
-              <option value="">All sessions</option>
-              {sessions.map((session) => (
-                <option key={session.id} value={session.id}>
-                  {session.name} · {session.session_date}
-                </option>
-              ))}
-            </select>
-            {selectedSessionId && (
+          <div className="mb-4 grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-[2fr_repeat(5,minmax(0,1fr))]">
+            <FilterSearch
+              className="sm:col-span-2 lg:col-span-3 2xl:col-span-1"
+              ariaLabel="Search event roster"
+              value={filters.search}
+              onChange={setFilter("search")}
+              placeholder="Search by attendee name or student number"
+            />
+            <FilterSelect
+              id="event-roster-session-filter"
+              label="Session"
+              value={selectedSessionId || "all"}
+              onChange={(value) =>
+                setSelectedSessionId(value === "all" ? "" : value)
+              }
+              options={sessionOptions}
+            />
+            <FilterSelect
+              id="event-roster-attendance-filter"
+              label="Attendance"
+              value={filters.attendance}
+              onChange={setFilter("attendance")}
+              options={valueOptions(
+                ["Absent", ...roster.map(attendanceText)],
+                "All attendance",
+              )}
+            />
+            <FilterSelect
+              id="event-roster-registration-filter"
+              label="Registration"
+              value={filters.registration}
+              onChange={setFilter("registration")}
+              options={valueOptions(
+                roster.map((entry) => entry.registration_status),
+                "All registrations",
+              )}
+            />
+            <FilterSelect
+              id="event-roster-attendee-filter"
+              label="Attendee"
+              value={filters.attendee}
+              onChange={setFilter("attendee")}
+              options={[
+                { value: "all", label: "All attendees" },
+                { value: "student", label: "Students" },
+                { value: "walk-in", label: "Walk-ins" },
+              ]}
+            />
+            <FilterSelect
+              id="event-roster-late-filter"
+              label="Late"
+              value={filters.late}
+              onChange={setFilter("late")}
+              options={[
+                { value: "all", label: "Late and on time" },
+                { value: "late", label: "Late" },
+                { value: "on-time", label: "On time" },
+              ]}
+            />
+          </div>
+          {selectedSessionId && (
+            <div className="mb-4 flex justify-end">
               <Button
                 size="sm"
                 variant="outline"
@@ -262,8 +370,8 @@ export function EventRosterPage({ eventId }: { eventId: string }) {
               >
                 Refresh
               </Button>
-            )}
-          </div>
+            </div>
+          )}
           {rosterQuery.isLoading ? (
             <p className="py-8 text-center text-sm text-muted-foreground">
               Loading roster…
@@ -288,12 +396,17 @@ export function EventRosterPage({ eventId }: { eventId: string }) {
               emptyTitle={
                 roster.length === 0
                   ? "No attendees yet"
-                  : "No attendees match your search"
+                  : "No attendees match your filters"
               }
               emptyDescription={
                 roster.length === 0
                   ? "No attendees have been registered for this event."
-                  : "Try a different name or student number."
+                  : "Try a different search or filter."
+              }
+              emptyAction={
+                roster.length > 0 && hasFilters ? (
+                  <ResetFiltersButton onClick={resetFilters} />
+                ) : undefined
               }
             />
           )}

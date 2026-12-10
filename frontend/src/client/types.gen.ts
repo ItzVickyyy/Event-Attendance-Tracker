@@ -7000,6 +7000,14 @@ export type classRepresentativesReadMyStudentsData = {
          * Unregistered Only
          */
         unregistered_only?: boolean;
+        /**
+         * Card Status
+         */
+        card_status?: 'registered' | 'unregistered' | null;
+        /**
+         * Student Status
+         */
+        student_status?: StudentStatus | null;
     };
     url: '/api/v1/class-representatives/me/students';
 };

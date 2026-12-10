@@ -1836,6 +1836,11 @@ export class ClassRepresentativesService {
 
     /**
      * Read My Students
+     *
+     * The assigned section's students. `search` takes words: each must match the
+     * student number or a part of the name. `card_status` keeps students with or
+     * without an active NFC card; `unregistered_only` is the older form of
+     * `card_status=unregistered`.
      */
     public static representativesReadMyStudents<ThrowOnError extends boolean = true>(options?: Options<classRepresentativesReadMyStudentsData, ThrowOnError>) {
         return (options?.client ?? client).get<classRepresentativesReadMyStudentsResponses, classRepresentativesReadMyStudentsErrors, ThrowOnError>({
