@@ -129,43 +129,75 @@ export function SectionStudentsPage({ sectionId }: { sectionId: string }) {
   )
   const students = studentsQuery.data?.data.data ?? []
   const count = studentsQuery.data?.data.count ?? 0
+  // As the Classes Students tab names it: "BSCS 1A".
+  const sectionCode =
+    section?.section_code?.trim() || section?.section_name.trim() || ""
+  const sectionLabel =
+    program &&
+    !sectionCode
+      .toLocaleUpperCase()
+      .startsWith(program.program_code.toUpperCase())
+      ? `${program.program_code} ${sectionCode}`
+      : sectionCode
   const columns: ColumnDef<StudentPublic>[] = [
     {
-      accessorKey: "student_number",
-      header: "Student Number",
+      id: "student",
+      header: "Student",
       cell: ({ row }) => (
-        <span className="font-medium">{row.original.student_number}</span>
+        <div>
+          <div className="font-medium">
+            <Link
+              className="underline-offset-4 hover:underline"
+              to="/sections/$sectionId/students/$studentId"
+              params={{ sectionId, studentId: row.original.id }}
+              search={{ from: "section" }}
+            >
+              {row.original.person_name ?? "Unknown"}
+            </Link>
+          </div>
+          <div className="font-mono text-xs text-muted-foreground">
+            {row.original.student_number}
+          </div>
+        </div>
       ),
     },
     {
-      id: "name",
-      header: "Name",
-      accessorFn: (row) => row.person_name ?? "Unknown",
-      cell: ({ row }) => (
+      id: "email",
+      header: "Email",
+      cell: ({ row }) => row.original.email || "—",
+    },
+    {
+      id: "year_level",
+      header: "Year Level",
+      cell: () => section?.year_level || "—",
+    },
+    {
+      id: "section",
+      header: "Section",
+      cell: () => (
         <Link
-          className="font-medium underline-offset-4 hover:underline"
-          to="/sections/$sectionId/students/$studentId"
-          params={{ sectionId, studentId: row.original.id }}
-          search={{ from: "section" }}
+          className="underline underline-offset-4"
+          to="/sections/$sectionId"
+          params={{ sectionId }}
         >
-          {row.original.person_name ?? "Unknown"}
+          {sectionLabel}
         </Link>
       ),
     },
     {
       id: "status",
       header: "Status",
-      accessorFn: statusText,
       cell: ({ row }) =>
         row.original.academic_status ? (
           <Badge
             variant="outline"
-            className={`capitalize ${statusTone(statusText(row.original))}`}
+            className={statusTone(statusText(row.original))}
           >
-            {statusText(row.original)}
+            {statusText(row.original).charAt(0).toUpperCase() +
+              statusText(row.original).slice(1)}
           </Badge>
         ) : (
-          <span className="text-muted-foreground">—</span>
+          "—"
         ),
     },
     {
@@ -433,10 +465,20 @@ export function SectionStudentsPage({ sectionId }: { sectionId: string }) {
           getRowLabel: (row) => row.person_name ?? row.student_number,
           csvName: `${section.section_name}-students`,
           csvRows: (rows) => [
-            ["Student number", "Name", "Status"],
+            [
+              "Student number",
+              "Name",
+              "Email",
+              "Year level",
+              "Section",
+              "Status",
+            ],
             ...rows.map((row) => [
               row.student_number,
               row.person_name ?? "Unknown",
+              row.email ?? "",
+              section.year_level,
+              sectionLabel,
               statusText(row),
             ]),
           ],
