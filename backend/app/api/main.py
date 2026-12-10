@@ -12,6 +12,7 @@ from app.api.routes import (
     attendee_credentials,
     attendee_relationships,
     attendees,
+    backups,
     class_representatives,
     developer,
     event_registrations,
@@ -57,6 +58,7 @@ api_router.include_router(attendance_corrections.router)
 api_router.include_router(class_representatives.router)
 api_router.include_router(import_batches.router)
 api_router.include_router(reports.router)
+api_router.include_router(backups.router)
 
 if settings.FASTAPI_ENV in ("development", "test"):
     api_router.include_router(private.router)

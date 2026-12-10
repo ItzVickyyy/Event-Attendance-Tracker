@@ -1128,6 +1128,82 @@ export type AuditLogResponse = {
 };
 
 /**
+ * BackupListPublic
+ */
+export type BackupListPublic = {
+    /**
+     * Data
+     */
+    data: Array<BackupRunPublic>;
+    /**
+     * Count
+     */
+    count: number;
+    /**
+     * Tool Available
+     */
+    tool_available: boolean;
+    /**
+     * Keep Copies
+     */
+    keep_copies: number;
+};
+
+/**
+ * BackupRunPublic
+ */
+export type BackupRunPublic = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Started At
+     */
+    started_at: string;
+    /**
+     * Finished At
+     */
+    finished_at: string | null;
+    /**
+     * Kind
+     */
+    kind: string;
+    /**
+     * Status
+     */
+    status: string;
+    /**
+     * File Name
+     */
+    file_name: string | null;
+    /**
+     * Size Bytes
+     */
+    size_bytes: number | null;
+    /**
+     * Sha256
+     */
+    sha256: string | null;
+    /**
+     * Verified At
+     */
+    verified_at: string | null;
+    /**
+     * Created By Email
+     */
+    created_by_email: string | null;
+    /**
+     * Error
+     */
+    error: string | null;
+    /**
+     * File Exists
+     */
+    file_exists: boolean;
+};
+
+/**
  * Body_import-batches-upload_import_batch_workbook
  */
 export type Body_import_batches_upload_import_batch_workbook = {
@@ -7535,6 +7611,110 @@ export type reportsAttendanceByEventResponses = {
 };
 
 export type reportsAttendanceByEventResponse = reportsAttendanceByEventResponses[keyof reportsAttendanceByEventResponses];
+
+export type backupsListBackupsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/api/v1/backups/';
+};
+
+export type backupsListBackupsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type backupsListBackupsError = backupsListBackupsErrors[keyof backupsListBackupsErrors];
+
+export type backupsListBackupsResponses = {
+    /**
+     * Successful Response
+     */
+    200: BackupListPublic;
+};
+
+export type backupsListBackupsResponse = backupsListBackupsResponses[keyof backupsListBackupsResponses];
+
+export type backupsCreateBackupData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/backups/';
+};
+
+export type backupsCreateBackupResponses = {
+    /**
+     * Successful Response
+     */
+    201: BackupRunPublic;
+};
+
+export type backupsCreateBackupResponse = backupsCreateBackupResponses[keyof backupsCreateBackupResponses];
+
+export type backupsVerifyBackupData = {
+    body?: never;
+    path: {
+        /**
+         * Backup Id
+         */
+        backup_id: string;
+    };
+    query?: never;
+    url: '/api/v1/backups/{backup_id}/verify';
+};
+
+export type backupsVerifyBackupErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type backupsVerifyBackupError = backupsVerifyBackupErrors[keyof backupsVerifyBackupErrors];
+
+export type backupsVerifyBackupResponses = {
+    /**
+     * Successful Response
+     */
+    200: BackupRunPublic;
+};
+
+export type backupsVerifyBackupResponse = backupsVerifyBackupResponses[keyof backupsVerifyBackupResponses];
+
+export type backupsDownloadBackupData = {
+    body?: never;
+    path: {
+        /**
+         * Backup Id
+         */
+        backup_id: string;
+    };
+    query?: never;
+    url: '/api/v1/backups/{backup_id}/download';
+};
+
+export type backupsDownloadBackupErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type backupsDownloadBackupError = backupsDownloadBackupErrors[keyof backupsDownloadBackupErrors];
+
+export type backupsDownloadBackupResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
 
 export type privateCreateUserData = {
     body: PrivateUserCreate;

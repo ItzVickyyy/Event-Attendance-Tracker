@@ -3,6 +3,7 @@ from typing import Literal, Self
 
 from pydantic import (
     EmailStr,
+    Field,
     HttpUrl,
     PostgresDsn,
     computed_field,
@@ -82,6 +83,13 @@ class Settings(BaseSettings):
         return self
 
     EMAIL_RESET_TOKEN_EXPIRE_HOURS: int = 48
+
+    # Database backups. The backend container writes dumps to BACKUP_DIR (the
+    # host's `backups` folder) with pg_dump, and keeps the newest copies only.
+    BACKUP_DIR: str = "/backups"
+    BACKUP_KEEP_COPIES: int = Field(default=14, gt=0)
+    PG_DUMP_BIN: str = "pg_dump"
+    PG_RESTORE_BIN: str = "pg_restore"
 
     @computed_field  # type: ignore[prop-decorator]
     @property

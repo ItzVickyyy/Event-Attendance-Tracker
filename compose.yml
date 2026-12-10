@@ -70,6 +70,12 @@ services:
       EMAILS_FROM_EMAIL: ${EMAILS_FROM_EMAIL}
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?Variable not set}@db:5432/app
       SENTRY_DSN: ${SENTRY_DSN:-}
+      BACKUP_DIR: /backups
+      BACKUP_KEEP_COPIES: ${BACKUP_KEEP_COPIES:-14}
+    volumes:
+      # Backups made by the app appear in the repository's backups folder on
+      # the host (ignored by git: they hold every account and attendance record).
+      - ./backups:/backups
 
     healthcheck:
       test:

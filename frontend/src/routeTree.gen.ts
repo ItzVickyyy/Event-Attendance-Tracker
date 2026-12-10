@@ -32,6 +32,7 @@ import { Route as LayoutAccountSecurityRouteImport } from './routes/_layout/acco
 import { Route as LayoutAdministrationIndexRouteImport } from './routes/_layout/administration/index'
 import { Route as LayoutAdministrationAttendanceRouteImport } from './routes/_layout/administration/attendance'
 import { Route as LayoutAdministrationAuditLogsRouteImport } from './routes/_layout/administration/audit-logs'
+import { Route as LayoutAdministrationBackupRestoreRouteImport } from './routes/_layout/administration/backup-restore'
 import { Route as LayoutAdministrationClassRepresentativesRouteImport } from './routes/_layout/administration/class-representatives'
 import { Route as LayoutAdministrationOfficersRouteImport } from './routes/_layout/administration/officers'
 import { Route as LayoutAdministrationReportsRouteImport } from './routes/_layout/administration/reports'
@@ -173,6 +174,12 @@ const LayoutAdministrationAuditLogsRoute =
   LayoutAdministrationAuditLogsRouteImport.update({
     id: '/audit-logs',
     path: '/audit-logs',
+    getParentRoute: () => LayoutAdministrationRoute,
+  } as any)
+const LayoutAdministrationBackupRestoreRoute =
+  LayoutAdministrationBackupRestoreRouteImport.update({
+    id: '/backup-restore',
+    path: '/backup-restore',
     getParentRoute: () => LayoutAdministrationRoute,
   } as any)
 const LayoutAdministrationClassRepresentativesRoute =
@@ -334,6 +341,7 @@ export interface FileRoutesByFullPath {
   '/account/security': typeof LayoutAccountSecurityRoute
   '/administration/attendance': typeof LayoutAdministrationAttendanceRoute
   '/administration/audit-logs': typeof LayoutAdministrationAuditLogsRoute
+  '/administration/backup-restore': typeof LayoutAdministrationBackupRestoreRoute
   '/administration/class-representatives': typeof LayoutAdministrationClassRepresentativesRoute
   '/administration/officers': typeof LayoutAdministrationOfficersRoute
   '/administration/reports': typeof LayoutAdministrationReportsRoute
@@ -380,6 +388,7 @@ export interface FileRoutesByTo {
   '/account/security': typeof LayoutAccountSecurityRoute
   '/administration/attendance': typeof LayoutAdministrationAttendanceRoute
   '/administration/audit-logs': typeof LayoutAdministrationAuditLogsRoute
+  '/administration/backup-restore': typeof LayoutAdministrationBackupRestoreRoute
   '/administration/class-representatives': typeof LayoutAdministrationClassRepresentativesRoute
   '/administration/officers': typeof LayoutAdministrationOfficersRoute
   '/administration/reports': typeof LayoutAdministrationReportsRoute
@@ -431,6 +440,7 @@ export interface FileRoutesById {
   '/_layout/account/security': typeof LayoutAccountSecurityRoute
   '/_layout/administration/attendance': typeof LayoutAdministrationAttendanceRoute
   '/_layout/administration/audit-logs': typeof LayoutAdministrationAuditLogsRoute
+  '/_layout/administration/backup-restore': typeof LayoutAdministrationBackupRestoreRoute
   '/_layout/administration/class-representatives': typeof LayoutAdministrationClassRepresentativesRoute
   '/_layout/administration/officers': typeof LayoutAdministrationOfficersRoute
   '/_layout/administration/reports': typeof LayoutAdministrationReportsRoute
@@ -482,6 +492,7 @@ export interface FileRouteTypes {
     | '/account/security'
     | '/administration/attendance'
     | '/administration/audit-logs'
+    | '/administration/backup-restore'
     | '/administration/class-representatives'
     | '/administration/officers'
     | '/administration/reports'
@@ -528,6 +539,7 @@ export interface FileRouteTypes {
     | '/account/security'
     | '/administration/attendance'
     | '/administration/audit-logs'
+    | '/administration/backup-restore'
     | '/administration/class-representatives'
     | '/administration/officers'
     | '/administration/reports'
@@ -578,6 +590,7 @@ export interface FileRouteTypes {
     | '/_layout/account/security'
     | '/_layout/administration/attendance'
     | '/_layout/administration/audit-logs'
+    | '/_layout/administration/backup-restore'
     | '/_layout/administration/class-representatives'
     | '/_layout/administration/officers'
     | '/_layout/administration/reports'
@@ -779,6 +792,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayoutAdministrationAuditLogsRouteImport
       parentRoute: typeof LayoutAdministrationRoute
     }
+    '/_layout/administration/backup-restore': {
+      id: '/_layout/administration/backup-restore'
+      path: '/backup-restore'
+      fullPath: '/administration/backup-restore'
+      preLoaderRoute: typeof LayoutAdministrationBackupRestoreRouteImport
+      parentRoute: typeof LayoutAdministrationRoute
+    }
     '/_layout/administration/class-representatives': {
       id: '/_layout/administration/class-representatives'
       path: '/class-representatives'
@@ -976,6 +996,7 @@ const LayoutAccountRouteWithChildren = LayoutAccountRoute._addFileChildren(
 interface LayoutAdministrationRouteChildren {
   LayoutAdministrationAttendanceRoute: typeof LayoutAdministrationAttendanceRoute
   LayoutAdministrationAuditLogsRoute: typeof LayoutAdministrationAuditLogsRoute
+  LayoutAdministrationBackupRestoreRoute: typeof LayoutAdministrationBackupRestoreRoute
   LayoutAdministrationClassRepresentativesRoute: typeof LayoutAdministrationClassRepresentativesRoute
   LayoutAdministrationOfficersRoute: typeof LayoutAdministrationOfficersRoute
   LayoutAdministrationReportsRoute: typeof LayoutAdministrationReportsRoute
@@ -987,6 +1008,8 @@ interface LayoutAdministrationRouteChildren {
 const LayoutAdministrationRouteChildren: LayoutAdministrationRouteChildren = {
   LayoutAdministrationAttendanceRoute: LayoutAdministrationAttendanceRoute,
   LayoutAdministrationAuditLogsRoute: LayoutAdministrationAuditLogsRoute,
+  LayoutAdministrationBackupRestoreRoute:
+    LayoutAdministrationBackupRestoreRoute,
   LayoutAdministrationClassRepresentativesRoute:
     LayoutAdministrationClassRepresentativesRoute,
   LayoutAdministrationOfficersRoute: LayoutAdministrationOfficersRoute,
