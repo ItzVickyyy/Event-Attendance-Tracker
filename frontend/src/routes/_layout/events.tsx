@@ -6,6 +6,7 @@ import { type EventPublic, EventsService } from "@/client"
 import { DataTable } from "@/components/Common/DataTable"
 import { DateRangeField } from "@/components/Common/DateRangeField"
 import { formControlClass } from "@/components/Common/formStyles"
+import { TabBand } from "@/components/Common/TabBand"
 import AddEvent from "@/components/Events/AddEvent"
 import { eventsColumns, eventsSelection } from "@/components/Events/columns"
 import { EventsOverview } from "@/components/Events/EventsOverview"
@@ -91,11 +92,29 @@ const noFilters: EventFilters = {
   endDate: "",
 }
 
+// Events holds the draft and open events; Archive holds the closed ones.
+// ASSUMPTION: the owner did not define Archive; this matches the Records Archive.
+const TAB_KEY = "events-page-tab"
+const TABS = [
+  { id: "events", label: "Events" },
+  { id: "archive", label: "Archive" },
+] as const
+type Tab = (typeof TABS)[number]["id"]
+
+function readSavedTab(): Tab {
+  try {
+    return sessionStorage.getItem(TAB_KEY) === "archive" ? "archive" : "events"
+  } catch {
+    return "events"
+  }
+}
+
+const isArchived = (event: EventPublic) => event.status === "closed"
+
 const STATUSES = [
   { value: "all", label: "All statuses" },
   { value: "draft", label: "Draft" },
   { value: "open", label: "Open" },
-  { value: "closed", label: "Closed" },
 ] as const
 
 const MODES = [
@@ -123,14 +142,19 @@ function matches(event: EventPublic, f: EventFilters) {
 function EventsTableContent({
   filters,
   onChange,
+  tab,
 }: {
   filters: EventFilters
   onChange: (next: EventFilters) => void
+  tab: Tab
 }) {
   const { data: eventsResponse } = useSuspenseQuery(
     getEventsQueryOptions(useAcademicYear().activeAcademicYear?.id),
   )
-  const events = eventsResponse.data
+  const archive = tab === "archive"
+  const events = eventsResponse.data.filter((event) =>
+    archive ? isArchived(event) : !isArchived(event),
+  )
   const set = (patch: Partial<EventFilters>) =>
     onChange({ ...filters, ...patch })
 
@@ -143,7 +167,13 @@ function EventsTableContent({
   return (
     <DataTable
       filters={
-        <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-[2fr_repeat(2,minmax(0,1fr))_17.5rem]">
+        <div
+          className={`grid min-w-0 gap-3 sm:grid-cols-2 ${
+            archive
+              ? "xl:grid-cols-[2fr_minmax(0,1fr)_17.5rem]"
+              : "xl:grid-cols-[2fr_repeat(2,minmax(0,1fr))_17.5rem]"
+          }`}
+        >
           <label className={`${filterLabelClass} sm:col-span-2 xl:col-span-1`}>
             <span>Search</span>
             <span className="relative block">
@@ -162,27 +192,29 @@ function EventsTableContent({
               />
             </span>
           </label>
-          <label htmlFor="events-status-filter" className={filterLabelClass}>
-            <span>Status</span>
-            <Select
-              value={filters.status}
-              onValueChange={(value) => set({ status: value })}
-            >
-              <SelectTrigger
-                id="events-status-filter"
-                className={selectTriggerClass}
+          {archive ? null : (
+            <label htmlFor="events-status-filter" className={filterLabelClass}>
+              <span>Status</span>
+              <Select
+                value={filters.status}
+                onValueChange={(value) => set({ status: value })}
               >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {STATUSES.map((item) => (
-                  <SelectItem key={item.value} value={item.value}>
-                    {item.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </label>
+                <SelectTrigger
+                  id="events-status-filter"
+                  className={selectTriggerClass}
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {STATUSES.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </label>
+          )}
           <label htmlFor="events-mode-filter" className={filterLabelClass}>
             <span>Mode</span>
             <Select
@@ -219,13 +251,21 @@ function EventsTableContent({
       columns={eventsColumns}
       data={filtered}
       selection={eventsSelection}
-      emptyTitle={rangeInvalid ? "Check the dates." : "No events found"}
+      emptyTitle={
+        rangeInvalid
+          ? "Check the dates."
+          : archive
+            ? "No archived events"
+            : "No events found"
+      }
       emptyDescription={
         rangeInvalid
           ? "The start date must be on or before the end date."
           : hasFilters
             ? "Try other words or dates, or clear the filters."
-            : "Add a new event to get started"
+            : archive
+              ? "Closed events appear here."
+              : "Add a new event to get started"
       }
       emptyAction={
         hasFilters ? (
@@ -249,6 +289,17 @@ function Events() {
     select: (state) => state.location.pathname,
   })
   const [filters, setFilters] = useState<EventFilters>(noFilters)
+  const [tab, setTab] = useState<Tab>(readSavedTab)
+  const changeTab = (next: Tab) => {
+    setTab(next)
+    // The Status choices differ per tab, so start the filters over.
+    setFilters(noFilters)
+    try {
+      sessionStorage.setItem(TAB_KEY, next)
+    } catch {
+      // Storage may be unavailable; the tab still changes.
+    }
+  }
   const eventsQuery = useQuery({
     ...getEventsQueryOptions(useAcademicYear().activeAcademicYear?.id),
     enabled: pathname === "/events" || pathname === "/events/",
@@ -272,8 +323,14 @@ function Events() {
         events={eventsQuery.data?.data}
         loading={eventsQuery.isLoading}
       />
+      <TabBand
+        label="Events sections"
+        tabs={TABS}
+        value={tab}
+        onChange={changeTab}
+      />
       <Suspense fallback={<PendingEvents />}>
-        <EventsTableContent filters={filters} onChange={setFilters} />
+        <EventsTableContent filters={filters} onChange={setFilters} tab={tab} />
       </Suspense>
     </div>
   )

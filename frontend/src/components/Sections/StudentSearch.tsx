@@ -263,6 +263,22 @@ export function StudentSearch({
       columns={columns}
       data={students}
       getRowKey={(student) => student.id}
+      selection={{
+        getRowId: (student) => student.id,
+        getRowLabel: (student) => student.person_name ?? student.student_number,
+        csvName: "students",
+        csvRows: (rows) => [
+          ["Student number", "Name", "Status", "Section"],
+          ...rows.map((student) => [
+            student.student_number,
+            student.person_name ?? "Unknown",
+            student.academic_status ? String(student.academic_status) : "—",
+            student.section_id
+              ? (sectionNames.get(student.section_id) ?? "")
+              : "",
+          ]),
+        ],
+      }}
       manual={{
         total: count,
         pageIndex: page,

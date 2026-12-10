@@ -259,6 +259,14 @@ export function DataTable<TData, TValue>({
                           column={header.column.id}
                           label={header.column.columnDef.header as string}
                         />
+                      ) : header.column.id === "actions" ? (
+                        // Only the label is centred, as BMIRMS; the buttons keep their place.
+                        <span className="block text-center">
+                          {flexRender(
+                            header.column.columnDef.header,
+                            header.getContext(),
+                          )}
+                        </span>
                       ) : (
                         flexRender(
                           header.column.columnDef.header,
