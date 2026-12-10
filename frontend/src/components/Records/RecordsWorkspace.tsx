@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import { AlertCircle, Download, History, Loader2 } from "lucide-react"
+import { AlertCircle, Download, Loader2 } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
 import {
@@ -13,6 +13,12 @@ import { attendanceColumns } from "@/components/Attendance/columns"
 import { attendanceSelection } from "@/components/Attendance/selection"
 import { DataTable } from "@/components/Common/DataTable"
 import { ErrorState, LoadingState } from "@/components/Common/FeedbackState"
+import { TabBand } from "@/components/Common/TabBand"
+import {
+  CorrectionsTable,
+  useCorrections,
+} from "@/components/Records/CorrectionsTable"
+import { RecordsOverview } from "@/components/Records/RecordsOverview"
 import { Button } from "@/components/ui/button"
 import {
   Select,
@@ -25,6 +31,23 @@ import { useAcademicYear } from "@/context/AcademicYearContext"
 import { errorMessage } from "@/lib/errorMessage"
 
 const PAGE_SIZE = 100
+const TAB_KEY = "records-page-tab"
+
+const TABS = [
+  { id: "attendee", label: "Attendee" },
+  { id: "corrections", label: "Corrections" },
+  { id: "archive", label: "Archive" },
+] as const
+type Tab = (typeof TABS)[number]["id"]
+
+function readSavedTab(): Tab {
+  try {
+    const saved = sessionStorage.getItem(TAB_KEY)
+    return saved === "corrections" || saved === "archive" ? saved : "attendee"
+  } catch {
+    return "attendee"
+  }
+}
 
 export function RecordsWorkspace({
   mode = "records",
@@ -32,6 +55,23 @@ export function RecordsWorkspace({
   mode?: "records" | "history" | "incomplete" | "export"
 }) {
   const [eventId, setEventId] = useState<string>("all")
+  // The old History page opens on the Archive tab.
+  const [tab, setTab] = useState<Tab>(() =>
+    mode === "history" ? "archive" : readSavedTab(),
+  )
+  // Attendee and Archive read the same records; Archive keeps only the ones of
+  // closed events. `view` is what the records query asks for.
+  const view =
+    mode === "incomplete" && tab === "attendee" ? "incomplete" : "records"
+  const changeTab = (next: Tab) => {
+    setTab(next)
+    setEventId("all")
+    try {
+      sessionStorage.setItem(TAB_KEY, next)
+    } catch {
+      // Storage may be unavailable; the tab still changes.
+    }
+  }
   const { activeAcademicYear } = useAcademicYear()
   const academicYearId = activeAcademicYear?.id
 
@@ -80,7 +120,7 @@ export function RecordsWorkspace({
   })
 
   const attendanceQuery = useInfiniteQuery({
-    queryKey: ["records-attendance", eventId, academicYearId, mode],
+    queryKey: ["records-attendance", eventId, academicYearId, view],
     initialPageParam: 0,
     queryFn: async ({ pageParam }) => {
       if (!academicYearId) {
@@ -91,7 +131,7 @@ export function RecordsWorkspace({
           skip: pageParam,
           limit: PAGE_SIZE,
           academic_year_id: academicYearId,
-          incomplete_only: mode === "incomplete",
+          incomplete_only: view === "incomplete",
           ...(eventId === "all" ? {} : { event_id: eventId }),
         },
       })
@@ -115,7 +155,13 @@ export function RecordsWorkspace({
     attendancePages.length > 0
       ? attendancePages[attendancePages.length - 1].count
       : 0
-  const attendance = allAttendance
+  const closedEvents = events.filter((event) => event.status === "closed")
+  const closedNames = new Set(closedEvents.map((event) => event.event_name))
+  const attendance =
+    tab === "archive"
+      ? allAttendance.filter((row) => closedNames.has(row.event_name ?? ""))
+      : allAttendance
+  const eventOptions = tab === "archive" ? closedEvents : events
   const selectedEvent = events.find((event) => event.id === eventId)
 
   async function exportAttendance() {
@@ -147,13 +193,32 @@ export function RecordsWorkspace({
   }
 
   const title =
-    mode === "history"
-      ? "Attendance History"
-      : mode === "incomplete"
-        ? "Incomplete Attendance"
-        : mode === "export"
-          ? "Export / Print"
-          : "Attendance Records"
+    mode === "incomplete" && tab === "attendee"
+      ? "Incomplete Attendance"
+      : mode === "export"
+        ? "Export / Print"
+        : "Attendance Records"
+
+  const overviewQuery = useQuery({
+    queryKey: ["records-overview", academicYearId],
+    queryFn: async () => {
+      const count = async (incomplete: boolean) =>
+        (
+          await AttendanceService.readAttendances({
+            query: {
+              skip: 0,
+              limit: 1,
+              academic_year_id: academicYearId,
+              incomplete_only: incomplete,
+            },
+          })
+        ).data.count
+      const [total, incomplete] = await Promise.all([count(false), count(true)])
+      return { total, incomplete }
+    },
+    enabled: Boolean(academicYearId),
+  })
+  const correctionsQuery = useCorrections()
 
   const queryFailed = eventsQuery.isError || attendanceQuery.isError
   const retryQueries = () => {
@@ -181,81 +246,100 @@ export function RecordsWorkspace({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" asChild>
-            <Link to="/records/history">
-              <History />
-              History
-            </Link>
-          </Button>
-          <Button variant="outline" asChild>
             <Link to="/records/incomplete">
               <AlertCircle />
               Incomplete
             </Link>
           </Button>
-          <Button
-            onClick={exportAttendance}
-            disabled={attendanceQuery.isLoading || !academicYearId}
-          >
-            <Download />
-            Export
-          </Button>
-        </div>
-      </div>
-      <DataTable
-        columns={attendanceColumns}
-        data={listState ? [] : attendance}
-        selection={attendanceSelection}
-        filters={
-          <div className="flex flex-col gap-2 sm:flex-row sm:flex-nowrap sm:items-center">
-            <Select value={eventId} onValueChange={setEventId}>
-              <SelectTrigger
-                aria-label="Event"
-                className="w-full data-[size=default]:h-11 sm:w-72"
-              >
-                <SelectValue placeholder="All events" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All events</SelectItem>
-                {events.map((event) => (
-                  <SelectItem key={event.id} value={event.id}>
-                    {event.event_name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        }
-        state={listState}
-        emptyTitle="No attendance records"
-        emptyDescription="There are no records matching the selected view."
-      />
-      {listState ||
-      (attendance.length === 0 && !attendanceQuery.hasNextPage) ? null : (
-        <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">
-          <p className="text-sm text-muted-foreground">
-            Loaded {allAttendance.length.toLocaleString()} of{" "}
-            {totalAttendance.toLocaleString()} attendance records
-            {mode === "incomplete"
-              ? `. ${attendance.length.toLocaleString()} loaded records match the incomplete view.`
-              : "."}
-          </p>
-          {attendanceQuery.hasNextPage && (
+          {tab === "corrections" ? null : (
             <Button
-              variant="outline"
-              onClick={() => void attendanceQuery.fetchNextPage()}
-              disabled={attendanceQuery.isFetchingNextPage}
+              onClick={exportAttendance}
+              disabled={attendanceQuery.isLoading || !academicYearId}
             >
-              {attendanceQuery.isFetchingNextPage ? (
-                <>
-                  <Loader2 className="animate-spin" />
-                  Loading more…
-                </>
-              ) : (
-                "Load more records"
-              )}
+              <Download />
+              Export
             </Button>
           )}
         </div>
+      </div>
+      <RecordsOverview
+        total={overviewQuery.data?.total}
+        incomplete={overviewQuery.data?.incomplete}
+        events={academicYearId ? eventsQuery.data?.length : undefined}
+        corrections={correctionsQuery.data?.data.count}
+        loading={
+          overviewQuery.isLoading ||
+          eventsQuery.isLoading ||
+          correctionsQuery.isLoading
+        }
+      />
+      <TabBand
+        label="Records page views"
+        tabs={TABS}
+        value={tab}
+        onChange={changeTab}
+      />
+      {tab === "corrections" ? (
+        <CorrectionsTable />
+      ) : (
+        <>
+          <DataTable
+            columns={attendanceColumns}
+            data={listState ? [] : attendance}
+            selection={attendanceSelection}
+            filters={
+              <div className="flex flex-col gap-2 sm:flex-row sm:flex-nowrap sm:items-center">
+                <Select value={eventId} onValueChange={setEventId}>
+                  <SelectTrigger
+                    aria-label="Event"
+                    className="w-full data-[size=default]:h-11 sm:w-72"
+                  >
+                    <SelectValue placeholder="All events" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All events</SelectItem>
+                    {eventOptions.map((event) => (
+                      <SelectItem key={event.id} value={event.id}>
+                        {event.event_name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            }
+            state={listState}
+            emptyTitle="No attendance records"
+            emptyDescription="There are no records matching the selected view."
+          />
+          {listState ||
+          (attendance.length === 0 && !attendanceQuery.hasNextPage) ? null : (
+            <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">
+              <p className="text-sm text-muted-foreground">
+                Loaded {allAttendance.length.toLocaleString()} of{" "}
+                {totalAttendance.toLocaleString()} attendance records
+                {view === "incomplete"
+                  ? `. ${attendance.length.toLocaleString()} loaded records match the incomplete view.`
+                  : "."}
+              </p>
+              {attendanceQuery.hasNextPage && (
+                <Button
+                  variant="outline"
+                  onClick={() => void attendanceQuery.fetchNextPage()}
+                  disabled={attendanceQuery.isFetchingNextPage}
+                >
+                  {attendanceQuery.isFetchingNextPage ? (
+                    <>
+                      <Loader2 className="animate-spin" />
+                      Loading more…
+                    </>
+                  ) : (
+                    "Load more records"
+                  )}
+                </Button>
+              )}
+            </div>
+          )}
+        </>
       )}
     </div>
   )

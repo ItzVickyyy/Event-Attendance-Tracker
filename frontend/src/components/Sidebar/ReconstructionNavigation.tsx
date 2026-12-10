@@ -3,7 +3,6 @@ import type { LucideIcon } from "lucide-react"
 import {
   Activity,
   CalendarDays,
-  ClipboardCheck,
   ClipboardList,
   Gauge,
   History,
@@ -64,11 +63,6 @@ const navigationGroups: NavigationGroup[] = [
         path: "/administration/class-representatives",
         icon: UserRoundCheck,
         superAdminOnly: true,
-      },
-      {
-        title: "Attendance Corrections",
-        path: "/administration/attendance",
-        icon: ClipboardCheck,
       },
       {
         title: "Audit Logs",
