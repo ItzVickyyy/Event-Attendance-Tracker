@@ -16,6 +16,7 @@ import {
 import { useEffect, useState } from "react"
 import {
   AcademicProgramsService,
+  AcademicRegistryService,
   AcademicSectionsService,
   type StudentPublic,
   StudentsService,
@@ -96,6 +97,14 @@ export function SectionStudentsPage({ sectionId }: { sectionId: string }) {
         query: { skip: 0, limit: 100 },
       }),
   })
+  const registryQuery = useQuery({
+    queryKey: ["academicRegistrySections", "section-students", sectionId],
+    queryFn: () =>
+      AcademicRegistryService.registryReadSections({
+        query: { academic_year_id: sectionQuery.data?.data.academic_year_id },
+      }),
+    enabled: Boolean(sectionQuery.data),
+  })
   const studentsQuery = useQuery({
     queryKey: ["students", "section", sectionId, debouncedSearch, status, page],
     queryFn: () =>
@@ -129,15 +138,26 @@ export function SectionStudentsPage({ sectionId }: { sectionId: string }) {
   )
   const students = studentsQuery.data?.data.data ?? []
   const count = studentsQuery.data?.data.count ?? 0
-  // As the Classes Students tab names it: "BSCS 1A".
+  // The full section name, as the Classes Students tab shows it
+  // ("BSIT WMAD 3A", "BSIT 2A"): the registry row carries the major.
+  const registryRow = registryQuery.data?.data.data.find(
+    (row) => row.id === sectionId,
+  )
   const sectionCode =
-    section?.section_code?.trim() || section?.section_name.trim() || ""
+    registryRow?.section_code?.trim() ||
+    section?.section_code?.trim() ||
+    section?.section_name.trim() ||
+    ""
+  const labelPrefix = [
+    registryRow?.program_code?.trim() || program?.program_code,
+    registryRow?.major_code?.trim(),
+  ]
+    .filter(Boolean)
+    .join(" ")
   const sectionLabel =
-    program &&
-    !sectionCode
-      .toLocaleUpperCase()
-      .startsWith(program.program_code.toUpperCase())
-      ? `${program.program_code} ${sectionCode}`
+    labelPrefix &&
+    !sectionCode.toLocaleUpperCase().startsWith(labelPrefix.toLocaleUpperCase())
+      ? `${labelPrefix} ${sectionCode}`
       : sectionCode
   const columns: ColumnDef<StudentPublic>[] = [
     {
@@ -330,7 +350,7 @@ export function SectionStudentsPage({ sectionId }: { sectionId: string }) {
           <div className="flex min-w-0 flex-col gap-2">
             <div className="flex min-w-0 flex-wrap items-center gap-3">
               <h1 className="break-words text-2xl font-bold tracking-tight sm:text-3xl">
-                {section.section_name}
+                {sectionLabel}
               </h1>
               <Badge variant="outline" className={badgeTone.blue}>
                 {section.year_level}
@@ -460,7 +480,7 @@ export function SectionStudentsPage({ sectionId }: { sectionId: string }) {
         selection={{
           getRowId: (row) => row.id,
           getRowLabel: (row) => row.person_name ?? row.student_number,
-          csvName: `${section.section_name}-students`,
+          csvName: `${sectionLabel}-students`,
           csvRows: (rows) => [
             [
               "Student number",
