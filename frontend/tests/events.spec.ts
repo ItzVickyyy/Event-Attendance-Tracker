@@ -207,126 +207,6 @@ test("Create Event Cancel closes without submitting", async ({ page }) => {
   await expect(page.getByRole("dialog")).toHaveCount(0)
 })
 
-test("event roster student search can navigate beyond the first ten matches", async ({
-  page,
-}) => {
-  const searchRequests: string[] = []
-  await page.route("**/api/v1/students/**", async (route) => {
-    const url = new URL(route.request().url())
-    if (!url.searchParams.has("search")) {
-      await route.continue()
-      return
-    }
-    searchRequests.push(url.search)
-    const skip = Number(url.searchParams.get("skip") ?? 0)
-    const data = Array.from({ length: Math.min(10, 12 - skip) }, (_, index) => {
-      const studentNumber = skip + index + 1
-      return {
-        id: `student-${studentNumber}`,
-        person_id: `person-${studentNumber}`,
-        student_number: `TEST-${String(studentNumber).padStart(3, "0")}`,
-        person_name: `Common Name ${studentNumber}`,
-        first_name: "Common",
-        last_name: `Name ${studentNumber}`,
-      }
-    })
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({ data, count: 12 }),
-    })
-  })
-
-  await page.goto("/events")
-  const eventName = `Roster search pagination ${randomEmail()}`
-  await page.getByRole("button", { name: "Add Event" }).click()
-  await page.getByLabel("Event Name").fill(eventName)
-  await page
-    .getByLabel("Event Date")
-    .fill(new Date().toISOString().slice(0, 10))
-  await page.getByRole("button", { name: "Create Event" }).click()
-  await expect(page.getByText("Event created successfully")).toBeVisible()
-  await page.keyboard.press("Escape")
-
-  const eventRow = page.getByRole("row").filter({ hasText: eventName })
-  await expect(eventRow).toBeVisible()
-  await eventRow.getByRole("button", { name: "Roster", exact: true }).click()
-  const dialog = page.getByRole("dialog")
-  await dialog
-    .getByPlaceholder("Search student by name or student number...")
-    .fill("Common Name")
-  await expect(dialog.getByText("Common Name 1", { exact: true })).toBeVisible()
-  await expect(dialog.getByText("Showing 1–10 of 12")).toBeVisible()
-
-  await dialog.getByRole("button", { name: "Next" }).click()
-  await expect(
-    dialog.getByText("Common Name 11", { exact: true }),
-  ).toBeVisible()
-  await expect(dialog.getByText("Common Name 1", { exact: true })).toHaveCount(
-    0,
-  )
-  await expect(dialog.getByText("Showing 11–12 of 12")).toBeVisible()
-  expect(searchRequests.some((query) => query.includes("skip=10"))).toBeTruthy()
-})
-
-test("event roster reports load failures and can retry", async ({ page }) => {
-  let failRosterRequests = false
-  let rosterRequests = 0
-  await page.route("**/*", async (route) => {
-    const url = new URL(route.request().url())
-    if (
-      url.pathname.includes("/api/v1/events/") &&
-      url.pathname.includes("/roster")
-    ) {
-      rosterRequests += 1
-      if (failRosterRequests && route.request().method() === "GET") {
-        await route.fulfill({
-          status: 500,
-          contentType: "application/json",
-          body: JSON.stringify({ detail: "Simulated roster request failure" }),
-        })
-        return
-      }
-    }
-    await route.continue()
-  })
-
-  await page.goto("/events")
-  const eventName = `Roster loading failure ${randomEmail()}`
-  await page.getByRole("button", { name: "Add Event" }).click()
-  await page.getByLabel("Event Name").fill(eventName)
-  await page
-    .getByLabel("Event Date")
-    .fill(new Date().toISOString().slice(0, 10))
-  await page.getByRole("button", { name: "Create Event" }).click()
-  await expect(page.getByText("Event created successfully")).toBeVisible()
-  await page.keyboard.press("Escape")
-
-  const eventLink = page.getByRole("link", { name: eventName })
-  await expect(eventLink).toBeVisible()
-  const href = await eventLink.getAttribute("href")
-  expect(href).toBeTruthy()
-  const eventRow = page.getByRole("row").filter({ hasText: eventName })
-
-  failRosterRequests = true
-  await eventRow.getByRole("button", { name: "Roster", exact: true }).click()
-  const dialog = page.getByRole("dialog")
-  await expect.poll(() => rosterRequests).toBeGreaterThan(0)
-  await expect(dialog.getByText("Unable to load event roster.")).toBeVisible({
-    timeout: 15000,
-  })
-  await expect(
-    dialog.getByText("No attendees registered for this event yet"),
-  ).toHaveCount(0)
-
-  failRosterRequests = false
-  await dialog.getByRole("button", { name: "Retry loading roster" }).click()
-  await expect(dialog.getByText("Unable to load event roster.")).toHaveCount(0)
-  await expect(
-    dialog.getByText("No attendees registered for this event yet"),
-  ).toBeVisible()
-})
-
 test("deleting an event closes its confirmation and removes only that event", async ({
   page,
 }) => {
@@ -344,7 +224,10 @@ test("deleting an event closes its confirmation and removes only that event", as
 
   const eventRow = page.getByRole("row").filter({ hasText: eventName })
   await expect(eventRow).toBeVisible()
-  await eventRow.getByRole("button", { name: `Delete ${eventName}` }).click()
+  await eventRow
+    .getByRole("button", { name: `More actions for ${eventName}` })
+    .click()
+  await page.getByRole("menuitem", { name: "Delete" }).click()
 
   const dialog = page.getByRole("dialog")
   await expect(dialog).toContainText(eventName)
@@ -602,9 +485,7 @@ test("editing an event refreshes the list and event details without global inval
 
   const originalRow = page.getByRole("row").filter({ hasText: originalName })
   await expect(originalRow).toBeVisible()
-  await originalRow
-    .getByRole("button", { name: `Edit ${originalName}` })
-    .click()
+  await originalRow.getByRole("button", { name: "Edit", exact: true }).click()
 
   const dialog = page.getByRole("dialog")
   await dialog.getByLabel("Event Name").fill(updatedName)

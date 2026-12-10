@@ -1,13 +1,10 @@
 import { Link } from "@tanstack/react-router"
 import type { ColumnDef } from "@tanstack/react-table"
-import { Calendar, Clock, ScanLine } from "lucide-react"
+import { Calendar, Clock } from "lucide-react"
 import type { EventPublic } from "@/client"
 import { badgeTone, statusTone } from "@/components/Common/statusStyles"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import DeleteEvent from "./DeleteEvent"
-import EditEvent from "./EditEvent"
-import EventRosterDialog from "./EventRosterDialog"
+import { EventActions } from "./EventActions"
 
 // Batch selection: what Export and Print give for the ticked events.
 export const eventsSelection = {
@@ -99,23 +96,6 @@ export const eventsColumns: ColumnDef<EventPublic>[] = [
   {
     id: "actions",
     header: "Actions",
-    cell: ({ row }) => (
-      <div className="flex items-center gap-2">
-        <Button variant="outline" size="sm" className="min-h-11" asChild>
-          <Link to="/events/$eventId" params={{ eventId: row.original.id }}>
-            Details
-          </Link>
-        </Button>
-        <Button variant="outline" size="sm" className="min-h-11" asChild>
-          <Link to="/scanner" search={{ event_id: row.original.id }}>
-            <ScanLine className="h-4 w-4 mr-1" />
-            Scan
-          </Link>
-        </Button>
-        <EventRosterDialog event={row.original} />
-        <EditEvent event={row.original} />
-        <DeleteEvent event={row.original} />
-      </div>
-    ),
+    cell: ({ row }) => <EventActions event={row.original} />,
   },
 ]

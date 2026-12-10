@@ -1,10 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router"
-import { EventRosterPage } from "@/components/Events/EventRosterPage"
+import { createFileRoute, redirect } from "@tanstack/react-router"
 
+// The roster is part of the event page (View) now.
 export const Route = createFileRoute("/_layout/events/$eventId/roster")({
-  component: RouteComponent,
+  beforeLoad: ({ params }) => {
+    throw redirect({ to: "/events/$eventId", params })
+  },
 })
-function RouteComponent() {
-  const { eventId } = Route.useParams()
-  return <EventRosterPage eventId={eventId} />
-}

@@ -19,11 +19,20 @@ import { eventRosterRelatedQueryKeys } from "@/lib/eventRosterQueryKeys"
 
 interface DeleteEventProps {
   event: EventPublic
+  /** Controlled use (the row actions open it): no trigger button is drawn. */
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
 }
 
-export function DeleteEvent({ event }: DeleteEventProps) {
+export function DeleteEvent({
+  event,
+  open: controlledOpen,
+  onOpenChange,
+}: DeleteEventProps) {
   const queryClient = useQueryClient()
-  const [open, setOpen] = useState(false)
+  const [ownOpen, setOwnOpen] = useState(false)
+  const open = controlledOpen ?? ownOpen
+  const setOpen = onOpenChange ?? setOwnOpen
 
   const mutation = useMutation({
     meta: { skipGlobalInvalidation: true },
@@ -49,16 +58,18 @@ export function DeleteEvent({ event }: DeleteEventProps) {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button
-          variant="outline"
-          size="icon-lg"
-          className="text-destructive hover:text-destructive hover:bg-destructive/10"
-          aria-label={`Delete ${event.event_name}`}
-        >
-          <Trash2 className="h-4 w-4" />
-        </Button>
-      </DialogTrigger>
+      {controlledOpen === undefined ? (
+        <DialogTrigger asChild>
+          <Button
+            variant="outline"
+            size="icon-lg"
+            className="text-destructive hover:text-destructive hover:bg-destructive/10"
+            aria-label={`Delete ${event.event_name}`}
+          >
+            <Trash2 className="h-4 w-4" />
+          </Button>
+        </DialogTrigger>
+      ) : null}
       <DialogContent>
         <DialogHeader>
           <AlertTriangle className="mx-auto h-12 w-12 text-destructive" />

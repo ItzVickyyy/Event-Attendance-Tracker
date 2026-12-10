@@ -505,8 +505,8 @@ export function EventRegistrationPage({ eventId }: { eventId: string }) {
       </Card>
       <div className="flex gap-2">
         <Button variant="outline" asChild>
-          <Link to="/events/$eventId/roster" params={{ eventId }}>
-            Open Roster
+          <Link to="/events/$eventId" params={{ eventId }}>
+            View Event
           </Link>
         </Button>
       </div>

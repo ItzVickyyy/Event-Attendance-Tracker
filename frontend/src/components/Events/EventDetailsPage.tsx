@@ -5,6 +5,7 @@ import { AcademicRegistryService } from "@/client"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { EventRosterPanel } from "./EventRosterPage"
 
 export function EventDetailsPage({ eventId }: { eventId: string }) {
   const query = useQuery({
@@ -162,7 +163,7 @@ export function EventDetailsPage({ eventId }: { eventId: string }) {
           )}
         </CardContent>
       </Card>
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Registration</CardTitle>
@@ -194,22 +195,8 @@ export function EventDetailsPage({ eventId }: { eventId: string }) {
             </Button>
           </CardContent>
         </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Roster</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-sm text-muted-foreground">
-              View the event’s live attendance population and roster state.
-            </p>
-            <Button className="mt-4" variant="outline" asChild>
-              <Link to="/events/$eventId/roster" params={{ eventId }}>
-                Open Roster
-              </Link>
-            </Button>
-          </CardContent>
-        </Card>
       </div>
+      <EventRosterPanel eventId={eventId} />
     </div>
   )
 }

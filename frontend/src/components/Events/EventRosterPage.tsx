@@ -1,12 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Link } from "@tanstack/react-router"
 import type { ColumnDef } from "@tanstack/react-table"
-import { ArrowLeft, UserPlus } from "lucide-react"
+import { UserPlus } from "lucide-react"
 import { useState } from "react"
 import {
   AttendeesService,
   EventRegistrationsService,
-  EventsService,
   PeopleService,
 } from "@/client"
 import { DataTable } from "@/components/Common/DataTable"
@@ -132,7 +130,8 @@ const rosterSelection = {
   ],
 }
 
-export function EventRosterPage({ eventId }: { eventId: string }) {
+// The roster of an event, shown on the event page (View): walk-in form and roster table.
+export function EventRosterPanel({ eventId }: { eventId: string }) {
   const queryClient = useQueryClient()
   const [firstName, setFirstName] = useState("")
   const [lastName, setLastName] = useState("")
@@ -141,10 +140,6 @@ export function EventRosterPage({ eventId }: { eventId: string }) {
   const [filters, setFilters] = useState<RosterFilters>(noRosterFilters)
   const setFilter = (key: keyof RosterFilters) => (value: string) =>
     setFilters((current) => ({ ...current, [key]: value }))
-  const eventQuery = useQuery({
-    queryKey: ["event", eventId],
-    queryFn: () => EventsService.readEvent({ path: { event_id: eventId } }),
-  })
   const sessionsQuery = useQuery({
     queryKey: ["attendanceSessions", eventId],
     queryFn: () => getAttendanceSessions(eventId),
@@ -185,7 +180,6 @@ export function EventRosterPage({ eventId }: { eventId: string }) {
       )
     },
   })
-  const event = eventQuery.data?.data
   const roster: SessionRosterEntry[] = rosterQuery.data ?? []
   const filteredRoster = roster.filter((entry) => rosterMatches(entry, filters))
   const hasFilters =
@@ -203,45 +197,8 @@ export function EventRosterPage({ eventId }: { eventId: string }) {
       label: `${session.name} · ${session.session_date}`,
     })),
   ]
-  if (eventQuery.isLoading)
-    return (
-      <Card>
-        <CardContent className="py-12 text-center text-sm text-muted-foreground">
-          Loading event…
-        </CardContent>
-      </Card>
-    )
-  if (!event)
-    return (
-      <Card>
-        <CardContent className="py-12 text-center">
-          <p className="font-medium">Event not found.</p>
-          <Button className="mt-4" variant="outline" asChild>
-            <Link to="/events">
-              <ArrowLeft />
-              Back to events
-            </Link>
-          </Button>
-        </CardContent>
-      </Card>
-    )
   return (
     <div className="space-y-6">
-      <header>
-        <Button variant="ghost" size="sm" asChild>
-          <Link to="/events/$eventId" params={{ eventId }}>
-            <ArrowLeft />
-            Event Details
-          </Link>
-        </Button>
-        <p className="mt-4 text-sm text-muted-foreground">Roster</p>
-        <h1 className="text-2xl font-semibold tracking-tight">
-          {event.event_name}
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Generated attendee population for this event.
-        </p>
-      </header>
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Manual Walk-In</CardTitle>

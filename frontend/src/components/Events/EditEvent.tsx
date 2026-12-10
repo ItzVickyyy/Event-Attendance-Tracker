@@ -40,9 +40,12 @@ type FormData = z.infer<typeof schema>
 
 interface EditEventProps {
   event: EventPublic
+  /** Controlled use (the row actions open it): no trigger button is drawn. */
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
 }
 
-export function EditEvent({ event }: EditEventProps) {
+export function EditEvent({ event, open, onOpenChange }: EditEventProps) {
   const queryClient = useQueryClient()
   const { academicYears, activeAcademicYear } = useAcademicYear()
   const form = useForm<FormData>({
@@ -93,16 +96,18 @@ export function EditEvent({ event }: EditEventProps) {
   }
 
   return (
-    <Dialog>
-      <DialogTrigger asChild>
-        <Button
-          variant="outline"
-          size="icon-lg"
-          aria-label={`Edit ${event.event_name}`}
-        >
-          <Edit className="h-4 w-4" />
-        </Button>
-      </DialogTrigger>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      {open === undefined ? (
+        <DialogTrigger asChild>
+          <Button
+            variant="outline"
+            size="icon-lg"
+            aria-label={`Edit ${event.event_name}`}
+          >
+            <Edit className="h-4 w-4" />
+          </Button>
+        </DialogTrigger>
+      ) : null}
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[600px]">
         <form onSubmit={form.handleSubmit(onSubmit)}>
           <DialogHeader>
