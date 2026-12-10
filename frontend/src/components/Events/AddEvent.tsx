@@ -1,54 +1,82 @@
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { Plus } from "lucide-react"
+import { useState } from "react"
 import { useForm } from "react-hook-form"
 import { toast } from "sonner"
 import { z } from "zod"
 
 import { EventsService } from "@/client"
+import {
+  ModalSection,
+  modalBody,
+  modalFooter,
+  modalHeader,
+  modalShell,
+} from "@/components/Common/ModalLayout"
+import {
+  ChoiceCards,
+  controlClass,
+  Field,
+  MODES,
+  STATUSES,
+} from "@/components/Events/EventFormParts"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
   DialogClose,
   DialogContent,
+  DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { LoadingButton } from "@/components/ui/loading-button"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
+import { errorMessage } from "@/lib/errorMessage"
 
-const schema = z.object({
-  event_name: z.string().min(1, "Event name is required"),
-  event_date: z.string().min(1, "Event date is required"),
-  start_time: z.string().optional().or(z.literal("")),
-  end_time: z.string().optional().or(z.literal("")),
-  attendance_mode: z.enum(["time_in_only", "time_in_time_out"]).optional(),
-  status: z.enum(["draft", "open", "closed"]).optional(),
-})
+const schema = z
+  .object({
+    event_name: z.string().trim().min(1, "Event name is required"),
+    event_date: z.string().min(1, "Event date is required"),
+    start_time: z.string().optional().or(z.literal("")),
+    end_time: z.string().optional().or(z.literal("")),
+    attendance_mode: z.enum(["time_in_only", "time_in_time_out"]),
+    status: z.enum(["draft", "open", "closed"]),
+  })
+  // "HH:MM" text compares in time order.
+  .refine(
+    (data) =>
+      !data.start_time || !data.end_time || data.end_time > data.start_time,
+    { path: ["end_time"], message: "End time must be after the start time" },
+  )
 
 type FormData = z.infer<typeof schema>
 
+const emptyValues: FormData = {
+  event_name: "",
+  event_date: "",
+  start_time: "",
+  end_time: "",
+  attendance_mode: "time_in_only",
+  status: "draft",
+}
+
 export function AddEvent() {
   const queryClient = useQueryClient()
+  const [open, setOpen] = useState(false)
   const form = useForm<FormData>({
     resolver: zodResolver(schema),
-    defaultValues: {
-      event_name: "",
-      event_date: "",
-      start_time: undefined,
-      end_time: undefined,
-      attendance_mode: "time_in_only",
-      status: "draft",
-    },
+    defaultValues: emptyValues,
   })
+  const errors = form.formState.errors
+
+  const changeOpen = (next: boolean) => {
+    // Every visit starts with an empty form.
+    if (next) form.reset(emptyValues)
+    setOpen(next)
+  }
 
   const mutation = useMutation({
     meta: { skipGlobalInvalidation: true },
@@ -66,146 +94,145 @@ export function AddEvent() {
       }),
     onSuccess: async () => {
       toast.success("Event created successfully")
-      form.reset({
-        event_name: "",
-        event_date: "",
-        start_time: undefined,
-        end_time: undefined,
-        attendance_mode: "time_in_only",
-        status: "draft",
-      })
+      changeOpen(false)
       await queryClient.invalidateQueries({ queryKey: ["events"] })
     },
     onError: (error) => {
-      toast.error(error.message || "Failed to create event")
+      toast.error(errorMessage(error, "Failed to create event"))
     },
   })
 
-  const onSubmit = (data: FormData) => {
-    mutation.mutate(data)
-  }
-
   return (
-    <Dialog>
+    <Dialog open={open} onOpenChange={changeOpen}>
       <DialogTrigger asChild>
         <Button variant="cta" size="cta">
           <Plus />
           Add Event
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[600px]">
-        <form onSubmit={form.handleSubmit(onSubmit)}>
-          <DialogHeader>
-            <DialogTitle>Create New Event</DialogTitle>
-          </DialogHeader>
-          <div className="grid gap-4 py-4">
-            <div className="grid gap-2">
-              <label htmlFor="event_name" className="text-sm font-medium">
-                Event Name
-              </label>
-              <Input
+      <DialogContent className={`${modalShell} sm:max-w-2xl sm:p-0`}>
+        <DialogHeader className={modalHeader}>
+          <DialogTitle className="text-xl">Create New Event</DialogTitle>
+          <DialogDescription>
+            Set up an event for attendance. Fields marked * are required.
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          className="flex min-h-0 flex-1 flex-col"
+          onSubmit={form.handleSubmit((data) => mutation.mutate(data))}
+          noValidate
+        >
+          <div className={`${modalBody} flex flex-col gap-6`}>
+            <ModalSection title="Event details">
+              <Field
                 id="event_name"
-                placeholder="Enter event name"
-                {...form.register("event_name")}
-              />
-            </div>
-            <div className="grid gap-2">
-              <label htmlFor="event_date" className="text-sm font-medium">
-                Event Date
-              </label>
-              <Input
+                label="Event Name"
+                required
+                error={errors.event_name?.message}
+              >
+                <Input
+                  id="event_name"
+                  placeholder="Enter event name"
+                  maxLength={255}
+                  className={controlClass}
+                  aria-invalid={Boolean(errors.event_name)}
+                  aria-describedby={
+                    errors.event_name ? "event_name-error" : undefined
+                  }
+                  {...form.register("event_name")}
+                />
+              </Field>
+            </ModalSection>
+
+            <ModalSection title="Schedule" className="sm:grid-cols-3">
+              <Field
                 id="event_date"
-                type="date"
-                {...form.register("event_date")}
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="grid gap-2">
-                <label htmlFor="start_time" className="text-sm font-medium">
-                  Start Time
-                </label>
+                label="Event Date"
+                required
+                error={errors.event_date?.message}
+              >
+                <Input
+                  id="event_date"
+                  type="date"
+                  className={controlClass}
+                  aria-invalid={Boolean(errors.event_date)}
+                  aria-describedby={
+                    errors.event_date ? "event_date-error" : undefined
+                  }
+                  {...form.register("event_date")}
+                />
+              </Field>
+              <Field id="start_time" label="Start Time">
                 <Input
                   id="start_time"
                   type="time"
-                  {...form.register("start_time")}
+                  className={controlClass}
+                  {...form.register("start_time", {
+                    // Re-check the end time when the start moves.
+                    onChange: () => {
+                      if (form.getValues("end_time"))
+                        void form.trigger("end_time")
+                    },
+                  })}
                 />
-              </div>
-              <div className="grid gap-2">
-                <label htmlFor="end_time" className="text-sm font-medium">
-                  End Time
-                </label>
+              </Field>
+              <Field
+                id="end_time"
+                label="End Time"
+                error={errors.end_time?.message}
+              >
                 <Input
                   id="end_time"
                   type="time"
+                  className={controlClass}
+                  aria-invalid={Boolean(errors.end_time)}
+                  aria-describedby={
+                    errors.end_time ? "end_time-error" : undefined
+                  }
                   {...form.register("end_time")}
                 />
-              </div>
-            </div>
-            <div className="grid gap-2">
-              <label htmlFor="attendance_mode" className="text-sm font-medium">
-                Attendance Mode
-              </label>
-              <Select
+              </Field>
+            </ModalSection>
+
+            <ModalSection title="Attendance">
+              <ChoiceCards
+                name="attendance_mode"
+                legend="Attendance Mode"
+                options={MODES}
                 value={form.watch("attendance_mode")}
-                onValueChange={(value: "time_in_only" | "time_in_time_out") =>
-                  form.setValue("attendance_mode", value)
+                onChange={(value) =>
+                  form.setValue("attendance_mode", value, {
+                    shouldDirty: true,
+                  })
                 }
-              >
-                <SelectTrigger id="attendance_mode">
-                  <SelectValue placeholder="Select mode" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="time_in_only">Time-In Only</SelectItem>
-                  <SelectItem value="time_in_time_out">
-                    Time-In & Time-Out
-                  </SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="grid gap-2">
-              <label htmlFor="status" className="text-sm font-medium">
-                Status
-              </label>
-              <Select
+                columns="sm:grid-cols-2"
+              />
+              <ChoiceCards
+                name="status"
+                legend="Status"
+                options={STATUSES}
                 value={form.watch("status")}
-                onValueChange={(value: "draft" | "open" | "closed") =>
-                  form.setValue("status", value)
+                onChange={(value) =>
+                  form.setValue("status", value, { shouldDirty: true })
                 }
-              >
-                <SelectTrigger id="status">
-                  <SelectValue placeholder="Select status" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="draft">Draft</SelectItem>
-                  <SelectItem value="open">Open</SelectItem>
-                  <SelectItem value="closed">Closed</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="flex justify-end gap-2 pt-4">
-              <DialogClose asChild>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() =>
-                    form.reset({
-                      event_name: "",
-                      event_date: "",
-                      start_time: undefined,
-                      end_time: undefined,
-                      attendance_mode: "time_in_only",
-                      status: "draft",
-                    })
-                  }
-                >
-                  Cancel
-                </Button>
-              </DialogClose>
-              <LoadingButton loading={mutation.isPending} type="submit">
-                Create Event
-              </LoadingButton>
-            </div>
+                columns="sm:grid-cols-3"
+              />
+            </ModalSection>
           </div>
+          <DialogFooter className={modalFooter}>
+            <DialogClose asChild>
+              <Button type="button" variant="outline" className="min-h-11">
+                Cancel
+              </Button>
+            </DialogClose>
+            <LoadingButton
+              loading={mutation.isPending}
+              type="submit"
+              className="min-h-11"
+            >
+              Create Event
+            </LoadingButton>
+          </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
