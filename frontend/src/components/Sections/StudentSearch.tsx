@@ -273,18 +273,18 @@ export function StudentSearch({
                   }),
               },
               {
-                label: "QR Code",
-                title: "QR Code",
-                variant: "tintViolet",
-                icon: <QrCode aria-hidden="true" />,
-                onSelect: () => void tools.openStudentQr(row.original),
-              },
-              {
                 label: "Edit",
                 title: "Edit student",
                 variant: "tintBlue",
                 icon: <Pencil aria-hidden="true" />,
                 onSelect: () => void tools.openStudent(row.original),
+              },
+              {
+                label: "QR Code",
+                title: "QR Code",
+                variant: "tintViolet",
+                icon: <QrCode aria-hidden="true" />,
+                onSelect: () => void tools.openStudentQr(row.original),
               },
             ]}
             items={[
