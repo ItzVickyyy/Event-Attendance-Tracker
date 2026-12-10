@@ -187,24 +187,6 @@ export function SectionStudentsPage({ sectionId }: { sectionId: string }) {
       cell: ({ row }) => row.original.email || "—",
     },
     {
-      id: "year_level",
-      header: "Year Level",
-      cell: () => section?.year_level || "—",
-    },
-    {
-      id: "section",
-      header: "Section",
-      cell: () => (
-        <Link
-          className="underline underline-offset-4"
-          to="/sections/$sectionId"
-          params={{ sectionId }}
-        >
-          {sectionLabel}
-        </Link>
-      ),
-    },
-    {
       id: "status",
       header: "Status",
       cell: ({ row }) =>
@@ -270,9 +252,9 @@ export function SectionStudentsPage({ sectionId }: { sectionId: string }) {
   const backLink = (
     <div>
       <Button variant="ghost" size="sm" className="-ml-2" asChild>
-        <Link to="/sections/$sectionId" params={{ sectionId }}>
+        <Link to="/sections">
           <ArrowLeft />
-          Section Details
+          Classes
         </Link>
       </Button>
     </div>
@@ -482,20 +464,11 @@ export function SectionStudentsPage({ sectionId }: { sectionId: string }) {
           getRowLabel: (row) => row.person_name ?? row.student_number,
           csvName: `${sectionLabel}-students`,
           csvRows: (rows) => [
-            [
-              "Student number",
-              "Name",
-              "Email",
-              "Year level",
-              "Section",
-              "Status",
-            ],
+            ["Student number", "Name", "Email", "Status"],
             ...rows.map((row) => [
               row.student_number,
               row.person_name ?? "Unknown",
               row.email ?? "",
-              section.year_level,
-              sectionLabel,
               statusText(row),
             ]),
           ],

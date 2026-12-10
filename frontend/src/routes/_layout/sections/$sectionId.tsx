@@ -1,19 +1,30 @@
-import { createFileRoute, Outlet, useRouterState } from "@tanstack/react-router"
-import { SectionDetailsPage } from "@/components/Sections/SectionDetailsPage"
+import {
+  createFileRoute,
+  Navigate,
+  Outlet,
+  useRouterState,
+} from "@tanstack/react-router"
 
+// There is no details page: a section opens on its students.
 export const Route = createFileRoute("/_layout/sections/$sectionId")({
-  component: SectionDetails,
+  component: SectionRoute,
   head: () => ({
-    meta: [{ title: "Section Details - Event Attendance Tracker" }],
+    meta: [{ title: "Students - Event Attendance Tracker" }],
   }),
 })
 
-function SectionDetails() {
+function SectionRoute() {
   const { sectionId } = Route.useParams()
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   })
   const pathSegments = pathname.split("/").filter(Boolean)
   if (pathSegments.length > 2) return <Outlet />
-  return <SectionDetailsPage sectionId={sectionId} />
+  return (
+    <Navigate
+      to="/sections/$sectionId/students"
+      params={{ sectionId }}
+      replace
+    />
+  )
 }

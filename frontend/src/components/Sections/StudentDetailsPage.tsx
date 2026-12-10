@@ -386,7 +386,7 @@ export function StudentDetailsPage({
                 Back to student search
               </Link>
             ) : (
-              <Link to="/sections/$sectionId" params={{ sectionId }}>
+              <Link to="/sections/$sectionId/students" params={{ sectionId }}>
                 <ArrowLeft />
                 Back to section
               </Link>
