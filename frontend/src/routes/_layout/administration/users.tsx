@@ -167,7 +167,7 @@ function UserAccounts() {
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-          Accounts
+          User Accounts
         </h1>
         <div className="flex flex-wrap gap-2">
           {tab === "class-representatives" ? (

@@ -1,9 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router"
-import { AdministrationWorkspace } from "@/components/Administration/AdministrationWorkspace"
+import { createFileRoute, redirect } from "@tanstack/react-router"
 
+// The Administration overview page is gone: Administration opens on Officers.
 export const Route = createFileRoute("/_layout/administration/")({
-  component: AdministrationWorkspace,
-  head: () => ({
-    meta: [{ title: "Administration - Event Attendance Tracker" }],
-  }),
+  beforeLoad: () => {
+    throw redirect({ to: "/administration/officers" })
+  },
 })
