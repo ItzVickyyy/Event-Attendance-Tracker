@@ -113,7 +113,7 @@ interface DataTableProps<TData, TValue> {
   tabs?: ReactNode
   /** Loading, error or similar: shown under the header band instead of the table, so the filters stay. */
   state?: ReactNode
-  /** Rows as tall as the Activity Log rows: the Actions cell takes less padding (use with small buttons). */
+  /** Rows 60px tall, the height of the Attendance Records rows (two-line Attendee cell); the Actions cell takes less padding (use with small buttons). */
   compactRows?: boolean
   getRowKey?: (row: TData) => string
   /** Read by cells as `table.options.meta`: state that changes while the columns stay the same. */
@@ -280,6 +280,7 @@ export function DataTable<TData, TValue>({
                   className={cn(
                     "hover:bg-muted",
                     cardTable.row,
+                    compactRows && "h-[3.75rem]",
                     selection && cardTable.selectRow,
                   )}
                 >
