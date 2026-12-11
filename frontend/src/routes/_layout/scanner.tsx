@@ -501,7 +501,10 @@ function Scanner() {
     queryFn: async () =>
       (await EventsService.readEvents({ query: { skip: 0, limit: 100 } })).data,
   })
-  const events = eventsResponse?.data ?? []
+  // Only open events can be scanned; keep the picked one so a link still shows it.
+  const events = (eventsResponse?.data ?? []).filter(
+    (e) => e.status === "open" || e.id === eventId,
+  )
 
   const [scanning, setScanning] = useState(false)
   const [nfcUid, setNfcUid] = useState("")
@@ -1032,9 +1035,15 @@ function Scanner() {
               <SelectValue placeholder="Select event..." />
             </SelectTrigger>
             <SelectContent>
+              {events.length === 0 ? (
+                <SelectItem value="none" disabled>
+                  No open events
+                </SelectItem>
+              ) : null}
               {events.map((e) => (
                 <SelectItem key={e.id} value={e.id}>
                   {e.event_name}
+                  {e.status === "open" ? "" : ` (${e.status})`}
                 </SelectItem>
               ))}
             </SelectContent>

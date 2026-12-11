@@ -8,10 +8,19 @@ import EditEvent from "./EditEvent"
 
 // The Actions cell of the Events table: View | Edit | Scan | ⋮ (Delete).
 // View opens the event page, which also holds the roster.
+// Scanning needs an open event (the server refuses scans otherwise).
+export function scanBlockedReason(status?: string | null) {
+  if (!status || status === "open") return undefined
+  return status === "draft"
+    ? "Open this event to scan"
+    : `This event is ${status}, so it cannot be scanned`
+}
+
 export function EventActions({ event }: { event: EventPublic }) {
   const navigate = useNavigate()
   const [editOpen, setEditOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
+  const scanBlocked = scanBlockedReason(event.status ?? "draft")
   return (
     <>
       <RowActions
@@ -37,7 +46,8 @@ export function EventActions({ event }: { event: EventPublic }) {
           },
           {
             label: "Scan",
-            title: "Scan",
+            title: scanBlocked ?? "Scan",
+            disabled: Boolean(scanBlocked),
             variant: "tintGreen",
             icon: <ScanLine aria-hidden="true" />,
             onSelect: () =>

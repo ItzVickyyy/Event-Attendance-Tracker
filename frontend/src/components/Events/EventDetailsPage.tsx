@@ -24,6 +24,7 @@ import {
   getEventRoster,
 } from "@/data/attendanceSessions"
 import { AddWalkIn } from "./AddWalkIn"
+import { scanBlockedReason } from "./EventActions"
 import { EventRosterPanel } from "./EventRosterPage"
 
 const capitalize = (value: string) =>
@@ -320,6 +321,7 @@ export function EventDetailsPage({ eventId }: { eventId: string }) {
       : "Time-In Only"
   const status = event.status || "draft"
   const eligible = event.eligible_section_ids ?? []
+  const scanBlocked = scanBlockedReason(status)
 
   return (
     <div className="flex flex-col gap-6">
@@ -336,12 +338,21 @@ export function EventDetailsPage({ eventId }: { eventId: string }) {
           </div>
           <div className="flex flex-wrap gap-2 sm:shrink-0">
             <AddWalkIn eventId={eventId} />
-            <Button variant="cta" size="cta" asChild>
-              <Link to="/scanner" search={{ event_id: event.id }}>
-                <ScanLine />
-                Open Scanner
-              </Link>
-            </Button>
+            {scanBlocked ? (
+              <span title={scanBlocked}>
+                <Button variant="cta" size="cta" disabled>
+                  <ScanLine />
+                  Open Scanner
+                </Button>
+              </span>
+            ) : (
+              <Button variant="cta" size="cta" asChild>
+                <Link to="/scanner" search={{ event_id: event.id }}>
+                  <ScanLine />
+                  Open Scanner
+                </Link>
+              </Button>
+            )}
           </div>
         </div>
       </div>
