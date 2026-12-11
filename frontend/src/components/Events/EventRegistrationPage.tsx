@@ -21,6 +21,12 @@ function getYearNumber(
   return match ? Number(match[0]) : null
 }
 
+// The data already says "1st Year"; only a bare number needs "Year".
+const yearLabel = (yearLevel: string | number | null | undefined) =>
+  /year/i.test(String(yearLevel ?? ""))
+    ? String(yearLevel)
+    : `Year ${yearLevel}`
+
 export function EventRegistrationPage({ eventId }: { eventId: string }) {
   const queryClient = useQueryClient()
   const [selectedSections, setSelectedSections] = useState<string[]>([])
@@ -148,6 +154,9 @@ export function EventRegistrationPage({ eventId }: { eventId: string }) {
   const students = studentQueries.data ?? []
   const sections = sectionsQuery.data?.data.data ?? []
   const registrySections = registrySectionsQuery.data?.data.data ?? []
+  const enrolledBySection = new Map(
+    registrySections.map((section) => [section.id, section.enrolled]),
+  )
   const registrySectionNames = new Map(
     registrySections.map((section) => {
       const programCode = section.program_code?.trim() ?? ""
@@ -166,6 +175,14 @@ export function EventRegistrationPage({ eventId }: { eventId: string }) {
         alreadyFormatted || !prefix ? sectionCode : `${prefix} ${sectionCode}`,
       ]
     }),
+  )
+  // Course first, then section name with numbers in order (1A, 1B, 2A ...).
+  const orderedSections = [...sections].sort((a, b) =>
+    (registrySectionNames.get(a.id) ?? a.section_name).localeCompare(
+      registrySectionNames.get(b.id) ?? b.section_name,
+      undefined,
+      { numeric: true },
+    ),
   )
   const allSectionsSelected =
     sections.length > 0 &&
@@ -357,7 +374,7 @@ export function EventRegistrationPage({ eventId }: { eventId: string }) {
                 })}
               </div>
               <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-                {sections.map((section) => {
+                {orderedSections.map((section) => {
                   const checked = selectedSections.includes(section.id)
                   return (
                     <label
@@ -376,7 +393,11 @@ export function EventRegistrationPage({ eventId }: { eventId: string }) {
                             section.section_name}
                         </span>
                         <span className="text-sm text-muted-foreground">
-                          Year {section.year_level} · {section.academic_year}
+                          {yearLabel(section.year_level)} ·{" "}
+                          {section.academic_year}
+                          {enrolledBySection.has(section.id)
+                            ? ` · ${enrolledBySection.get(section.id)} students`
+                            : ""}
                         </span>
                       </span>
                     </label>
@@ -473,7 +494,8 @@ export function EventRegistrationPage({ eventId }: { eventId: string }) {
           {saveSectionsMutation.isSuccess &&
             !saveSectionsMutation.isPending && (
               <p role="status" className="text-sm text-muted-foreground">
-                Eligible sections saved automatically.
+                Sections saved. Press "Register selected sections" to add their
+                students.
               </p>
             )}
           {saveSectionsMutation.isError && (

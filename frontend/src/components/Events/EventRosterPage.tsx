@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
+import { Link } from "@tanstack/react-router"
 import { RefreshCw } from "lucide-react"
 import { useState } from "react"
 import {
@@ -213,6 +214,12 @@ export function EventRosterPanel({ eventId }: { eventId: string }) {
       emptyAction={
         roster.length > 0 && hasFilters ? (
           <ResetFiltersButton onClick={resetFilters} />
+        ) : roster.length === 0 && !rosterQuery.isLoading ? (
+          <Button asChild>
+            <Link to="/events/$eventId/registration" params={{ eventId }}>
+              Register attendees
+            </Link>
+          </Button>
         ) : undefined
       }
     />

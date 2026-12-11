@@ -1,5 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { format } from "date-fns"
 import { Plus } from "lucide-react"
 import { useState } from "react"
 import { useForm } from "react-hook-form"
@@ -54,27 +55,30 @@ const schema = z
 
 type FormData = z.infer<typeof schema>
 
-const emptyValues: FormData = {
+// Today, on this computer's calendar, as the date input expects it.
+const today = () => format(new Date(), "yyyy-MM-dd")
+
+const emptyValues = (): FormData => ({
   event_name: "",
-  event_date: "",
+  event_date: today(),
   start_time: "",
   end_time: "",
   attendance_mode: "time_in_only",
   status: "draft",
-}
+})
 
 export function AddEvent() {
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
   const form = useForm<FormData>({
     resolver: zodResolver(schema),
-    defaultValues: emptyValues,
+    defaultValues: emptyValues(),
   })
   const errors = form.formState.errors
 
   const changeOpen = (next: boolean) => {
     // Every visit starts with an empty form.
-    if (next) form.reset(emptyValues)
+    if (next) form.reset(emptyValues())
     setOpen(next)
   }
 
