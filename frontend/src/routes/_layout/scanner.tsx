@@ -66,6 +66,8 @@ function getSessionLabel(
   return sessionName?.trim() || "ATTENDANCE"
 }
 
+const LAST_EVENT_KEY = "eat.scanner.lastEventId"
+
 export const Route = createFileRoute("/_layout/scanner")({
   validateSearch: (search: Record<string, unknown>) => ({
     event_id: (search.event_id as string) || undefined,
@@ -505,6 +507,36 @@ function Scanner() {
   const events = (eventsResponse?.data ?? []).filter(
     (e) => e.status === "open" || e.id === eventId,
   )
+
+  const eventsLoaded = eventsResponse !== undefined
+  const pickedEvent = (eventsResponse?.data ?? []).find((e) => e.id === eventId)
+
+  // With no event in the link, reopen the last one used if it is still open,
+  // otherwise pick the only open event. The choice is remembered on this device.
+  useEffect(() => {
+    if (eventId) {
+      try {
+        localStorage.setItem(LAST_EVENT_KEY, eventId)
+      } catch {
+        // Storage can be blocked; the picker still works.
+      }
+      return
+    }
+    if (!eventsLoaded) return
+    const open = (eventsResponse?.data ?? []).filter((e) => e.status === "open")
+    let remembered: string | null = null
+    try {
+      remembered = localStorage.getItem(LAST_EVENT_KEY)
+    } catch {
+      remembered = null
+    }
+    const pick =
+      open.find((e) => e.id === remembered) ??
+      (open.length === 1 ? open[0] : undefined)
+    if (pick) {
+      navigate({ to: "/scanner", search: { event_id: pick.id }, replace: true })
+    }
+  }, [eventId, eventsLoaded, eventsResponse, navigate])
 
   const [scanning, setScanning] = useState(false)
   const [nfcUid, setNfcUid] = useState("")
@@ -1075,7 +1107,9 @@ function Scanner() {
               <p className="text-sm text-muted-foreground">
                 {syncStatus.activeSession
                   ? syncStatus.activeSession.name
-                  : "Scanning is disabled until an officer activates a session."}
+                  : pickedEvent && pickedEvent.status !== "open"
+                    ? `This event is ${pickedEvent.status}. Open it before scanning.`
+                    : "Scanning is disabled until an officer activates a session."}
               </p>
             </div>
             <Badge
@@ -1157,7 +1191,13 @@ function Scanner() {
       ) : (
         <div className="flex items-center justify-center gap-2 py-3 px-4 rounded-lg border border-dashed text-sm text-muted-foreground bg-muted/30">
           <CheckCircle className="h-4 w-4 text-green-500" />
-          <span>Ready for attendee scan or manual lookup</span>
+          <span>
+            {!eventId
+              ? "Pick an event to start scanning"
+              : pickedEvent && pickedEvent.status !== "open"
+                ? "This event is not open for scanning"
+                : "Ready for attendee scan or manual lookup"}
+          </span>
         </div>
       )}
 
