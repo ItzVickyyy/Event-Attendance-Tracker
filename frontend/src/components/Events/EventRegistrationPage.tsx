@@ -209,6 +209,66 @@ export function EventRegistrationPage({ eventId }: { eventId: string }) {
           registered.some((item) => item.attendee_id === student.attendee_id),
       ).length,
   )
+  // Next to the section list, so choosing and registering happen in one place.
+  const registerAction = (
+    <div className="space-y-3 border-t pt-4">
+      <div className="flex flex-wrap gap-2">
+        <Button
+          disabled={
+            selectedSections.length === 0 ||
+            eligibleCount === 0 ||
+            mutation.isPending ||
+            sectionsQuery.isLoading ||
+            sectionsQuery.isError ||
+            registrationQuery.isLoading ||
+            registrationQuery.isError ||
+            studentQueries.isLoading ||
+            studentQueries.isError
+          }
+          onClick={() => mutation.mutate()}
+        >
+          <Check />
+          {mutation.isPending ? "Registering…" : "Register selected sections"}
+        </Button>
+      </div>
+      {saveSectionsMutation.isPending && (
+        <p role="status" className="text-sm text-muted-foreground">
+          Saving eligible sections…
+        </p>
+      )}
+      {saveSectionsMutation.isSuccess && !saveSectionsMutation.isPending && (
+        <p role="status" className="text-sm text-muted-foreground">
+          Sections saved. Press "Register selected sections" to add their
+          students.
+        </p>
+      )}
+      {saveSectionsMutation.isError && (
+        <div className="space-y-2" role="alert">
+          <p className="text-sm text-destructive">
+            Could not save eligible sections.
+          </p>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => saveSectionsMutation.mutate(selectedSections)}
+          >
+            Retry saving sections
+          </Button>
+        </div>
+      )}
+      {mutation.isSuccess && (
+        <p className="text-sm text-muted-foreground">
+          Registration population updated.
+        </p>
+      )}
+      {mutation.isError && (
+        <p className="text-sm text-destructive">
+          Some registrations could not be created. Refresh and retry.
+        </p>
+      )}
+    </div>
+  )
   if (eventQuery.isLoading)
     return (
       <Card>
@@ -376,10 +436,11 @@ export function EventRegistrationPage({ eventId }: { eventId: string }) {
               <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
                 {orderedSections.map((section) => {
                   const checked = selectedSections.includes(section.id)
+                  const enrolled = enrolledBySection.get(section.id)
                   return (
                     <label
                       key={section.id}
-                      className={`flex min-h-16 cursor-pointer items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-muted/50 ${checked ? "border-primary bg-primary/5" : "bg-background"}`}
+                      className={`flex min-h-16 cursor-pointer items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-muted/50 ${checked ? "border-primary bg-primary/5" : enrolled === 0 ? "bg-background text-muted-foreground" : "bg-background"}`}
                     >
                       <input
                         type="checkbox"
@@ -395,15 +456,18 @@ export function EventRegistrationPage({ eventId }: { eventId: string }) {
                         <span className="text-sm text-muted-foreground">
                           {yearLabel(section.year_level)} ·{" "}
                           {section.academic_year}
-                          {enrolledBySection.has(section.id)
-                            ? ` · ${enrolledBySection.get(section.id)} students`
-                            : ""}
+                          {enrolled === undefined
+                            ? ""
+                            : enrolled === 0
+                              ? " · No students yet"
+                              : ` · ${enrolled} ${enrolled === 1 ? "student" : "students"}`}
                         </span>
                       </span>
                     </label>
                   )
                 })}
               </div>
+              {registerAction}
             </>
           )}
         </CardContent>
@@ -465,64 +529,6 @@ export function EventRegistrationPage({ eventId }: { eventId: string }) {
               }
             />
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              disabled={
-                selectedSections.length === 0 ||
-                eligibleCount === 0 ||
-                mutation.isPending ||
-                sectionsQuery.isLoading ||
-                sectionsQuery.isError ||
-                registrationQuery.isLoading ||
-                registrationQuery.isError ||
-                studentQueries.isLoading ||
-                studentQueries.isError
-              }
-              onClick={() => mutation.mutate()}
-            >
-              <Check />
-              {mutation.isPending
-                ? "Registering…"
-                : "Register selected sections"}
-            </Button>
-          </div>
-          {saveSectionsMutation.isPending && (
-            <p role="status" className="text-sm text-muted-foreground">
-              Saving eligible sections…
-            </p>
-          )}
-          {saveSectionsMutation.isSuccess &&
-            !saveSectionsMutation.isPending && (
-              <p role="status" className="text-sm text-muted-foreground">
-                Sections saved. Press "Register selected sections" to add their
-                students.
-              </p>
-            )}
-          {saveSectionsMutation.isError && (
-            <div className="space-y-2" role="alert">
-              <p className="text-sm text-destructive">
-                Could not save eligible sections.
-              </p>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => saveSectionsMutation.mutate(selectedSections)}
-              >
-                Retry saving sections
-              </Button>
-            </div>
-          )}
-          {mutation.isSuccess && (
-            <p className="text-sm text-muted-foreground">
-              Registration population updated.
-            </p>
-          )}
-          {mutation.isError && (
-            <p className="text-sm text-destructive">
-              Some registrations could not be created. Refresh and retry.
-            </p>
-          )}
         </CardContent>
       </Card>
       <div className="flex gap-2">
