@@ -762,7 +762,7 @@ function SectionList({
       />
 
       <Dialog open={sectionDialog} onOpenChange={setSectionDialog}>
-        <DialogContent className={`${modalShell} sm:max-w-xl sm:p-0`}>
+        <DialogContent className={`${modalShell} sm:max-w-2xl sm:p-0`}>
           <DialogHeader className={modalHeader}>
             <DialogTitle className="text-xl">
               {editingSection ? "Edit Section" : "Add Section"}
@@ -782,11 +782,11 @@ function SectionList({
             noValidate
           >
             <div className={`${modalBody} flex flex-col gap-6`}>
-              <ModalSection title="Section details" className="sm:grid-cols-2">
+              <ModalSection title="Section details" className="sm:grid-cols-3">
                 <SectionField
                   id="section-program"
                   label="Course"
-                  className="sm:col-span-2"
+                  className="sm:col-span-3"
                 >
                   <Select
                     value={programId}
@@ -805,26 +805,6 @@ function SectionList({
                       {programs.map((program: any) => (
                         <SelectItem key={program.id} value={program.id}>
                           {program.program_code} · {program.program_name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </SectionField>
-                <SectionField id="section-year" label="Academic Year">
-                  <Select
-                    value={academicYearId}
-                    onValueChange={setAcademicYearId}
-                  >
-                    <SelectTrigger
-                      id="section-year"
-                      className="w-full data-[size=default]:h-11"
-                    >
-                      <SelectValue placeholder="Select academic year" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {years.map((year: any) => (
-                        <SelectItem key={year.id} value={year.id}>
-                          {year.label}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -856,12 +836,44 @@ function SectionList({
                     </SelectContent>
                   </Select>
                 </SectionField>
+                <SectionField id="section-code" label="Section">
+                  <Input
+                    id="section-code"
+                    value={sectionCode}
+                    onChange={(event) =>
+                      setSectionCode(event.target.value.toUpperCase())
+                    }
+                    placeholder="3A"
+                    maxLength={20}
+                    className="h-11"
+                  />
+                </SectionField>
+                <SectionField id="section-year" label="Academic Year">
+                  <Select
+                    value={academicYearId}
+                    onValueChange={setAcademicYearId}
+                  >
+                    <SelectTrigger
+                      id="section-year"
+                      className="w-full data-[size=default]:h-11"
+                    >
+                      <SelectValue placeholder="Select academic year" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {years.map((year: any) => (
+                        <SelectItem key={year.id} value={year.id}>
+                          {year.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </SectionField>
                 {canChooseMajor && (
                   <SectionField
                     id="section-major"
                     label="Major"
                     hint="Required for third- and fourth-year sections."
-                    className="sm:col-span-2"
+                    className="sm:col-span-3"
                   >
                     <Select value={majorId} onValueChange={setMajorId}>
                       <SelectTrigger
@@ -880,23 +892,6 @@ function SectionList({
                     </Select>
                   </SectionField>
                 )}
-                <SectionField
-                  id="section-code"
-                  label="Section"
-                  hint="The section code, for example 3A."
-                  className="sm:col-span-2"
-                >
-                  <Input
-                    id="section-code"
-                    value={sectionCode}
-                    onChange={(event) =>
-                      setSectionCode(event.target.value.toUpperCase())
-                    }
-                    placeholder="3A"
-                    maxLength={20}
-                    className="h-11"
-                  />
-                </SectionField>
               </ModalSection>
             </div>
             <DialogFooter className={modalFooter}>

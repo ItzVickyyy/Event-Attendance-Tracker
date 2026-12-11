@@ -366,6 +366,8 @@ export function RecordsWorkspace({
             </Link>
           </Button>
           <Button
+            variant="cta"
+            size="cta"
             onClick={exportAttendance}
             disabled={
               tab === "corrections" ||
