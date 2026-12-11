@@ -104,9 +104,24 @@ export const Route = createFileRoute("/_layout/scanner")({
   }),
 })
 
+function scanState(record: QueuedScanRecord): {
+  label: string
+  tone: string
+} {
+  if (record.synced && record.sync_status === "DUPLICATE")
+    return { label: "Already recorded", tone: "text-amber-600" }
+  if (record.synced) return { label: "Saved", tone: "text-green-600" }
+  if (record.sync_status === "REJECTED")
+    return { label: "Not saved", tone: "text-destructive" }
+  return { label: "Waiting to sync", tone: "text-amber-600" }
+}
+
+const SCAN_METHOD_LABEL = { nfc: "NFC", qr: "QR", manual: "Manual" } as const
+
 function useSyncStatus(eventId?: string) {
   const [online, setOnline] = useState(() => navigator.onLine)
   const [pendingScans, setPendingScans] = useState<QueuedScanRecord[]>([])
+  const [eventScans, setEventScans] = useState<QueuedScanRecord[]>([])
   const [unassignedPendingCount, setUnassignedPendingCount] = useState(0)
   const [otherAccountPendingCount, setOtherAccountPendingCount] = useState(0)
   const [isSyncing, setIsSyncing] = useState(false)
@@ -131,14 +146,22 @@ function useSyncStatus(eventId?: string) {
             )
           : [],
       )
+      setEventScans(
+        eventId
+          ? queued
+              .filter((record) => record.event_id === eventId)
+              .sort((a, b) => b.created_at.localeCompare(a.created_at))
+          : [],
+      )
       setUnassignedPendingCount(unassigned.length)
       setOtherAccountPendingCount(otherAccountCount)
     } catch {
       setPendingScans([])
+      setEventScans([])
       setUnassignedPendingCount(0)
       setOtherAccountPendingCount(0)
     }
-  }, [])
+  }, [eventId])
 
   const reloadRoster = useCallback(async () => {
     if (!eventId) {
@@ -265,6 +288,7 @@ function useSyncStatus(eventId?: string) {
   return {
     online,
     pendingScans,
+    eventScans,
     unassignedPendingCount,
     otherAccountPendingCount,
     isSyncing,
@@ -308,6 +332,7 @@ async function exportLegacyAttendanceScans(): Promise<void> {
 function SyncStatusCard({
   online,
   pendingScans,
+  eventScans,
   unassignedPendingCount,
   otherAccountPendingCount,
   isSyncing,
@@ -320,6 +345,7 @@ function SyncStatusCard({
 }: {
   online: boolean
   pendingScans: QueuedScanRecord[]
+  eventScans: QueuedScanRecord[]
   unassignedPendingCount: number
   otherAccountPendingCount: number
   isSyncing: boolean
@@ -467,6 +493,49 @@ function SyncStatusCard({
               </Button>
             </div>
           )}
+
+        {eventId && eventScans.length > 0 && (
+          <div className="space-y-2 border-t pt-3" data-testid="recent-scans">
+            <div className="flex items-center justify-between text-sm">
+              <span className="font-medium">Recent scans</span>
+              <span className="text-muted-foreground">
+                {eventScans.filter((scan) => scan.synced).length} saved ·{" "}
+                {eventScans.filter((scan) => !scan.synced).length} waiting
+              </span>
+            </div>
+            <ul className="space-y-1.5 text-sm">
+              {eventScans.slice(0, 5).map((scan) => {
+                const state = scanState(scan)
+                const name = roster?.entries.find(
+                  (entry) => entry.attendee_id === scan.attendee_id,
+                )?.person_name
+                return (
+                  <li
+                    key={scan.id}
+                    className="flex items-center justify-between gap-2"
+                  >
+                    <span className="min-w-0 truncate">
+                      {name ?? "Attendee"}
+                      <span className="ml-2 text-xs text-muted-foreground">
+                        {SCAN_METHOD_LABEL[scan.scan_method]} ·{" "}
+                        {new Date(scan.created_at).toLocaleTimeString([], {
+                          hour: "numeric",
+                          minute: "2-digit",
+                          second: "2-digit",
+                        })}
+                      </span>
+                    </span>
+                    <span
+                      className={`shrink-0 text-xs font-medium ${state.tone}`}
+                    >
+                      {state.label}
+                    </span>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+        )}
 
         {eventId && (
           <div className="flex items-center justify-between gap-2 border-t pt-3">
@@ -1348,6 +1417,7 @@ function Scanner() {
       <SyncStatusCard
         online={syncStatus.online}
         pendingScans={syncStatus.pendingScans}
+        eventScans={syncStatus.eventScans}
         unassignedPendingCount={syncStatus.unassignedPendingCount}
         otherAccountPendingCount={syncStatus.otherAccountPendingCount}
         isSyncing={syncStatus.isSyncing}
