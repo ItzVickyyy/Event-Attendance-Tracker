@@ -268,6 +268,7 @@ async function readQueue(page: Page): Promise<QueueRecordLike[]> {
 async function runForegroundSync(page: Page): Promise<{
   processedCount: number
   syncedCount: number
+  duplicateCount: number
   needsRetry: boolean
   authRequired: boolean
 }> {
@@ -458,6 +459,7 @@ test.describe("Foreground sync fallback (no service worker)", () => {
 
     const result = await runForegroundSync(page)
     expect(result.syncedCount).toBe(1)
+    expect(result.duplicateCount).toBe(1)
 
     const [queued] = await readQueue(page)
     expect(queued.synced).toBe(true)

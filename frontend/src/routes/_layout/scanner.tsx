@@ -54,7 +54,11 @@ import {
   type AttendanceSession,
   getActiveAttendanceSession,
 } from "@/data/attendanceSessions"
-import { setupSyncStatusListener, syncNow } from "@/data/sync"
+import {
+  duplicateScansMessage,
+  setupSyncStatusListener,
+  syncNow,
+} from "@/data/sync"
 import { extractNfcCredential } from "@/lib/nfcCredential"
 
 function getSessionLabel(
@@ -240,6 +244,8 @@ function useSyncStatus(eventId?: string) {
         if (result.authRequired)
           toast.error("Sign in again to sync pending scans")
         else if (result.needsRetry) toast.error("Some scans failed to sync")
+        const duplicates = duplicateScansMessage(result.duplicateCount)
+        if (duplicates) toast.info(duplicates)
       }
     } catch {
       setIsSyncing(false)

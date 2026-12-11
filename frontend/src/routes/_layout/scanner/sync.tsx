@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { getAllQueuedScans, type QueuedScanRecord } from "@/data"
 import { rememberOfflineAccount } from "@/data/account"
-import { syncNow } from "@/data/sync"
+import { duplicateScansMessage, syncNow } from "@/data/sync"
 
 export const Route = createFileRoute("/_layout/scanner/sync")({
   beforeLoad: async () => {
@@ -57,6 +57,8 @@ function SyncQueuePage() {
         toast.error("Sign in again to sync pending scans")
       else if (result.needsRetry) toast.error("Some scans still need retry")
       else toast.success("Sync completed")
+      const duplicates = duplicateScansMessage(result.duplicateCount)
+      if (duplicates) toast.info(duplicates)
     } catch {
       toast.error("Sync failed")
     } finally {

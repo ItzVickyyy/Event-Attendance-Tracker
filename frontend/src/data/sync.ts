@@ -156,6 +156,8 @@ export interface ForegroundSyncResult {
   processedCount: number
   /** Number of those records now synced (including 409 duplicates). */
   syncedCount: number
+  /** How many of those the server already had (409 "Already Recorded"); they are in `syncedCount` too. */
+  duplicateCount: number
   /** True if any record failed in a way worth a user-visible retry hint. */
   needsRetry: boolean
   /** True if any record could not sync because of a missing/expired token. */
@@ -200,6 +202,7 @@ async function executeForegroundSync(): Promise<ForegroundSyncResult> {
     ? allPending.filter((record) => record.account_id === accountId)
     : []
   let syncedCount = 0
+  let duplicateCount = 0
   let needsRetry = false
   let authRequired = false
 
@@ -208,6 +211,7 @@ async function executeForegroundSync(): Promise<ForegroundSyncResult> {
   for (const record of pending) {
     const outcome = await syncOneQueuedRecord(record)
     if (outcome === "synced" || outcome === "duplicate") syncedCount += 1
+    if (outcome === "duplicate") duplicateCount += 1
     if (outcome === "retry") needsRetry = true
     if (outcome === "unauthorized") authRequired = true
   }
@@ -219,6 +223,7 @@ async function executeForegroundSync(): Promise<ForegroundSyncResult> {
   return {
     processedCount: pending.length,
     syncedCount,
+    duplicateCount,
     needsRetry,
     authRequired: authRequired || (allPending.length > 0 && !accountId),
   }
@@ -306,6 +311,16 @@ export interface SyncNowResult {
   mechanism: "service-worker" | "foreground"
   authRequired: boolean
   needsRetry: boolean
+  /** Foreground sync only: scans the server already had. The service worker does not report this; the Recent scans list shows "Already recorded". */
+  duplicateCount?: number
+}
+
+/** Plain sentence for the officer, or null when there is nothing to say. */
+export function duplicateScansMessage(count?: number): string | null {
+  if (!count) return null
+  return count === 1
+    ? "1 scan was already recorded on the server, so it was not added again"
+    : `${count} scans were already recorded on the server, so they were not added again`
 }
 
 /**
@@ -342,5 +357,6 @@ export async function syncNow(): Promise<SyncNowResult> {
     mechanism: "foreground",
     authRequired: result.authRequired,
     needsRetry: result.needsRetry,
+    duplicateCount: result.duplicateCount,
   }
 }
