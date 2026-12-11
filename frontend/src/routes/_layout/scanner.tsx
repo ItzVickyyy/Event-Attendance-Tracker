@@ -1317,13 +1317,14 @@ function Scanner() {
                   void handleNfcLookup(nfcUid.trim().toUpperCase())
                 }
               }}
-              disabled={scanning}
+              disabled={scanning || !eventId}
               className="flex-1 font-mono"
             />
             <LoadingButton
               loading={scanning}
               onClick={scanNfc}
-              disabled={scanning || !nfcSupported}
+              disabled={scanning || !nfcSupported || !eventId}
+              title={eventId ? undefined : "Pick an event first"}
             >
               {permissionDenied ? "Request Permission" : "Scan NFC Tag"}
             </LoadingButton>
@@ -1359,7 +1360,8 @@ function Scanner() {
                 <LoadingButton
                   loading={qrScanning}
                   onClick={scanQr}
-                  disabled={qrScanning}
+                  disabled={qrScanning || !eventId}
+                  title={eventId ? undefined : "Pick an event first"}
                   className="flex-1"
                 >
                   Start QR Scanner
@@ -1394,6 +1396,8 @@ function Scanner() {
             placeholder="Search by student number or name..."
             value={manualSearch}
             aria-label="Search students for manual attendance"
+            disabled={!eventId}
+            title={eventId ? undefined : "Pick an event first"}
             onChange={(e) => {
               setManualSearch(e.target.value)
               setShowManualPicker(false)
