@@ -116,7 +116,7 @@ export function EventRosterPanel({ eventId }: { eventId: string }) {
       description={
         selectedSessionId
           ? "Registered attendees and their attendance in the chosen session."
-          : "Registered attendees. Pick a session to see who attended."
+          : "Registered attendees and their latest attendance. Pick a session to see only that one."
       }
       filters={
         <div className="flex flex-col gap-3">

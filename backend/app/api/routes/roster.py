@@ -165,16 +165,27 @@ def _build_roster_entries(
     credentials_by_attendee_id: dict[uuid.UUID, list[RosterCredential]] = {}
     attendance_by_registration_id: dict[uuid.UUID, Attendance] = {}
 
-    if attendance_session_id and registrations:
-        session_record = session.get(AttendanceSession, attendance_session_id)
-        if not session_record or session_record.event_id != event_id:
-            raise HTTPException(status_code=404, detail="Attendance session not found")
-        attendance_records = session.exec(
-            select(Attendance).where(
-                col(Attendance.attendance_session_id) == attendance_session_id,
-                col(Attendance.registration_id).in_([reg.id for reg in registrations]),
+    # One session when asked for. For the Live Roster table (details) with no
+    # session, every session counts and each person's newest record is shown, so
+    # only people with no record at all come out as absent. The scanner's plain
+    # roster carries no attendance without a session.
+    if registrations and (attendance_session_id or include_details):
+        statement = select(Attendance).where(
+            col(Attendance.registration_id).in_([reg.id for reg in registrations])
+        )
+        if attendance_session_id:
+            session_record = session.get(AttendanceSession, attendance_session_id)
+            if not session_record or session_record.event_id != event_id:
+                raise HTTPException(
+                    status_code=404, detail="Attendance session not found"
+                )
+            statement = statement.where(
+                col(Attendance.attendance_session_id) == attendance_session_id
             )
+        attendance_records = session.exec(
+            statement.order_by(col(Attendance.created_at))
         ).all()
+        # Oldest first, so the newest record of a registration wins.
         attendance_by_registration_id = {
             record.registration_id: record for record in attendance_records
         }

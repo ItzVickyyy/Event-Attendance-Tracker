@@ -356,6 +356,19 @@ def test_roster_and_records_carry_the_same_details(
     assert entry["scanned_by_name"]
     assert entry["recorded_at"]
 
+    # No session picked: the Live Roster still shows who was recorded, and the
+    # registered attendee without a record has no status (the table says Absent).
+    absent = _create_attendee(client, headers, "faculty")
+    _register(client, headers, event_id=event_id, attendee_id=absent)
+    everyone = client.get(
+        f"{settings.API_V1_STR}/events/{event_id}/roster",
+        headers=headers,
+        params={"include_details": "true"},
+    ).json()["data"]
+    by_attendee = {item["attendee_id"]: item for item in everyone}
+    assert by_attendee[attendee]["attendance_status"] == "present"
+    assert by_attendee[absent].get("attendance_status") is None
+
     # The scanner's download carries none of it.
     plain = client.get(
         f"{settings.API_V1_STR}/events/{event_id}/roster",

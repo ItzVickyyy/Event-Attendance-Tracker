@@ -107,7 +107,7 @@ const methods: Record<string, { label: string; icon: LucideIcon }> = {
 }
 
 const clock = (value?: string | null) =>
-  value ? format(new Date(value), "p") : ""
+  value ? format(new Date(value), "pp") : ""
 
 const Dash = () => <span className="text-muted-foreground">—</span>
 
@@ -187,9 +187,9 @@ export function attendeeColumns({
             {recorded ? (
               <>
                 <div className="font-medium">
-                  {format(new Date(recorded), "PP")}
+                  {format(new Date(recorded), "pp")}
                 </div>
-                <div>{format(new Date(recorded), "p")}</div>
+                <div>{format(new Date(recorded), "PP")}</div>
               </>
             ) : null}
             {scannedBy ? (
