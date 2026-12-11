@@ -122,9 +122,9 @@ export function EventRosterPanel({ eventId }: { eventId: string }) {
       }
       filters={
         <div className="flex flex-col gap-3">
-          <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-[2fr_repeat(4,minmax(0,1fr))]">
+          <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-[2fr_repeat(4,minmax(0,1fr))]">
             <FilterSearch
-              className="sm:col-span-2 lg:col-span-3 2xl:col-span-1"
+              className="sm:col-span-2 lg:col-span-4 2xl:col-span-1"
               ariaLabel="Search event roster"
               value={filters.search}
               onChange={setFilter("search")}
