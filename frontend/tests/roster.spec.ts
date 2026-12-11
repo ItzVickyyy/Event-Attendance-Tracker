@@ -648,7 +648,7 @@ test.describe("Offline roster caching and scanning", () => {
     await page.context().setOffline(true)
     await expect(card.getByText("Offline", { exact: true })).toBeVisible()
 
-    await page.fill('input[placeholder="8F:49:5B:74"]', "CRED-1")
+    await page.fill('input[placeholder="Card code"]', "CRED-1")
     await page.keyboard.press("Enter")
 
     await expect(page.getByText("Scan queued - Jane Doe")).toBeVisible()
@@ -692,7 +692,7 @@ test.describe("Offline roster caching and scanning", () => {
 
     await page.context().setOffline(true)
 
-    await page.fill('input[placeholder="8F:49:5B:74"]', "UNKNOWN-CRED")
+    await page.fill('input[placeholder="Card code"]', "UNKNOWN-CRED")
     await page.keyboard.press("Enter")
 
     await expect(
@@ -721,7 +721,7 @@ test.describe("Offline roster caching and scanning", () => {
 
     await page.context().setOffline(true)
 
-    await page.fill('input[placeholder="8F:49:5B:74"]', "CRED-1")
+    await page.fill('input[placeholder="Card code"]', "CRED-1")
     await page.keyboard.press("Enter")
 
     await expect(
@@ -762,11 +762,11 @@ test.describe("Offline roster caching and scanning", () => {
 
     await page.context().setOffline(true)
 
-    await page.fill('input[placeholder="8F:49:5B:74"]', "CRED-1")
+    await page.fill('input[placeholder="Card code"]', "CRED-1")
     await page.keyboard.press("Enter")
     await expect(page.getByText("Scan queued - Jane Doe")).toBeVisible()
 
-    await page.fill('input[placeholder="8F:49:5B:74"]', "CRED-1")
+    await page.fill('input[placeholder="Card code"]', "CRED-1")
     await page.keyboard.press("Enter")
     await expect(
       page

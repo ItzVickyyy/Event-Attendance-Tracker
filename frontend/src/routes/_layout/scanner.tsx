@@ -418,7 +418,8 @@ function SyncStatusCard({
           <div className="flex items-center justify-between border-b pb-3 text-sm">
             <span className="text-muted-foreground">Active session</span>
             <span className="font-medium">
-              {activeSession.name} · {activeSession.session_type}
+              {activeSession.name} ·{" "}
+              {getSessionLabel(activeSession.session_type, activeSession.name)}
             </span>
           </div>
         ) : eventId ? (
@@ -1118,7 +1119,7 @@ function Scanner() {
 
   return (
     <div className="mx-auto grid w-full max-w-5xl grid-cols-1 gap-6 lg:grid-cols-2">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 max-lg:order-1">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 max-lg:order-1 lg:col-span-2">
         <div>
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
             Attendance Scanner
@@ -1154,52 +1155,54 @@ function Scanner() {
         </div>
       </div>
 
-      {eventId && (
-        <Card
-          className={`max-lg:order-2 ${
-            syncStatus.activeSession?.session_type === "TIME_IN"
-              ? "border-2 border-green-600 bg-green-500/5"
-              : syncStatus.activeSession?.session_type === "TIME_OUT"
-                ? "border-2 border-orange-500 bg-orange-500/5"
-                : "border border-dashed"
-          }`}
-          data-testid="active-attendance-mode"
-        >
-          <CardContent className="flex items-center justify-between gap-4 py-4">
-            <div className="space-y-1">
-              <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                Current attendance mode
-              </div>
-              <div className="text-xl font-bold">
-                {syncStatus.activeSession
+      <Card
+        className={`max-lg:order-2 ${
+          syncStatus.activeSession?.session_type === "TIME_IN"
+            ? "border-2 border-green-600 bg-green-500/5"
+            : syncStatus.activeSession?.session_type === "TIME_OUT"
+              ? "border-2 border-orange-500 bg-orange-500/5"
+              : "border border-dashed"
+        }`}
+        data-testid="active-attendance-mode"
+      >
+        <CardContent className="flex items-center justify-between gap-4 py-4">
+          <div className="space-y-1">
+            <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Current attendance mode
+            </div>
+            <div className="text-xl font-bold">
+              {!eventId
+                ? "NO EVENT SELECTED"
+                : syncStatus.activeSession
                   ? `${getSessionLabel(syncStatus.activeSession.session_type, syncStatus.activeSession.name)} ACTIVE`
                   : "NO ACTIVE SESSION"}
-              </div>
-              <p className="text-sm text-muted-foreground">
-                {syncStatus.activeSession
+            </div>
+            <p className="text-sm text-muted-foreground">
+              {!eventId
+                ? "Pick an event above to see its attendance mode."
+                : syncStatus.activeSession
                   ? syncStatus.activeSession.name
                   : pickedEvent && pickedEvent.status !== "open"
                     ? `This event is ${pickedEvent.status}. Open it before scanning.`
                     : "Scanning is disabled until an officer activates a session."}
-              </p>
-            </div>
-            <Badge
-              variant={
-                syncStatus.activeSession?.session_type === "TIME_IN"
-                  ? "default"
-                  : "outline"
-              }
-            >
-              {syncStatus.activeSession
-                ? getSessionLabel(
-                    syncStatus.activeSession.session_type,
-                    syncStatus.activeSession.name,
-                  )
-                : "INACTIVE"}
-            </Badge>
-          </CardContent>
-        </Card>
-      )}
+            </p>
+          </div>
+          <Badge
+            variant={
+              syncStatus.activeSession?.session_type === "TIME_IN"
+                ? "default"
+                : "outline"
+            }
+          >
+            {syncStatus.activeSession
+              ? getSessionLabel(
+                  syncStatus.activeSession.session_type,
+                  syncStatus.activeSession.name,
+                )
+              : "INACTIVE"}
+          </Badge>
+        </CardContent>
+      </Card>
 
       {lastResult ? (
         <Card
@@ -1292,7 +1295,7 @@ function Scanner() {
           )}
           <div className="flex items-center gap-2">
             <Input
-              placeholder="8F:49:5B:74"
+              placeholder="Card code"
               value={nfcUid}
               onChange={(e) => setNfcUid(e.target.value.toUpperCase())}
               onKeyDown={(e) => {
