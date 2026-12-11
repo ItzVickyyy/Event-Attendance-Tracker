@@ -85,6 +85,34 @@ export function FilterSelect({
   )
 }
 
+export function FilterDate({
+  id,
+  label,
+  value,
+  onChange,
+  className,
+}: {
+  id: string
+  label: string
+  /** A day as YYYY-MM-DD, or "" for any day. */
+  value: string
+  onChange: (value: string) => void
+  className?: string
+}) {
+  return (
+    <label htmlFor={id} className={cn(filterLabelClass, className)}>
+      <span>{label}</span>
+      <input
+        id={id}
+        type="date"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className={formControlClass}
+      />
+    </label>
+  )
+}
+
 export function ResetFiltersButton({ onClick }: { onClick: () => void }) {
   return (
     <Button

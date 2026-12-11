@@ -21,6 +21,7 @@ import {
 import { DataTable } from "@/components/Common/DataTable"
 import { ErrorState, LoadingState } from "@/components/Common/FeedbackState"
 import {
+  FilterDate,
   FilterSearch,
   FilterSelect,
   ResetFiltersButton,
@@ -86,6 +87,7 @@ export function RecordsWorkspace({
   const [status, setStatus] = useState("all")
   const [method, setMethod] = useState("all")
   const [sectionId, setSectionId] = useState("all")
+  const [day, setDay] = useState("")
   // Ask the server only once typing pauses.
   useEffect(() => {
     const timer = window.setTimeout(() => setSearch(searchText.trim()), 300)
@@ -96,7 +98,8 @@ export function RecordsWorkspace({
     searchText !== "" ||
     status !== "all" ||
     method !== "all" ||
-    sectionId !== "all"
+    sectionId !== "all" ||
+    day !== ""
   const resetFilters = () => {
     setEventId("all")
     setSearchText("")
@@ -104,6 +107,7 @@ export function RecordsWorkspace({
     setStatus("all")
     setMethod("all")
     setSectionId("all")
+    setDay("")
   }
   // The old History page opens on the Archive tab; Awaiting Time-Out always
   // opens on Attendee, whatever tab was last used.
@@ -209,6 +213,7 @@ export function RecordsWorkspace({
       status,
       method,
       sectionId,
+      day,
     ],
     initialPageParam: 0,
     queryFn: async ({ pageParam }) => {
@@ -229,6 +234,7 @@ export function RecordsWorkspace({
             : { attendance_status: status as AttendanceStatus }),
           ...(method === "all" ? {} : { scan_method: method as ScanMethod }),
           ...(sectionId === "all" ? {} : { section_id: sectionId }),
+          ...(day ? { session_date: day } : {}),
         },
       })
       return response.data
@@ -274,6 +280,7 @@ export function RecordsWorkspace({
             status === "all" ? undefined : (status as AttendanceStatus),
           scan_method: method === "all" ? undefined : (method as ScanMethod),
           section_id: sectionId === "all" ? undefined : sectionId,
+          session_date: day || undefined,
         },
         responseType: "blob",
       } as Parameters<typeof AttendanceService.exportAttendances>[0])
@@ -403,7 +410,7 @@ export function RecordsWorkspace({
             data={listState ? [] : rows}
             selection={recordSelection}
             filters={
-              <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_repeat(4,minmax(0,1fr))]">
+              <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-[2fr_repeat(5,minmax(0,1fr))]">
                 <FilterSearch
                   value={searchText}
                   onChange={setSearchText}
@@ -431,6 +438,12 @@ export function RecordsWorkspace({
                     { value: "all", label: "All sections" },
                     ...sectionOptions,
                   ]}
+                />
+                <FilterDate
+                  id="records-date"
+                  label="Session date"
+                  value={day}
+                  onChange={setDay}
                 />
                 <FilterSelect
                   id="records-status"
