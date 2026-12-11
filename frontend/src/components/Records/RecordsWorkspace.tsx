@@ -4,6 +4,7 @@ import { AlertCircle, Download, Loader2 } from "lucide-react"
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
 import {
+  AcademicRegistryService,
   type AttendancePublic,
   AttendanceService,
   type AttendanceStatus,
@@ -84,6 +85,7 @@ export function RecordsWorkspace({
   const [search, setSearch] = useState("")
   const [status, setStatus] = useState("all")
   const [method, setMethod] = useState("all")
+  const [sectionId, setSectionId] = useState("all")
   // Ask the server only once typing pauses.
   useEffect(() => {
     const timer = window.setTimeout(() => setSearch(searchText.trim()), 300)
@@ -93,13 +95,15 @@ export function RecordsWorkspace({
     eventId !== "all" ||
     searchText !== "" ||
     status !== "all" ||
-    method !== "all"
+    method !== "all" ||
+    sectionId !== "all"
   const resetFilters = () => {
     setEventId("all")
     setSearchText("")
     setSearch("")
     setStatus("all")
     setMethod("all")
+    setSectionId("all")
   }
   // The old History page opens on the Archive tab; Awaiting Time-Out always
   // opens on Attendee, whatever tab was last used.
@@ -170,6 +174,31 @@ export function RecordsWorkspace({
     enabled: Boolean(academicYearId),
   })
 
+  // The Section filter offers the selected academic year's sections.
+  const sectionsQuery = useQuery({
+    queryKey: ["academicRegistrySections", "records"],
+    queryFn: () => AcademicRegistryService.registryReadSections(),
+  })
+  const sectionOptions = (sectionsQuery.data?.data.data ?? [])
+    .filter((section) => section.academic_year_id === academicYearId)
+    .map((section) => {
+      const prefix = [section.program_code, section.major_code]
+        .map((part) => part?.trim() ?? "")
+        .filter(Boolean)
+        .join(" ")
+      const code = section.section_code?.trim() || section.section_name.trim()
+      const started = code
+        .toLocaleUpperCase()
+        .startsWith(prefix.toLocaleUpperCase())
+      return {
+        value: section.id,
+        label: !prefix || started ? code : `${prefix} ${code}`,
+      }
+    })
+    .sort((a, b) =>
+      a.label.localeCompare(b.label, undefined, { numeric: true }),
+    )
+
   const attendanceQuery = useInfiniteQuery({
     queryKey: [
       "records-attendance",
@@ -179,6 +208,7 @@ export function RecordsWorkspace({
       search,
       status,
       method,
+      sectionId,
     ],
     initialPageParam: 0,
     queryFn: async ({ pageParam }) => {
@@ -198,6 +228,7 @@ export function RecordsWorkspace({
             ? {}
             : { attendance_status: status as AttendanceStatus }),
           ...(method === "all" ? {} : { scan_method: method as ScanMethod }),
+          ...(sectionId === "all" ? {} : { section_id: sectionId }),
         },
       })
       return response.data
@@ -242,6 +273,7 @@ export function RecordsWorkspace({
           attendance_status:
             status === "all" ? undefined : (status as AttendanceStatus),
           scan_method: method === "all" ? undefined : (method as ScanMethod),
+          section_id: sectionId === "all" ? undefined : sectionId,
         },
         responseType: "blob",
       } as Parameters<typeof AttendanceService.exportAttendances>[0])
@@ -371,7 +403,7 @@ export function RecordsWorkspace({
             data={listState ? [] : rows}
             selection={recordSelection}
             filters={
-              <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_repeat(3,minmax(0,1fr))]">
+              <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_repeat(4,minmax(0,1fr))]">
                 <FilterSearch
                   value={searchText}
                   onChange={setSearchText}
@@ -388,6 +420,16 @@ export function RecordsWorkspace({
                       value: event.id,
                       label: event.event_name,
                     })),
+                  ]}
+                />
+                <FilterSelect
+                  id="records-section"
+                  label="Section"
+                  value={sectionId}
+                  onChange={setSectionId}
+                  options={[
+                    { value: "all", label: "All sections" },
+                    ...sectionOptions,
                   ]}
                 />
                 <FilterSelect
