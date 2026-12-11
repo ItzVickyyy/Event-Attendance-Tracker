@@ -72,6 +72,9 @@ function getSessionLabel(
 }
 
 const LAST_EVENT_KEY = "eat.scanner.lastEventId"
+// Same as MIN_TIME_OUT_GAP in backend services/attendance_processing.py: a
+// repeat scan sooner than this after the Time-In is "Already recorded".
+const TIME_OUT_GAP_MINUTES = 5
 
 export const Route = createFileRoute("/_layout/scanner")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -1191,7 +1194,10 @@ function Scanner() {
                   ? [
                       syncStatus.activeSession.name,
                       formatTime(syncStatus.activeSession.late_cutoff) &&
-                        `Late after ${formatTime(syncStatus.activeSession.late_cutoff)}`,
+                        `Late after ${formatTime(syncStatus.activeSession.late_cutoff)?.replace(" ", "\u00a0")}`,
+                      syncStatus.activeSession.session_type === "TIME_IN" &&
+                        pickedEvent?.attendance_mode === "time_in_time_out" &&
+                        `Scan again ${TIME_OUT_GAP_MINUTES}+ minutes after Time-In for Time-Out`,
                     ]
                       .filter(Boolean)
                       .join(" · ")
