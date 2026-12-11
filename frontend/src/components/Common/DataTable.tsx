@@ -285,8 +285,9 @@ export function DataTable<TData, TValue>({
                   className={cn(
                     "hover:bg-muted",
                     cardTable.row,
-                    // Every row is 60px tall at least (the Attendance Records height); 44px action buttons fit.
-                    "h-[3.75rem]",
+                    // Table mode: every row is 60px tall at least (the Attendance Records height); 44px action buttons fit.
+                    // Card mode (phones) must not get a fixed height: the flex card has to grow, or cards overlap.
+                    "@min-[59rem]/cards:h-[3.75rem]",
                     selection && cardTable.selectRow,
                   )}
                 >
