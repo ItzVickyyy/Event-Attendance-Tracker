@@ -136,8 +136,6 @@ function ManagementReports() {
         columns={columns}
         data={rangeInvalid ? [] : (report?.data ?? [])}
         getRowKey={(row) => row.event_id}
-        title="Attendance by event"
-        description="Registered, attended and late attendees of each event, and how they were scanned."
         selection={{
           getRowId: (row) => row.event_id,
           getRowLabel: (row) => row.event_name,

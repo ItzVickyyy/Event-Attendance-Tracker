@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query"
-import { ClipboardList } from "lucide-react"
 import { useState } from "react"
 import { DataTable } from "@/components/Common/DataTable"
 import { statusTone } from "@/components/Common/statusStyles"
@@ -145,13 +144,6 @@ export function AuditLogsPanel({
         </div>
       )}
       <DataTable<Entry, unknown>
-        title="Recent activity"
-        icon={ClipboardList}
-        description={
-          query.data
-            ? `${query.data.count} matching entries`
-            : "Review recorded API changes"
-        }
         filters={
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <label className="space-y-1 text-sm">

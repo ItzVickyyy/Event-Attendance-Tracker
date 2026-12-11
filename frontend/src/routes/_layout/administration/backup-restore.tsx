@@ -283,8 +283,6 @@ function BackupRestore() {
         columns={columns}
         data={backups}
         getRowKey={(run) => run.id}
-        title="Backup history"
-        description="Every backup of the database, newest first."
         emptyTitle={
           query.isError
             ? "Unable to load the backups"

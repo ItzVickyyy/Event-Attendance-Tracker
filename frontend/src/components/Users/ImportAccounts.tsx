@@ -115,7 +115,7 @@ export function ImportAccounts() {
 
   return (
     <>
-      <Button variant="outline" onClick={() => setImportOpen(true)}>
+      <Button variant="outline" size="cta" onClick={() => setImportOpen(true)}>
         Import accounts
       </Button>
       <Dialog

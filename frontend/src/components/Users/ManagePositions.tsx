@@ -40,7 +40,11 @@ export function ManagePositions() {
 
   return (
     <>
-      <Button variant="outline" onClick={() => setManagePositionsOpen(true)}>
+      <Button
+        variant="outline"
+        size="cta"
+        onClick={() => setManagePositionsOpen(true)}
+      >
         <Settings2 />
         Manage positions
       </Button>

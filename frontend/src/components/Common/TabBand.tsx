@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/button"
 
 // The tab row at the top of a page, above its cards, copied from BMIRMS
-// `records.tsx`: the active tab is a filled button, the others are plain.
+// `records.tsx`: the active tab is a filled button, the others are outlined buttons like the ones beside the CTA.
 export function TabBand<T extends string>({
   label,
   tabs,
@@ -24,10 +24,11 @@ export function TabBand<T extends string>({
           key={tab.id}
           type="button"
           role="tab"
-          variant={value === tab.id ? "default" : "ghost"}
+          variant={value === tab.id ? "default" : "outline"}
+          size="cta"
           aria-selected={value === tab.id}
           onClick={() => onChange(tab.id)}
-          className="min-h-11 rounded-md px-3"
+          className="rounded-md"
         >
           {tab.label}
         </Button>

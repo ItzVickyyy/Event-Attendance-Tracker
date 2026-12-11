@@ -356,7 +356,7 @@ export function RecordsWorkspace({
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" asChild>
+          <Button variant="outline" size="cta" asChild>
             <Link
               to="/records/incomplete"
               title="Show only records with no time-out yet"

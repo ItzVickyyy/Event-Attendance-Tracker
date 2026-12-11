@@ -94,7 +94,7 @@ export function AddWalkIn({ eventId }: { eventId: string }) {
       }}
     >
       <DialogTrigger asChild>
-        <Button variant="outline" className="min-h-12">
+        <Button variant="outline" size="cta">
           <UserPlus />
           Add walk-in
         </Button>

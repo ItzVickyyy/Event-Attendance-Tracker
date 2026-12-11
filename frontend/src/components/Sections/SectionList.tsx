@@ -595,13 +595,17 @@ function SectionList({
           Classes
         </h1>
         <div className="flex flex-col gap-2 sm:flex-row">
-          <Button variant="outline" onClick={() => setImportDialog(true)}>
+          <Button
+            variant="outline"
+            size="cta"
+            onClick={() => setImportDialog(true)}
+          >
             <FileUp />
             Import students
           </Button>
           {/* The primary (ringed) button follows the tab being looked at. */}
           {showAddStudent ? (
-            <Button variant="outline" onClick={openCreate}>
+            <Button variant="outline" size="cta" onClick={openCreate}>
               <Plus />
               Add section
             </Button>

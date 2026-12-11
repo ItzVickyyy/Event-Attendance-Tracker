@@ -25,8 +25,8 @@ import { Button } from "@/components/ui/button"
 export function ClassRepresentativesActions() {
   return (
     <>
-      <Button variant="outline" onClick={downloadTemplate}>
-        <Download className="mr-2 size-4" />
+      <Button variant="outline" size="cta" onClick={downloadTemplate}>
+        <Download />
         CSV Template
       </Button>
       <AddClassRepresentative />
