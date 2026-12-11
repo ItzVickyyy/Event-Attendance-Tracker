@@ -19,12 +19,16 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import {
+  type AttendancePublic,
+  AttendanceService,
   AttendeesService,
   EventsService,
   type StudentPublic,
   StudentsService,
   UsersService,
 } from "@/client"
+import { attendanceLabel } from "@/components/Attendance/attendanceLabel"
+import { statusTone } from "@/components/Common/statusStyles"
 import { formatTime } from "@/components/Events/eventFormat"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -1011,18 +1015,44 @@ function Scanner() {
 
   const manualLookupRequestIdRef = useRef(0)
   const manualLookupMutation = useMutation({
-    mutationFn: ({ query }: { query: string; requestId: number }) =>
-      StudentsService.readStudents({
-        query: { skip: 0, limit: 10, search: query },
-        throwOnError: false,
-      }),
+    mutationFn: async ({ query }: { query: string; requestId: number }) => {
+      // The same words also find who already has a record in the active
+      // session, so each result can say "Checked in". A failed lookup (offline,
+      // no permission) only leaves the results without that state.
+      const sessionId = syncStatus.activeSession?.id
+      const [students, attendance] = await Promise.all([
+        StudentsService.readStudents({
+          query: { skip: 0, limit: 10, search: query },
+          throwOnError: false,
+        }),
+        eventId && sessionId
+          ? AttendanceService.readAttendances({
+              query: {
+                event_id: eventId,
+                attendance_session_id: sessionId,
+                search: query,
+                limit: 50,
+              },
+              throwOnError: false,
+            }).catch(() => null)
+          : Promise.resolve(null),
+      ])
+      return { students, attendance: attendance?.data?.data ?? [] }
+    },
     onSuccess: (result, variables) => {
       if (variables.requestId !== manualLookupRequestIdRef.current) return
       if (!eventId) {
         toast.error("Please select an event first")
         return
       }
-      setManualResults(result.data?.data ?? [])
+      setManualResults(result.students.data?.data ?? [])
+      setManualAttendance(
+        new Map(
+          result.attendance
+            .filter((record) => record.student_number)
+            .map((record) => [record.student_number as string, record]),
+        ),
+      )
       setShowManualPicker(true)
     },
     onError: (_error, variables) => {
@@ -1032,6 +1062,40 @@ function Scanner() {
   })
 
   const [manualResults, setManualResults] = useState<StudentPublic[]>([])
+  const [manualAttendance, setManualAttendance] = useState<
+    Map<string, AttendancePublic>
+  >(new Map())
+  // What a manual search result already has in the active session: the
+  // server's record first, else a scan of it waiting on this device.
+  const manualState = (
+    student: StudentPublic,
+  ): { text: string; tone: string } | null => {
+    const record = manualAttendance.get(student.student_number)
+    if (record?.status) {
+      const time =
+        record.status !== "completed" && record.time_in
+          ? new Date(record.time_in).toLocaleTimeString([], {
+              hour: "numeric",
+              minute: "2-digit",
+            })
+          : ""
+      return {
+        text: `${attendanceLabel(record.status)}${time ? ` ${time}` : ""}`,
+        tone: statusTone(record.status),
+      }
+    }
+    const sessionId = syncStatus.activeSession?.id
+    const waiting = syncStatus.eventScans.some(
+      (scan) =>
+        student.attendee_id &&
+        scan.attendee_id === student.attendee_id &&
+        scan.attendance_session_id === sessionId &&
+        scan.sync_status !== "REJECTED",
+    )
+    return waiting
+      ? { text: "Scanned on this device", tone: statusTone("pending") }
+      : null
+  }
   const [showManualPicker, setShowManualPicker] = useState(false)
 
   const submitManualScan = async (student: StudentPublic) => {
@@ -1429,11 +1493,26 @@ function Scanner() {
                   onClick={() => submitManualScan(s)}
                   className="w-full text-left px-3 py-2 rounded-md border hover:bg-accent transition-colors"
                 >
-                  <div className="font-medium">
-                    {s.person_name ?? s.student_number}
-                  </div>
-                  <div className="text-sm text-muted-foreground">
-                    {s.student_number}
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-medium">
+                        {s.person_name ?? s.student_number}
+                      </div>
+                      <div className="text-sm text-muted-foreground">
+                        {s.student_number}
+                      </div>
+                    </div>
+                    {(() => {
+                      const state = manualState(s)
+                      return state ? (
+                        <Badge
+                          variant="outline"
+                          className={`shrink-0 ${state.tone}`}
+                        >
+                          {state.text}
+                        </Badge>
+                      ) : null
+                    })()}
                   </div>
                 </button>
               ))}
