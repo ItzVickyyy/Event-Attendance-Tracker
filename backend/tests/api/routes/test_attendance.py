@@ -1,5 +1,6 @@
 import concurrent.futures
 import uuid
+from datetime import timedelta
 
 from fastapi.testclient import TestClient
 from sqlmodel import Session, col, select
@@ -9,6 +10,24 @@ from app.core.config import settings
 from app.models import Attendance, AttendanceStatus, EventRegistration, UserRole
 from tests.utils.user import get_token_headers_for_role
 from tests.utils.utils import random_email, random_lower_string
+
+
+def _backdate_time_in(db: Session, event_id: str, minutes: int = 10) -> None:
+    """Pretend the Time-In happened earlier, so a later tap is a real Time-Out."""
+    registrations = db.exec(
+        select(EventRegistration).where(
+            col(EventRegistration.event_id) == uuid.UUID(event_id)
+        )
+    ).all()
+    for record in db.exec(
+        select(Attendance).where(
+            col(Attendance.registration_id).in_([r.id for r in registrations])
+        )
+    ).all():
+        if record.time_in:
+            record.time_in = record.time_in - timedelta(minutes=minutes)
+            db.add(record)
+    db.commit()
 
 
 def test_safe_csv_cell_escapes_spreadsheet_formulas() -> None:
@@ -141,7 +160,7 @@ def test_attendance_time_in_only_prevent_duplicate_scan(
 
 
 def test_attendance_time_in_time_out_lifecycle(
-    client: TestClient, superuser_token_headers: dict[str, str]
+    client: TestClient, superuser_token_headers: dict[str, str], db: Session
 ) -> None:
     # 1. Create Event (time_in_time_out)
     event_res = client.post(
@@ -213,7 +232,8 @@ def test_attendance_time_in_time_out_lifecycle(
     assert res_1["attendance"]["time_in"] is not None
     assert res_1["attendance"]["time_out"] is None
 
-    # 4. 2nd Tap -> Time-Out Recorded
+    # 4. 2nd Tap (after the minimum gap) -> Time-Out Recorded
+    _backdate_time_in(db, event_id)
     scan_2 = client.post(
         f"{settings.API_V1_STR}/attendance/scan",
         headers=superuser_token_headers,
@@ -839,7 +859,7 @@ def test_scan_concurrency_race_condition(
 
 
 def test_scan_time_out_concurrency(
-    client: TestClient, superuser_token_headers: dict[str, str]
+    client: TestClient, superuser_token_headers: dict[str, str], db: Session
 ) -> None:
     # 1. Create open event (time_in_time_out)
     event_res = client.post(
@@ -908,6 +928,9 @@ def test_scan_time_out_concurrency(
     assert first_res.json()["message"] == "Time-In Recorded"
 
     # 4. Multiple concurrent scanners attempt Time-Out at the exact same moment
+    # (after the minimum gap, so the tap is a real Time-Out)
+    _backdate_time_in(db, event_id)
+
     def do_scan() -> int:
         res = client.post(
             f"{settings.API_V1_STR}/attendance/scan",
@@ -1361,7 +1384,7 @@ def test_manual_scan_time_in_only_for_attendee_without_credential(
 
 
 def test_manual_scan_time_in_time_out_lifecycle(
-    client: TestClient, superuser_token_headers: dict[str, str]
+    client: TestClient, superuser_token_headers: dict[str, str], db: Session
 ) -> None:
     # 1. Create Event (time_in_time_out)
     event_res = client.post(
@@ -1417,7 +1440,8 @@ def test_manual_scan_time_in_time_out_lifecycle(
     assert scan_1.json()["attendance"]["status"] == "time_in_only"
     assert scan_1.json()["attendance"]["time_out"] is None
 
-    # 4. 2nd scan -> Time-Out Recorded
+    # 4. 2nd scan (after the minimum gap) -> Time-Out Recorded
+    _backdate_time_in(db, event_id)
     scan_2 = client.post(
         f"{settings.API_V1_STR}/attendance/scan-manual",
         headers=superuser_token_headers,
@@ -1795,3 +1819,70 @@ def test_scan_explains_event_with_no_eligible_sections(
     assert response.status_code == 404
     assert "no eligible sections selected yet" in response.json()["detail"]
     assert "Register selected sections" in response.json()["detail"]
+
+
+def test_quick_repeat_scan_is_not_a_time_out(
+    client: TestClient, superuser_token_headers: dict[str, str], db: Session
+) -> None:
+    """An accidental double tap must not check the person in and out."""
+    event_id = client.post(
+        f"{settings.API_V1_STR}/events/",
+        headers=superuser_token_headers,
+        json={
+            "event_name": f"Double tap {random_lower_string()[:5]}",
+            "event_date": "2026-09-15",
+            "attendance_mode": "time_in_time_out",
+            "status": "open",
+        },
+    ).json()["id"]
+    person_id = client.post(
+        f"{settings.API_V1_STR}/people/",
+        headers=superuser_token_headers,
+        json={"first_name": "Dee", "last_name": "Tap", "email": random_email()},
+    ).json()["id"]
+    attendee_id = client.post(
+        f"{settings.API_V1_STR}/attendees/",
+        headers=superuser_token_headers,
+        json={"person_id": person_id, "attendee_type": "faculty"},
+    ).json()["id"]
+    client.post(
+        f"{settings.API_V1_STR}/event-registrations/",
+        headers=superuser_token_headers,
+        json={
+            "event_id": event_id,
+            "attendee_id": attendee_id,
+            "registration_status": "registered",
+        },
+    )
+    payload = {
+        "event_id": event_id,
+        "attendee_id": attendee_id,
+        "scan_method": "manual",
+    }
+    url = f"{settings.API_V1_STR}/attendance/scan-manual"
+
+    first = client.post(url, headers=superuser_token_headers, json=payload)
+    assert first.json()["message"] == "Time-In Recorded"
+
+    # Seconds later: refused, and nothing changes.
+    second = client.post(url, headers=superuser_token_headers, json=payload)
+    assert second.status_code == 409
+    assert "Already Recorded" in second.json()["detail"]
+    record = db.exec(
+        select(Attendance).where(
+            col(Attendance.registration_id).in_(
+                select(EventRegistration.id).where(
+                    col(EventRegistration.event_id) == uuid.UUID(event_id)
+                )
+            )
+        )
+    ).one()
+    db.refresh(record)
+    assert record.time_out is None
+    assert record.status == AttendanceStatus.time_in_only
+
+    # After the minimum gap the same tap is a real Time-Out.
+    _backdate_time_in(db, event_id)
+    third = client.post(url, headers=superuser_token_headers, json=payload)
+    assert third.status_code == 200
+    assert third.json()["message"] == "Time-Out Recorded"

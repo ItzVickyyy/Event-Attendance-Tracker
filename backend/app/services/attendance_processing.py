@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException, status
 from sqlalchemy.exc import IntegrityError
@@ -21,6 +21,21 @@ from app.models import (
     User,
     get_datetime_utc,
 )
+
+# A second tap sooner than this after the Time-In is an accidental double tap,
+# not a Time-Out.
+MIN_TIME_OUT_GAP = timedelta(minutes=5)
+
+
+def _is_real_time_out(existing: Attendance, now: datetime) -> bool:
+    if existing.time_in is None:
+        return False
+    time_in = existing.time_in
+    if time_in.tzinfo is None:
+        time_in = time_in.replace(tzinfo=UTC)
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=UTC)
+    return now - time_in >= MIN_TIME_OUT_GAP
 
 
 def resolve_attendance_session(
@@ -125,13 +140,15 @@ def record_registered_attendance(
         )
     ).first()
 
-    # Preserve the existing combined Time-In/Time-Out behavior for legacy events.
+    # Combined Time-In/Time-Out events: a later tap is the Time-Out. A tap within
+    # MIN_TIME_OUT_GAP of the Time-In falls through to "Already Recorded".
     if existing:
         if (
             attendance_session.session_type == AttendanceSessionType.time_in
             and event.attendance_mode == AttendanceMode.time_in_time_out
             and existing.time_out is None
             and existing.time_in is not None
+            and _is_real_time_out(existing, now)
         ):
             stmt = (
                 update(Attendance)
