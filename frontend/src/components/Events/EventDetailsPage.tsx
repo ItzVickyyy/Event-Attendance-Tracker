@@ -151,7 +151,8 @@ function EventOverview({ eventId }: { eventId: string }) {
   return (
     <section
       aria-label="Overview"
-      className="grid grid-cols-2 gap-3 sm:gap-4 2xl:grid-cols-5"
+      // Five cards: below 2xl the odd one (Sessions) spans both columns instead of sitting alone.
+      className="grid grid-cols-2 gap-3 sm:gap-4 2xl:grid-cols-5 [&>:last-child]:col-span-2 2xl:[&>:last-child]:col-span-1"
     >
       <SummaryCard
         title="Registered"
