@@ -8,6 +8,7 @@ import {
   ClipboardList,
   GraduationCap,
   ScanLine,
+  UserCheck,
   UserPlus,
   UsersRound,
 } from "lucide-react"
@@ -144,14 +145,15 @@ function BackToEvents() {
   )
 }
 
-// The four figures above the event's cards, in the Events page Overview
-// layout. The roster carries attendance only for a chosen session, so these
-// count what is true for the whole event. Same query keys as the roster
-// table, so no extra requests.
+// The figures above the event's cards, in the Events page Overview layout.
+// Present counts people with any attendance record in any session. Same query
+// keys as the roster table (all sessions), so no extra requests; both refresh
+// every few seconds while the tab is visible.
 function EventOverview({ eventId }: { eventId: string }) {
   const rosterQuery = useQuery({
-    queryKey: ["eventRoster", eventId, ""],
-    queryFn: () => getEventRoster(eventId),
+    queryKey: ["eventRoster", eventId, "", "details"],
+    queryFn: () => getEventRoster(eventId, undefined, true),
+    refetchInterval: 15_000,
   })
   const sessionsQuery = useQuery({
     queryKey: ["attendanceSessions", eventId],
@@ -159,10 +161,15 @@ function EventOverview({ eventId }: { eventId: string }) {
   })
   const roster = rosterQuery.data
   const students = roster?.filter((entry) => entry.student_number).length
+  const present = roster?.filter((entry) => entry.attendance_status).length
+  const rate =
+    roster && present !== undefined && roster.length > 0
+      ? Math.round((present / roster.length) * 100)
+      : undefined
   return (
     <section
       aria-label="Overview"
-      className="grid grid-cols-2 gap-3 sm:gap-4 2xl:grid-cols-4"
+      className="grid grid-cols-2 gap-3 sm:gap-4 2xl:grid-cols-5"
     >
       <SummaryCard
         title="Registered"
@@ -170,6 +177,17 @@ function EventOverview({ eventId }: { eventId: string }) {
         loading={rosterQuery.isLoading}
         description="Attendees registered for this event"
         icon={UsersRound}
+      />
+      <SummaryCard
+        title="Present"
+        value={present}
+        loading={rosterQuery.isLoading}
+        description={
+          rate === undefined
+            ? "Registered attendees with a record"
+            : `${rate}% of registered attendees`
+        }
+        icon={UserCheck}
       />
       <SummaryCard
         title="Students"

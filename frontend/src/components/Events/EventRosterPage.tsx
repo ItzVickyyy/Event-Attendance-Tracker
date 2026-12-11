@@ -87,10 +87,12 @@ export function EventRosterPanel({ eventId }: { eventId: string }) {
     queryFn: () => getAttendanceSessions(eventId),
   })
   const rosterQuery = useQuery({
-    // Own key: the Overview shares ["eventRoster", id, ""] and has no details.
+    // With no session picked the Overview shares this key.
     queryKey: ["eventRoster", eventId, selectedSessionId, "details"],
     queryFn: () =>
       getEventRoster(eventId, selectedSessionId || undefined, true),
+    // "Live": new scans appear without a reload (paused while the tab is hidden).
+    refetchInterval: 15_000,
   })
   const roster: SessionRosterEntry[] = rosterQuery.data ?? []
   const filteredRoster = roster.filter((entry) => rosterMatches(entry, filters))
