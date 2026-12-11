@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
 import type { ColumnDef } from "@tanstack/react-table"
+import { useState } from "react"
 import {
   type AttendanceCorrectionPublic,
   AttendanceCorrectionsService,
@@ -7,6 +8,11 @@ import {
 import { attendanceLabel } from "@/components/Attendance/attendanceLabel"
 import { DataTable } from "@/components/Common/DataTable"
 import { ErrorState, LoadingState } from "@/components/Common/FeedbackState"
+import {
+  FilterSearch,
+  FilterSelect,
+  ResetFiltersButton,
+} from "@/components/Common/FilterControls"
 import { statusTone } from "@/components/Common/statusStyles"
 import { Badge } from "@/components/ui/badge"
 
@@ -91,9 +97,47 @@ const columns: ColumnDef<AttendanceCorrectionPublic>[] = [
   },
 ]
 
+const STATUS_OPTIONS = [
+  { value: "all", label: "All statuses" },
+  { value: "present", label: attendanceLabel("present") },
+  { value: "time_in_only", label: attendanceLabel("time_in_only") },
+  { value: "completed", label: attendanceLabel("completed") },
+  { value: "incomplete", label: attendanceLabel("incomplete") },
+  { value: "absent", label: attendanceLabel("absent") },
+] as const
+
 export function CorrectionsTable() {
   const query = useCorrections()
-  const rows = query.data?.data.data ?? []
+  const allRows = query.data?.data.data ?? []
+  const [searchText, setSearchText] = useState("")
+  const [event, setEvent] = useState("all")
+  const [status, setStatus] = useState("all")
+  const filtersActive = searchText !== "" || event !== "all" || status !== "all"
+  const resetFilters = () => {
+    setSearchText("")
+    setEvent("all")
+    setStatus("all")
+  }
+  // The list is already in the browser (newest 1000), so filter it here.
+  // Every typed word must appear in the attendee, student number, reason or
+  // the name of who corrected it.
+  const eventNames = [
+    ...new Set(allRows.map((row) => row.event_name).filter(Boolean)),
+  ].sort() as string[]
+  const words = searchText.toLowerCase().split(/\s+/).filter(Boolean)
+  const rows = allRows.filter((row) => {
+    if (event !== "all" && row.event_name !== event) return false
+    if (status !== "all" && row.new_status !== status) return false
+    const text = [
+      row.attendee_name,
+      row.student_number,
+      row.reason,
+      row.corrected_by_name,
+    ]
+      .join(" ")
+      .toLowerCase()
+    return words.every((word) => text.includes(word))
+  })
   const state = query.isLoading ? (
     <LoadingState title="Loading correction history…" />
   ) : query.isError ? (
@@ -111,8 +155,45 @@ export function CorrectionsTable() {
       state={state}
       getRowKey={(row) => row.id}
       cardTitle="attendee"
-      emptyTitle="No correction records"
-      emptyDescription="Corrections made to attendance records appear here."
+      filters={
+        <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_repeat(2,minmax(0,1fr))]">
+          <FilterSearch
+            value={searchText}
+            onChange={setSearchText}
+            placeholder="Name, student number, reason or corrected by"
+          />
+          <FilterSelect
+            id="corrections-event"
+            label="Event"
+            value={event}
+            onChange={setEvent}
+            options={[
+              { value: "all", label: "All events" },
+              ...eventNames.map((name) => ({ value: name, label: name })),
+            ]}
+          />
+          <FilterSelect
+            id="corrections-status"
+            label="New Status"
+            value={status}
+            onChange={setStatus}
+            options={STATUS_OPTIONS}
+          />
+          {filtersActive ? (
+            <div className="flex justify-end sm:col-span-full">
+              <ResetFiltersButton onClick={resetFilters} />
+            </div>
+          ) : null}
+        </div>
+      }
+      emptyTitle={
+        filtersActive ? "No matching corrections" : "No correction records"
+      }
+      emptyDescription={
+        filtersActive
+          ? "Try a different search or reset the filters."
+          : "Corrections made to attendance records appear here."
+      }
     />
   )
 }
