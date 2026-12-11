@@ -6615,6 +6615,10 @@ export type attendanceExportAttendancesData = {
          * Is Late
          */
         is_late?: boolean | null;
+        /**
+         * Search
+         */
+        search?: string | null;
     };
     url: '/api/v1/attendance/export';
 };

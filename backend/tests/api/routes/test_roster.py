@@ -465,3 +465,23 @@ def test_records_search_finds_one_student(
     assert found(search="%") == []
     assert found(search="_") == []
     assert len(found(search="   ")) == 2
+
+    # The CSV export follows the same Search, Status and Method.
+    def exported(**params: str) -> list[str]:
+        res = client.get(
+            f"{settings.API_V1_STR}/attendance/export",
+            headers=headers,
+            params={"event_id": event_id, **params},
+        )
+        assert res.status_code == 200, res.text
+        return res.text.strip().splitlines()[1:]
+
+    assert len(exported()) == 2
+    rows = exported(search=numbers["Zelda"])
+    assert len(rows) == 1 and numbers["Zelda"] in rows[0]
+    assert len(exported(search=f"yara {tag.lower()}")) == 1
+    assert exported(search="nobody-here") == []
+    assert exported(search="%") == []
+    assert len(exported(search="   ")) == 2
+    assert len(exported(scan_method="manual")) == 2
+    assert exported(scan_method="nfc") == []

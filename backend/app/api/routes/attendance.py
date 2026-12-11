@@ -50,6 +50,15 @@ from app.student_academics import StudentEnrollment
 router = APIRouter(prefix="/attendance", tags=["attendance"])
 
 
+def _search_pattern(term: str) -> str:
+    """LIKE pattern for one search word; % and _ are plain text."""
+    return (
+        "%"
+        + term[:100].replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        + "%"
+    )
+
+
 def _safe_csv_cell(value: str) -> str:
     """Prevent spreadsheet formula execution when exported text is opened as CSV."""
     starts_with_formula = value.lstrip().startswith(("=", "+", "-", "@"))
@@ -153,14 +162,7 @@ def read_attendances(
     if terms:
         person_matches = select(Person.id)
         for term in terms:
-            pattern = (
-                "%"
-                + term[:100]
-                .replace("\\", "\\\\")
-                .replace("%", "\\%")
-                .replace("_", "\\_")
-                + "%"
-            )
+            pattern = _search_pattern(term)
             student_person_ids = select(Student.person_id).where(
                 col(Student.student_number).ilike(pattern, escape="\\")
             )
@@ -367,6 +369,7 @@ def export_attendances(
     attendee_type: AttendeeType | None = None,
     section_id: uuid.UUID | None = None,
     is_late: bool | None = None,
+    search: str | None = None,
 ) -> Response:
     """Export attendance records to CSV."""
     if _current_user.role.value == "class_representative":
@@ -440,6 +443,18 @@ def export_attendances(
             statement = statement.where(col(Student.section_id) == section_id)
     if is_late is not None:
         statement = statement.where(col(Attendance.is_late) == is_late)
+    # Same search as the records list: every word must match a name part or
+    # the student number (never the email).
+    for term in (search or "").split()[:5]:
+        pattern = _search_pattern(term)
+        statement = statement.where(
+            or_(
+                col(Person.first_name).ilike(pattern, escape="\\"),
+                col(Person.middle_name).ilike(pattern, escape="\\"),
+                col(Person.last_name).ilike(pattern, escape="\\"),
+                col(Student.student_number).ilike(pattern, escape="\\"),
+            )
+        )
 
     statement = statement.order_by(col(Attendance.created_at).desc())
     results = session.exec(statement).all()

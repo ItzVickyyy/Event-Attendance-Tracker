@@ -231,6 +231,12 @@ export function RecordsWorkspace({
         query: {
           event_id: eventId !== "all" ? eventId : undefined,
           academic_year_id: academicYearId || undefined,
+          // Same Search, Status and Method as the table. The typed text is
+          // used directly so a click right after typing is not missed.
+          search: searchText.trim() || undefined,
+          attendance_status:
+            status === "all" ? undefined : (status as AttendanceStatus),
+          scan_method: method === "all" ? undefined : (method as ScanMethod),
         },
         responseType: "blob",
       } as Parameters<typeof AttendanceService.exportAttendances>[0])
