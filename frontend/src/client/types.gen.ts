@@ -6513,6 +6513,10 @@ export type attendanceReadAttendancesData = {
          */
         session_date?: string | null;
         /**
+         * Search
+         */
+        search?: string | null;
+        /**
          * Include Details
          */
         include_details?: boolean;

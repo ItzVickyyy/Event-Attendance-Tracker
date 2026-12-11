@@ -1,13 +1,15 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { AlertCircle, Download, Loader2 } from "lucide-react"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { toast } from "sonner"
 import {
   type AttendancePublic,
   AttendanceService,
+  type AttendanceStatus,
   type EventPublic,
   EventsService,
+  type ScanMethod,
 } from "@/client"
 import {
   attendeeColumns,
@@ -16,6 +18,11 @@ import {
 } from "@/components/Attendance/attendeeTable"
 import { DataTable } from "@/components/Common/DataTable"
 import { ErrorState, LoadingState } from "@/components/Common/FeedbackState"
+import {
+  FilterSearch,
+  FilterSelect,
+  ResetFiltersButton,
+} from "@/components/Common/FilterControls"
 import { TabBand } from "@/components/Common/TabBand"
 import {
   CorrectionsTable,
@@ -23,13 +30,6 @@ import {
 } from "@/components/Records/CorrectionsTable"
 import { RecordsOverview } from "@/components/Records/RecordsOverview"
 import { Button } from "@/components/ui/button"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import { useAcademicYear } from "@/context/AcademicYearContext"
 import { errorMessage } from "@/lib/errorMessage"
 
@@ -41,6 +41,21 @@ const recordSelection = attendeeSelection({
   showEvent: true,
   csvName: "attendance-records",
 })
+
+const STATUS_OPTIONS = [
+  { value: "all", label: "All statuses" },
+  { value: "present", label: "Present" },
+  { value: "time_in_only", label: "Time in only" },
+  { value: "completed", label: "Completed" },
+  { value: "incomplete", label: "Incomplete" },
+] as const
+
+const METHOD_OPTIONS = [
+  { value: "all", label: "All methods" },
+  { value: "nfc", label: "NFC card" },
+  { value: "qr", label: "QR code" },
+  { value: "manual", label: "Manual search" },
+] as const
 
 const TABS = [
   { id: "attendee", label: "Attendee" },
@@ -64,6 +79,27 @@ export function RecordsWorkspace({
   mode?: "records" | "history" | "incomplete" | "export"
 }) {
   const [eventId, setEventId] = useState<string>("all")
+  const [searchText, setSearchText] = useState("")
+  const [search, setSearch] = useState("")
+  const [status, setStatus] = useState("all")
+  const [method, setMethod] = useState("all")
+  // Ask the server only once typing pauses.
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSearch(searchText.trim()), 300)
+    return () => window.clearTimeout(timer)
+  }, [searchText])
+  const filtersActive =
+    eventId !== "all" ||
+    searchText !== "" ||
+    status !== "all" ||
+    method !== "all"
+  const resetFilters = () => {
+    setEventId("all")
+    setSearchText("")
+    setSearch("")
+    setStatus("all")
+    setMethod("all")
+  }
   // The old History page opens on the Archive tab.
   const [tab, setTab] = useState<Tab>(() =>
     mode === "history" ? "archive" : readSavedTab(),
@@ -74,7 +110,7 @@ export function RecordsWorkspace({
     mode === "incomplete" && tab === "attendee" ? "incomplete" : "records"
   const changeTab = (next: Tab) => {
     setTab(next)
-    setEventId("all")
+    resetFilters()
     try {
       sessionStorage.setItem(TAB_KEY, next)
     } catch {
@@ -129,7 +165,15 @@ export function RecordsWorkspace({
   })
 
   const attendanceQuery = useInfiniteQuery({
-    queryKey: ["records-attendance", eventId, academicYearId, view],
+    queryKey: [
+      "records-attendance",
+      eventId,
+      academicYearId,
+      view,
+      search,
+      status,
+      method,
+    ],
     initialPageParam: 0,
     queryFn: async ({ pageParam }) => {
       if (!academicYearId) {
@@ -143,6 +187,11 @@ export function RecordsWorkspace({
           incomplete_only: view === "incomplete",
           include_details: true,
           ...(eventId === "all" ? {} : { event_id: eventId }),
+          ...(search ? { search } : {}),
+          ...(status === "all"
+            ? {}
+            : { attendance_status: status as AttendanceStatus }),
+          ...(method === "all" ? {} : { scan_method: method as ScanMethod }),
         },
       })
       return response.data
@@ -299,23 +348,44 @@ export function RecordsWorkspace({
             data={listState ? [] : rows}
             selection={recordSelection}
             filters={
-              <div className="flex flex-col gap-2 sm:flex-row sm:flex-nowrap sm:items-center">
-                <Select value={eventId} onValueChange={setEventId}>
-                  <SelectTrigger
-                    aria-label="Event"
-                    className="w-full data-[size=default]:h-11 sm:w-72"
-                  >
-                    <SelectValue placeholder="All events" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All events</SelectItem>
-                    {eventOptions.map((event) => (
-                      <SelectItem key={event.id} value={event.id}>
-                        {event.event_name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+              <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_repeat(3,minmax(0,1fr))]">
+                <FilterSearch
+                  value={searchText}
+                  onChange={setSearchText}
+                  placeholder="Name or student number"
+                />
+                <FilterSelect
+                  id="records-event"
+                  label="Event"
+                  value={eventId}
+                  onChange={setEventId}
+                  options={[
+                    { value: "all", label: "All events" },
+                    ...eventOptions.map((event) => ({
+                      value: event.id,
+                      label: event.event_name,
+                    })),
+                  ]}
+                />
+                <FilterSelect
+                  id="records-status"
+                  label="Status"
+                  value={status}
+                  onChange={setStatus}
+                  options={STATUS_OPTIONS}
+                />
+                <FilterSelect
+                  id="records-method"
+                  label="Method"
+                  value={method}
+                  onChange={setMethod}
+                  options={METHOD_OPTIONS}
+                />
+                {filtersActive ? (
+                  <div className="flex justify-end sm:col-span-full">
+                    <ResetFiltersButton onClick={resetFilters} />
+                  </div>
+                ) : null}
               </div>
             }
             state={listState}

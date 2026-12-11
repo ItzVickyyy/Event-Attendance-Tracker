@@ -406,3 +406,62 @@ def test_roster_and_records_carry_the_same_details(
         params={"include_details": "true"},
     )
     assert denied.status_code == 403
+
+
+def test_records_search_finds_one_student(
+    client: TestClient, superuser_token_headers: dict[str, str]
+) -> None:
+    headers = superuser_token_headers
+    event_id = _create_event(client, headers)
+    tag = random_lower_string()[:6].capitalize()
+    numbers = {}
+    for first in ("Zelda", "Yara"):
+        number = f"SRC-{random_lower_string()[:8].upper()}"
+        _add_student(
+            client, headers, first=first, last=tag, status="regular", number=number
+        )
+        student = client.get(
+            f"{settings.API_V1_STR}/students/",
+            headers=headers,
+            params={"search": number},
+        ).json()["data"][0]
+        attendee = client.post(
+            f"{settings.API_V1_STR}/attendees/",
+            headers=headers,
+            json={"person_id": student["person_id"], "attendee_type": "student"},
+        ).json()["id"]
+        _register(client, headers, event_id=event_id, attendee_id=attendee)
+        scan = client.post(
+            f"{settings.API_V1_STR}/attendance/scan-manual",
+            headers=headers,
+            json={
+                "event_id": event_id,
+                "attendee_id": attendee,
+                "scan_method": "manual",
+            },
+        )
+        assert scan.status_code == 200, scan.text
+        numbers[first] = number
+
+    def found(**params: str) -> list[str]:
+        res = client.get(
+            f"{settings.API_V1_STR}/attendance/",
+            headers=headers,
+            params={"event_id": event_id, **params},
+        )
+        assert res.status_code == 200, res.text
+        body = res.json()
+        assert body["count"] == len(body["data"])
+        return [row["student_number"] for row in body["data"]]
+
+    assert len(found()) == 2
+    assert found(search=numbers["Zelda"]) == [numbers["Zelda"]]
+    assert found(search=numbers["Yara"].lower()) == [numbers["Yara"]]
+    assert found(search="zel") == [numbers["Zelda"]]
+    assert found(search=f"yara {tag.lower()}") == [numbers["Yara"]]
+    assert len(found(search=tag)) == 2
+    assert found(search="nobody-here") == []
+    # Wildcard characters are plain text, not "match everything".
+    assert found(search="%") == []
+    assert found(search="_") == []
+    assert len(found(search="   ")) == 2

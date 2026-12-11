@@ -79,6 +79,7 @@ def read_attendances(
     attendee_type: AttendeeType | None = None,
     section_id: uuid.UUID | None = None,
     session_date: str | None = None,
+    search: str | None = None,
     include_details: bool = False,
     skip: int = 0,
     limit: int = 100,
@@ -144,6 +145,43 @@ def read_attendances(
         )
         statement = statement.where(
             col(Attendance.registration_id).in_(registration_filter)
+        )
+    # Search by name or student number. Every word must match one of the
+    # name parts or the student number. Email is not searched, so a Class
+    # Representative cannot probe for it.
+    terms = (search or "").split()[:5]
+    if terms:
+        person_matches = select(Person.id)
+        for term in terms:
+            pattern = (
+                "%"
+                + term[:100]
+                .replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_")
+                + "%"
+            )
+            student_person_ids = select(Student.person_id).where(
+                col(Student.student_number).ilike(pattern, escape="\\")
+            )
+            person_matches = person_matches.where(
+                or_(
+                    col(Person.first_name).ilike(pattern, escape="\\"),
+                    col(Person.middle_name).ilike(pattern, escape="\\"),
+                    col(Person.last_name).ilike(pattern, escape="\\"),
+                    col(Person.id).in_(student_person_ids),
+                )
+            )
+        search_registrations = select(EventRegistration.id).where(
+            col(EventRegistration.attendee_id).in_(
+                select(Attendee.id).where(col(Attendee.person_id).in_(person_matches))
+            )
+        )
+        count_statement = count_statement.where(
+            col(Attendance.registration_id).in_(search_registrations)
+        )
+        statement = statement.where(
+            col(Attendance.registration_id).in_(search_registrations)
         )
     if attendance_session_id:
         count_statement = count_statement.where(
