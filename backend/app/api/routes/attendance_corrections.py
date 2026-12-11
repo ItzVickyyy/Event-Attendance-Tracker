@@ -14,6 +14,7 @@ from app.models import (
     AttendanceSession,
     get_datetime_utc,
 )
+from app.services.attendance_processing import late_status
 
 router = APIRouter(prefix="/attendance-corrections", tags=["attendance-corrections"])
 
@@ -83,14 +84,7 @@ def create_attendance_correction(
     if correction_in.new_status is not None:
         attendance.status = correction_in.new_status
     if attendance_session and attendance.time_in and attendance_session.late_cutoff:
-        try:
-            hour, minute = attendance_session.late_cutoff.split(":", 1)
-            attendance.is_late = (
-                attendance.time_in.hour * 60 + attendance.time_in.minute
-                > int(hour) * 60 + int(minute)
-            )
-        except TypeError, ValueError:
-            pass
+        attendance.is_late = late_status(attendance_session, attendance.time_in)
     correction = AttendanceCorrection(
         attendance_id=correction_in.attendance_id,
         reason=correction_in.reason,

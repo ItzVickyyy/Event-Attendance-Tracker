@@ -25,6 +25,8 @@ class Settings(BaseSettings):
     # 60 minutes * 24 hours * 8 days = 8 days
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 8
     FRONTEND_HOST: str = "http://localhost:5173"
+    # Clock used for event times and late cutoffs ("08:00" means 8 AM here).
+    EVENT_TIMEZONE: str = "Asia/Manila"
     FASTAPI_ENV: Literal["development", "test"] | None = None
 
     PROJECT_NAME: str

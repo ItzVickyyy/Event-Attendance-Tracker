@@ -1,10 +1,12 @@
 import uuid
 from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import col, select, update
 
+from app.core.config import settings
 from app.models import (
     Attendance,
     AttendanceMode,
@@ -71,6 +73,7 @@ def resolve_attendance_session(
         name="Default Attendance",
         session_type=AttendanceSessionType.time_in,
         start_time=event.start_time,
+        late_cutoff=event.start_time,
         end_time=event.end_time,
         status=AttendanceSessionStatus.open
         if event.status == EventStatus.open
@@ -83,17 +86,27 @@ def resolve_attendance_session(
     return fallback
 
 
-def _late_status(attendance_session: AttendanceSession, now: datetime) -> bool:
-    if attendance_session.session_type == AttendanceSessionType.time_out:
-        return False
-    if not attendance_session.late_cutoff:
+def is_after_cutoff(cutoff: str | None, moment: datetime) -> bool:
+    """True when `moment` is later than `cutoff` ("HH:MM" or "HH:MM:SS") on the
+    school clock (settings.EVENT_TIMEZONE). Event times are typed in local time,
+    while scan times are stored in UTC."""
+    if not cutoff:
         return False
     try:
-        hour, minute = attendance_session.late_cutoff.split(":", 1)
-        cutoff_minutes = int(hour) * 60 + int(minute)
-        return now.hour * 60 + now.minute > cutoff_minutes
-    except TypeError, ValueError:
+        hour, minute = (int(part) for part in cutoff.split(":")[:2])
+        zone = ZoneInfo(settings.EVENT_TIMEZONE)
+    except ValueError, KeyError:
         return False
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=UTC)
+    local = moment.astimezone(zone)
+    return local.hour * 60 + local.minute > hour * 60 + minute
+
+
+def late_status(attendance_session: AttendanceSession, now: datetime) -> bool:
+    if attendance_session.session_type == AttendanceSessionType.time_out:
+        return False
+    return is_after_cutoff(attendance_session.late_cutoff, now)
 
 
 def record_registered_attendance(
@@ -208,7 +221,7 @@ def record_registered_attendance(
                 else AttendanceStatus.present
             ),
             scan_method=scan_method,
-            is_late=_late_status(attendance_session, now),
+            is_late=late_status(attendance_session, now),
             scanned_by=current_user.id,
         )
         message = "Time-In Recorded"

@@ -99,6 +99,7 @@ def create_event(
         name="Default Attendance",
         session_type=AttendanceSessionType.time_in,
         start_time=event.start_time,
+        late_cutoff=event.start_time,
         end_time=event.end_time,
         status=(
             AttendanceSessionStatus.open
