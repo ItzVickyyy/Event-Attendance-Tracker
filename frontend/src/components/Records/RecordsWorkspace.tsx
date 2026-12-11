@@ -101,9 +101,14 @@ export function RecordsWorkspace({
     setStatus("all")
     setMethod("all")
   }
-  // The old History page opens on the Archive tab.
+  // The old History page opens on the Archive tab; Awaiting Time-Out always
+  // opens on Attendee, whatever tab was last used.
   const [tab, setTab] = useState<Tab>(() =>
-    mode === "history" ? "archive" : readSavedTab(),
+    mode === "history"
+      ? "archive"
+      : mode === "incomplete"
+        ? "attendee"
+        : readSavedTab(),
   )
   // Attendee and Archive read the same records; Archive keeps only the ones of
   // closed events. `view` is what the records query asks for.
