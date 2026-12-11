@@ -11,6 +11,7 @@ import {
   EventsService,
   type ScanMethod,
 } from "@/client"
+import { attendanceLabel } from "@/components/Attendance/attendanceLabel"
 import {
   attendeeColumns,
   attendeeSelection,
@@ -44,10 +45,10 @@ const recordSelection = attendeeSelection({
 
 const STATUS_OPTIONS = [
   { value: "all", label: "All statuses" },
-  { value: "present", label: "Present" },
-  { value: "time_in_only", label: "Time in only" },
-  { value: "completed", label: "Completed" },
-  { value: "incomplete", label: "Incomplete" },
+  { value: "present", label: attendanceLabel("present") },
+  { value: "time_in_only", label: attendanceLabel("time_in_only") },
+  { value: "completed", label: attendanceLabel("completed") },
+  { value: "incomplete", label: attendanceLabel("incomplete") },
 ] as const
 
 const METHOD_OPTIONS = [

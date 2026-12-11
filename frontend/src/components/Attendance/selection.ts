@@ -1,5 +1,6 @@
 import { format } from "date-fns"
 import type { AttendancePublic } from "@/client"
+import { attendanceLabel } from "@/components/Attendance/attendanceLabel"
 
 const time = (value?: string | null) =>
   value ? format(new Date(value), "p") : ""
@@ -29,7 +30,7 @@ export const attendanceSelection = {
       row.event_name ?? "",
       time(row.time_in),
       time(row.time_out),
-      row.status ? String(row.status).replace(/_/g, " ") : "",
+      row.status ? attendanceLabel(String(row.status)) : "",
       row.scan_method ? String(row.scan_method).toUpperCase() : "",
       row.scanned_by_name ?? "",
       row.created_at ? format(new Date(row.created_at), "PPpp") : "",

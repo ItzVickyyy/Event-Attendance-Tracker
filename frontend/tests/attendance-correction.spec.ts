@@ -115,7 +115,7 @@ test("correcting attendance refreshes the records table", async ({ page }) => {
   await expect(
     page.getByText("Regression Test Student", { exact: true }),
   ).toBeVisible()
-  await expect(page.getByText("present", { exact: true })).toBeVisible()
+  await expect(page.getByText("Present", { exact: true })).toBeVisible()
 
   await page.getByRole("button", { name: "Correct" }).click()
   await page.getByRole("menuitem", { name: "Correct Record" }).click()
@@ -129,6 +129,6 @@ test("correcting attendance refreshes the records table", async ({ page }) => {
   await expect(
     page.getByText("Attendance record corrected successfully"),
   ).toBeVisible()
-  await expect(page.getByText("incomplete", { exact: true })).toBeVisible()
+  await expect(page.getByText("No time-out", { exact: true })).toBeVisible()
   expect(attendanceReads).toBeGreaterThan(1)
 })

@@ -2,6 +2,7 @@ import type { ColumnDef } from "@tanstack/react-table"
 import { format } from "date-fns"
 import { Calendar, Clock } from "lucide-react"
 import type { AttendancePublic } from "@/client"
+import { attendanceLabel } from "@/components/Attendance/attendanceLabel"
 import { badgeTone, statusTone } from "@/components/Common/statusStyles"
 import { Badge } from "@/components/ui/badge"
 
@@ -59,7 +60,7 @@ export const attendanceColumns: ColumnDef<AttendancePublic>[] = [
     cell: ({ row }) =>
       row.original.status ? (
         <Badge variant="outline" className={statusTone(row.original.status)}>
-          {row.original.status.replace(/_/g, " ")}
+          {attendanceLabel(row.original.status)}
         </Badge>
       ) : (
         <span className="text-muted-foreground">—</span>

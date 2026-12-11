@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { RefreshCw } from "lucide-react"
 import { useState } from "react"
+import { attendanceLabel } from "@/components/Attendance/attendanceLabel"
 import {
   attendeeColumns,
   attendeeSelection,
@@ -39,15 +40,12 @@ const noRosterFilters: RosterFilters = {
 const attendanceText = (entry: SessionRosterEntry) =>
   entry.attendance_status ?? "Absent"
 
-const capitalize = (value: string) =>
-  value ? value.charAt(0).toLocaleUpperCase() + value.slice(1) : value
-
 // Options built from the loaded roster, so only values that occur are offered.
 const valueOptions = (values: string[], allLabel: string) => [
   { value: "all", label: allLabel },
   ...[...new Set(values.filter(Boolean))]
-    .sort((a, b) => a.localeCompare(b))
-    .map((value) => ({ value, label: capitalize(value) })),
+    .map((value) => ({ value, label: attendanceLabel(value) }))
+    .sort((a, b) => a.label.localeCompare(b.label)),
 ]
 
 // Every typed word must match the name or the student number.
@@ -167,7 +165,7 @@ export function EventRosterPanel({ eventId }: { eventId: string }) {
               value={filters.late}
               onChange={setFilter("late")}
               options={[
-                { value: "all", label: "Late and on time" },
+                { value: "all", label: "All" },
                 { value: "late", label: "Late" },
                 { value: "on-time", label: "On time" },
               ]}

@@ -1,15 +1,9 @@
 import type { ColumnDef } from "@tanstack/react-table"
 import { format } from "date-fns"
-import {
-  Edit,
-  IdCard,
-  Keyboard,
-  type LucideIcon,
-  Nfc,
-  QrCode,
-} from "lucide-react"
+import { Edit, Keyboard, type LucideIcon, Nfc, QrCode } from "lucide-react"
 import { useState } from "react"
 import type { AttendancePublic } from "@/client"
+import { attendanceLabel } from "@/components/Attendance/attendanceLabel"
 import { badgeTone, statusTone } from "@/components/Common/statusStyles"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -92,13 +86,12 @@ export const rowFromRoster = (entry: SessionRosterEntry): AttendeeRow => ({
 const capitalize = (value: string) =>
   value ? value.charAt(0).toLocaleUpperCase() + value.slice(1) : value
 
-const statusText = (value: string) => capitalize(value.replace(/_/g, " "))
+const statusText = attendanceLabel
 
 const punctuality = (row: AttendeeRow) =>
   row.isLate ? "Late" : row.attended ? "On time" : "—"
 
-const methodText = (row: AttendeeRow) =>
-  row.method ?? (row.credentialReady ? "Credential ready" : "—")
+const methodText = (row: AttendeeRow) => row.method ?? "—"
 
 const methods: Record<string, { label: string; icon: LucideIcon }> = {
   nfc: { label: "NFC card", icon: Nfc },
@@ -122,13 +115,6 @@ function MethodCell({ row }: { row: AttendeeRow }) {
       </Badge>
     )
   }
-  if (row.credentialReady)
-    return (
-      <Badge variant="outline" className={badgeTone.teal}>
-        <IdCard aria-hidden="true" />
-        Credential ready
-      </Badge>
-    )
   return <Dash />
 }
 
