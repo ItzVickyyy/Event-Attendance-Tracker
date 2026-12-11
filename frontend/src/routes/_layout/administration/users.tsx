@@ -8,6 +8,10 @@ import {
   ClassRepresentativesPanel,
 } from "@/components/ClassRepresentatives/ClassRepresentativesTab"
 import { DataTable } from "@/components/Common/DataTable"
+import {
+  FilterSearch,
+  ResetFiltersButton,
+} from "@/components/Common/FilterControls"
 import { TabBand } from "@/components/Common/TabBand"
 import { AddAccount } from "@/components/Users/AddAccount"
 import {
@@ -22,7 +26,6 @@ import { ManagePositions } from "@/components/Users/ManagePositions"
 import { type OfficerUser, roleLabel } from "@/components/Users/shared"
 import { useOfficerPositions } from "@/components/Users/useOfficerPositions"
 import { Card, CardContent } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
 import useAuth from "@/hooks/useAuth"
 import { errorMessage } from "@/lib/errorMessage"
 
@@ -197,12 +200,6 @@ function UserAccounts() {
         <ClassRepresentativesPanel />
       ) : (
         <>
-          <Input
-            placeholder="Search by name, email, or position"
-            aria-label="Search by name, email, student ID, or position"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-          />
           {query.isError && (
             <Card>
               <CardContent className="py-8 text-center text-sm text-destructive">
@@ -215,6 +212,21 @@ function UserAccounts() {
             data={users}
             meta={meta}
             getRowKey={(user) => user.id}
+            filters={
+              <div className="grid min-w-0 gap-3">
+                <FilterSearch
+                  ariaLabel="Search by name, email, student ID, or position"
+                  value={q}
+                  onChange={setQ}
+                  placeholder="Search by name, email, or position"
+                />
+                {q ? (
+                  <div className="flex justify-end">
+                    <ResetFiltersButton onClick={() => setQ("")} />
+                  </div>
+                ) : null}
+              </div>
+            }
             emptyTitle={
               query.isLoading ? "Loading users..." : "No users found."
             }
