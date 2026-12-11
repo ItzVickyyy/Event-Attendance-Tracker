@@ -342,7 +342,9 @@ function SyncStatusCard({
   onDownloadRoster,
   activeSession,
   eventId,
+  className,
 }: {
+  className?: string
   online: boolean
   pendingScans: QueuedScanRecord[]
   eventScans: QueuedScanRecord[]
@@ -363,7 +365,7 @@ function SyncStatusCard({
   ]
 
   return (
-    <Card data-testid="sync-status">
+    <Card data-testid="sync-status" className={className}>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <RefreshCw className="h-4 w-4" />
@@ -1116,7 +1118,7 @@ function Scanner() {
 
   return (
     <div className="mx-auto grid w-full max-w-5xl grid-cols-1 gap-6 lg:grid-cols-2">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 max-lg:order-1">
         <div>
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
             Attendance Scanner
@@ -1154,13 +1156,13 @@ function Scanner() {
 
       {eventId && (
         <Card
-          className={
+          className={`max-lg:order-2 ${
             syncStatus.activeSession?.session_type === "TIME_IN"
               ? "border-2 border-green-600 bg-green-500/5"
               : syncStatus.activeSession?.session_type === "TIME_OUT"
                 ? "border-2 border-orange-500 bg-orange-500/5"
                 : "border border-dashed"
-          }
+          }`}
           data-testid="active-attendance-mode"
         >
           <CardContent className="flex items-center justify-between gap-4 py-4">
@@ -1201,7 +1203,7 @@ function Scanner() {
 
       {lastResult ? (
         <Card
-          className={`border-2 transition-all ${
+          className={`border-2 transition-all max-lg:order-3 ${
             lastResult.type === "success"
               ? "border-green-500 bg-green-50/50 dark:bg-green-950/20"
               : lastResult.type === "duplicate"
@@ -1258,7 +1260,7 @@ function Scanner() {
           </CardContent>
         </Card>
       ) : (
-        <div className="flex items-center justify-center gap-2 py-3 px-4 rounded-lg border border-dashed text-sm text-muted-foreground bg-muted/30">
+        <div className="flex items-center justify-center gap-2 py-3 px-4 rounded-lg border border-dashed text-sm text-muted-foreground bg-muted/30 max-lg:order-3">
           <CheckCircle className="h-4 w-4 text-green-500" />
           <span>
             {!eventId
@@ -1270,7 +1272,7 @@ function Scanner() {
         </div>
       )}
 
-      <Card>
+      <Card className={nfcSupported ? "max-lg:order-5" : "max-lg:order-6"}>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             {permissionGranted ? (
@@ -1319,7 +1321,7 @@ function Scanner() {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className={nfcSupported ? "max-lg:order-6" : "max-lg:order-5"}>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Camera className="h-5 w-5" />
@@ -1364,7 +1366,7 @@ function Scanner() {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="max-lg:order-4">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Search className="h-5 w-5" />
@@ -1415,6 +1417,7 @@ function Scanner() {
       </Card>
 
       <SyncStatusCard
+        className="max-lg:order-7"
         online={syncStatus.online}
         pendingScans={syncStatus.pendingScans}
         eventScans={syncStatus.eventScans}
