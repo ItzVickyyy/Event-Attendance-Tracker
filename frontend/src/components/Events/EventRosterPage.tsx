@@ -140,8 +140,32 @@ const rosterColumns: ColumnDef<SessionRosterEntry>[] = [
     ),
   },
   {
+    id: "email",
+    header: "Email",
+    accessorFn: (entry) => entry.email ?? "",
+    cell: ({ row }) =>
+      row.original.email ? (
+        <span className="break-all text-sm">{row.original.email}</span>
+      ) : (
+        <Dash />
+      ),
+  },
+  {
+    id: "section",
+    header: "Section",
+    accessorFn: (entry) => entry.section ?? "",
+    cell: ({ row }) =>
+      row.original.section ? (
+        <span className="whitespace-nowrap text-sm">
+          {row.original.section}
+        </span>
+      ) : (
+        <Dash />
+      ),
+  },
+  {
     accessorKey: "registration_status",
-    header: "Registration",
+    header: "Registration Status",
     cell: ({ row }) => {
       const status = row.original.registration_status
       return (
@@ -160,7 +184,7 @@ const rosterColumns: ColumnDef<SessionRosterEntry>[] = [
   },
   {
     id: "attendance",
-    header: "Attendance",
+    header: "Attendance Status",
     accessorFn: attendanceText,
     cell: ({ row }) => {
       const entry = row.original
@@ -185,7 +209,7 @@ const rosterColumns: ColumnDef<SessionRosterEntry>[] = [
   },
   {
     id: "late",
-    header: "Late",
+    header: "Punctuality",
     accessorFn: lateText,
     cell: ({ row }) =>
       row.original.is_late ? (
@@ -202,7 +226,7 @@ const rosterColumns: ColumnDef<SessionRosterEntry>[] = [
   },
   {
     id: "scan",
-    header: "Scan",
+    header: "Scan Method",
     accessorFn: scanText,
     cell: ({ row }) => <ScanCell entry={row.original} />,
   },
@@ -214,10 +238,21 @@ const rosterSelection = {
   getRowLabel: (row: SessionRosterEntry) => row.person_name,
   csvName: "event-roster",
   csvRows: (rows: SessionRosterEntry[]) => [
-    ["Name", "Student number", "Registration", "Attendance", "Late", "Scan"],
+    [
+      "Name",
+      "Student number",
+      "Email",
+      "Section",
+      "Registration",
+      "Attendance",
+      "Late",
+      "Scan",
+    ],
     ...rows.map((row) => [
       row.person_name,
       row.student_number ?? "Walk-in",
+      row.email ?? "",
+      row.section ?? "",
       row.registration_status,
       row.attendance_status ?? "Absent",
       lateText(row),
@@ -238,8 +273,10 @@ export function EventRosterPanel({ eventId }: { eventId: string }) {
     queryFn: () => getAttendanceSessions(eventId),
   })
   const rosterQuery = useQuery({
-    queryKey: ["eventRoster", eventId, selectedSessionId],
-    queryFn: () => getEventRoster(eventId, selectedSessionId || undefined),
+    // Own key: the Overview shares ["eventRoster", id, ""] and has no details.
+    queryKey: ["eventRoster", eventId, selectedSessionId, "details"],
+    queryFn: () =>
+      getEventRoster(eventId, selectedSessionId || undefined, true),
   })
   const roster: SessionRosterEntry[] = rosterQuery.data ?? []
   const filteredRoster = roster.filter((entry) => rosterMatches(entry, filters))

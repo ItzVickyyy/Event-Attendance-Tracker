@@ -140,6 +140,8 @@ export interface SessionRosterEntry {
   registration_status: string
   person_name: string
   student_number?: string | null
+  email?: string | null
+  section?: string | null
   attendance_session_id?: string | null
   attendance_status?: string | null
   time_in?: string | null
@@ -156,10 +158,15 @@ export interface SessionRosterEntry {
 export async function getEventRoster(
   eventId: string,
   attendanceSessionId?: string,
+  // Email and section, for administrators (the Live Roster table). The scanner
+  // leaves this off so its offline roster carries no personal details.
+  includeDetails = false,
 ): Promise<SessionRosterEntry[]> {
-  const query = attendanceSessionId
-    ? `?attendance_session_id=${encodeURIComponent(attendanceSessionId)}`
-    : ""
+  const params = new URLSearchParams()
+  if (attendanceSessionId)
+    params.set("attendance_session_id", attendanceSessionId)
+  if (includeDetails) params.set("include_details", "true")
+  const query = params.size > 0 ? `?${params.toString()}` : ""
   const result = await request<{ data: SessionRosterEntry[] }>(
     `/events/${encodeURIComponent(eventId)}/roster/${query}`,
   )

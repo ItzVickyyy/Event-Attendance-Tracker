@@ -2313,6 +2313,14 @@ export type RosterEntry = {
      */
     student_number?: string | null;
     /**
+     * Email
+     */
+    email?: string | null;
+    /**
+     * Section
+     */
+    section?: string | null;
+    /**
      * Credentials
      */
     credentials?: Array<RosterCredential>;
@@ -6252,6 +6260,10 @@ export type eventsReadEventRosterData = {
          * Attendance Session Id
          */
         attendance_session_id?: string | null;
+        /**
+         * Include Details
+         */
+        include_details?: boolean;
     };
     url: '/api/v1/events/{event_id}/roster/';
 };

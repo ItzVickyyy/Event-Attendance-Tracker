@@ -1181,6 +1181,8 @@ class RosterEntry(SQLModel):
     registration_status: RegistrationStatus
     person_name: str
     student_number: str | None = None
+    email: str | None = None
+    section: str | None = None
     credentials: list[RosterCredential] = Field(default_factory=list)
     attendance_session_id: uuid.UUID | None = None
     attendance_status: AttendanceStatus | None = None

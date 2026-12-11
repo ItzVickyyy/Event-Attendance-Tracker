@@ -5,6 +5,7 @@ from sqlmodel import Session
 
 from app.core.config import settings
 from app.models import UserRole
+from tests.api.routes.test_students_filters import _add_student
 from tests.utils.user import get_token_headers_for_role
 from tests.utils.utils import random_email, random_lower_string
 
@@ -261,3 +262,56 @@ def test_roster_rbac(
     r_authorized = client.get(url, headers=officer_headers)
     assert r_authorized.status_code == 200
     assert r_authorized.json()["count"] == 1
+
+    # 5. Email and section are for administrators only, not for scanners.
+    r_details = client.get(url, headers=officer_headers, params={"include_details": 1})
+    assert r_details.status_code == 403
+
+
+def test_roster_carries_email_and_section(
+    client: TestClient, superuser_token_headers: dict[str, str]
+) -> None:
+    headers = superuser_token_headers
+    number = f"RST-{random_lower_string()[:8].upper()}"
+    _add_student(
+        client, headers, first="Robin", last="Roster", status="regular", number=number
+    )
+    found = client.get(
+        f"{settings.API_V1_STR}/students/", headers=headers, params={"search": number}
+    )
+    student = found.json()["data"][0]
+    attendee = client.post(
+        f"{settings.API_V1_STR}/attendees/",
+        headers=headers,
+        json={"person_id": student["person_id"], "attendee_type": "student"},
+    ).json()["id"]
+    walk_in = _create_attendee(client, headers, "faculty")
+    event_id = _create_event(client, headers)
+    _register(client, headers, event_id=event_id, attendee_id=attendee)
+    _register(client, headers, event_id=event_id, attendee_id=walk_in)
+
+    # Without the flag (the scanner's download) nothing personal is sent.
+    plain = client.get(
+        f"{settings.API_V1_STR}/events/{event_id}/roster", headers=headers
+    )
+    assert plain.status_code == 200, plain.text
+    assert all(
+        "email" not in entry and "section" not in entry
+        for entry in plain.json()["data"]
+    )
+
+    res = client.get(
+        f"{settings.API_V1_STR}/events/{event_id}/roster",
+        headers=headers,
+        params={"include_details": "true"},
+    )
+    assert res.status_code == 200, res.text
+    by_attendee = {entry["attendee_id"]: entry for entry in res.json()["data"]}
+
+    enrolled = by_attendee[attendee]
+    assert enrolled["email"] == student["email"]
+    assert enrolled["section"].startswith("BSIT")
+
+    # Someone with no student record has an email (from the person) but no section.
+    assert by_attendee[walk_in]["section"] is None
+    assert "@" in by_attendee[walk_in]["email"]
