@@ -20,13 +20,20 @@ export const repSection = (rep: ClassRep) =>
 
 export const columns: ColumnDef<ClassRep>[] = [
   {
-    accessorKey: "full_name",
+    id: "name",
     header: "Name",
+    accessorFn: (rep) => rep.full_name || rep.email,
     cell: ({ row }) => (
-      <span className="font-semibold">{row.original.full_name || "—"}</span>
+      <div>
+        <p className="font-semibold">
+          {row.original.full_name || row.original.email}
+        </p>
+        {row.original.full_name ? (
+          <p className="text-xs text-muted-foreground">{row.original.email}</p>
+        ) : null}
+      </div>
     ),
   },
-  { accessorKey: "email", header: "Email" },
   {
     id: "section",
     header: "Section",
