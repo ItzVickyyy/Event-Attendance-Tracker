@@ -38,8 +38,6 @@ import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { STUDENT_SEARCH_PAGE_SIZE } from "@/lib/studentPagination"
 
-const PAGE_SIZE = STUDENT_SEARCH_PAGE_SIZE
-
 const STATUS_OPTIONS = [
   { value: "all", label: "All statuses" },
   { value: "regular", label: "Regular" },
@@ -71,6 +69,7 @@ function useSectionCount(
 
 export function SectionStudentsPage({ sectionId }: { sectionId: string }) {
   const [page, setPage] = useState(0)
+  const [pageSize, setPageSize] = useState(STUDENT_SEARCH_PAGE_SIZE)
   const [search, setSearch] = useState("")
   const [debouncedSearch, setDebouncedSearch] = useState("")
   const [status, setStatus] = useState("all")
@@ -108,7 +107,15 @@ export function SectionStudentsPage({ sectionId }: { sectionId: string }) {
     enabled: Boolean(sectionQuery.data),
   })
   const studentsQuery = useQuery({
-    queryKey: ["students", "section", sectionId, debouncedSearch, status, page],
+    queryKey: [
+      "students",
+      "section",
+      sectionId,
+      debouncedSearch,
+      status,
+      page,
+      pageSize,
+    ],
     queryFn: () =>
       StudentsService.readStudents({
         query: {
@@ -116,8 +123,8 @@ export function SectionStudentsPage({ sectionId }: { sectionId: string }) {
           search: debouncedSearch || undefined,
           academic_status:
             status === "all" ? undefined : (status as "regular" | "irregular"),
-          skip: page * PAGE_SIZE,
-          limit: PAGE_SIZE,
+          skip: page * pageSize,
+          limit: pageSize,
         },
       }),
   })
@@ -451,8 +458,12 @@ export function SectionStudentsPage({ sectionId }: { sectionId: string }) {
         manual={{
           total: count,
           pageIndex: page,
-          pageSize: PAGE_SIZE,
+          pageSize,
           onPageChange: setPage,
+          onPageSizeChange: (size) => {
+            setPageSize(size)
+            setPage(0)
+          },
         }}
         selection={{
           getRowId: (row) => row.id,
