@@ -99,6 +99,8 @@ interface DataTableProps<TData, TValue> {
   columns: ColumnDef<TData, TValue>[]
   data: TData[]
   manual?: ManualPaging
+  /** Card layout (phones) only: id of the column that leads each card. Leave out to use the first column. */
+  cardTitle?: string
   emptyTitle?: string
   emptyDescription?: string
   /** Optional next step under the empty text, e.g. a "Reset filters" button. */
@@ -129,6 +131,7 @@ export function DataTable<TData, TValue>({
   columns,
   data,
   manual,
+  cardTitle,
   emptyTitle,
   emptyDescription,
   emptyAction,
@@ -310,10 +313,13 @@ export function DataTable<TData, TValue>({
                     const header = cell.column.columnDef.header
                     const label =
                       typeof header === "string" ? header : undefined
+                    const isTitle = cardTitle
+                      ? cell.column.id === cardTitle
+                      : index === 0
                     return (
                       <TableCell
                         key={cell.id}
-                        data-label={index === 0 ? undefined : label}
+                        data-label={isTitle ? undefined : label}
                         className={
                           cell.column.id === "actions"
                             ? cn(
@@ -321,9 +327,10 @@ export function DataTable<TData, TValue>({
                                 "py-2",
                                 cardTable.actions,
                               )
-                            : index === 0
+                            : isTitle
                               ? cn(
                                   cardTable.full,
+                                  index > 0 && cardTable.titleFirst,
                                   selection && cardTable.selectName,
                                 )
                               : label

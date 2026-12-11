@@ -355,6 +355,7 @@ export function RecordsWorkspace({
       ) : (
         <>
           <DataTable
+            cardTitle="name"
             columns={recordColumns}
             data={listState ? [] : rows}
             selection={recordSelection}

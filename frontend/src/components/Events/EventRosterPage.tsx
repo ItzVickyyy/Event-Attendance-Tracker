@@ -113,6 +113,7 @@ export function EventRosterPanel({ eventId }: { eventId: string }) {
   ]
   return (
     <DataTable
+      cardTitle="name"
       title="Live Roster"
       description={
         selectedSessionId

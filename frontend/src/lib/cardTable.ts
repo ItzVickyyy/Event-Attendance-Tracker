@@ -16,6 +16,8 @@ export const cardTable = {
   row: "@max-[59rem]/cards:flex @max-[59rem]/cards:flex-wrap @max-[59rem]/cards:gap-x-4 @max-[59rem]/cards:gap-y-1 @max-[59rem]/cards:px-4 @max-[59rem]/cards:py-3",
   cell: "@max-[59rem]/cards:block @max-[59rem]/cards:p-0",
   full: "@max-[59rem]/cards:block @max-[59rem]/cards:w-full @max-[59rem]/cards:p-0",
+  // The title cell when it is not the first column: leads the card, label hidden.
+  titleFirst: "@max-[59rem]/cards:order-first",
   labelled:
     "@max-[59rem]/cards:block @max-[59rem]/cards:p-0 @max-[59rem]/cards:before:mr-1 @max-[59rem]/cards:before:text-xs @max-[59rem]/cards:before:text-muted-foreground @max-[59rem]/cards:before:content-[attr(data-label)]",
   actions:
