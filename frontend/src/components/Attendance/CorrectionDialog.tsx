@@ -5,6 +5,7 @@ import { toast } from "sonner"
 import * as z from "zod"
 import type { AttendancePublic, AttendanceStatus } from "@/client"
 import { AttendanceCorrectionsService } from "@/client"
+import { attendanceLabel } from "@/components/Attendance/attendanceLabel"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -30,6 +31,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+
+// Same plain words as the Records tables; the values are the API's.
+const STATUS_CHOICES = [
+  "present",
+  "time_in_only",
+  "completed",
+  "incomplete",
+] as const
 
 const correctionSchema = z.object({
   attendance_id: z.string(),
@@ -185,10 +194,11 @@ export function AttendanceCorrectionDialog({
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      <SelectItem value="present">Present</SelectItem>
-                      <SelectItem value="time_in_only">Time-In Only</SelectItem>
-                      <SelectItem value="completed">Completed</SelectItem>
-                      <SelectItem value="incomplete">Incomplete</SelectItem>
+                      {STATUS_CHOICES.map((value) => (
+                        <SelectItem key={value} value={value}>
+                          {attendanceLabel(value)}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                   <FormMessage />

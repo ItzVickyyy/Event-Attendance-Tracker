@@ -123,7 +123,7 @@ test("correcting attendance refreshes the records table", async ({ page }) => {
     .getByLabel("Reason for Correction")
     .fill("Regression test correction")
   await page.getByRole("combobox").last().click()
-  await page.getByRole("option", { name: "Incomplete" }).click()
+  await page.getByRole("option", { name: "No time-out" }).click()
   await page.getByRole("button", { name: "Save Correction" }).click()
 
   await expect(
