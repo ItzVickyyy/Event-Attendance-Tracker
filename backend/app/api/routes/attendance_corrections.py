@@ -1,7 +1,8 @@
 import uuid
-from typing import Any
+from typing import Any, cast
 
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import select as sa_select
 from sqlmodel import col, func, select
 
 from app.api.deps import CurrentUser, SessionDep, require_admin
@@ -12,11 +13,21 @@ from app.models import (
     AttendanceCorrectionPublic,
     AttendanceCorrectionsPublic,
     AttendanceSession,
+    Attendee,
+    Event,
+    EventRegistration,
+    Person,
+    Student,
+    User,
     get_datetime_utc,
 )
 from app.services.attendance_processing import late_status
 
 router = APIRouter(prefix="/attendance-corrections", tags=["attendance-corrections"])
+
+
+def _join_name(*parts: str | None) -> str | None:
+    return " ".join(part for part in parts if part and part.strip()) or None
 
 
 @router.get(
@@ -49,10 +60,55 @@ def read_attendance_corrections(
         .limit(limit)
     )
     corrections = session.exec(statement).all()
-    return AttendanceCorrectionsPublic(
-        data=[AttendanceCorrectionPublic.model_validate(c) for c in corrections],
-        count=count,
-    )
+
+    # Names for the Corrections table: the record's attendee and event, and
+    # who made the correction (the table used to show a user id).
+    record_rows = session.exec(
+        cast(Any, sa_select)(
+            Attendance.id,
+            Event.event_name,
+            Person.first_name,
+            Person.middle_name,
+            Person.last_name,
+            Person.name_extension,
+            Student.student_number,
+        )
+        .join(
+            EventRegistration,
+            col(Attendance.registration_id) == col(EventRegistration.id),
+        )
+        .join(Event, col(EventRegistration.event_id) == col(Event.id))
+        .join(Attendee, col(EventRegistration.attendee_id) == col(Attendee.id))
+        .join(Person, col(Attendee.person_id) == col(Person.id))
+        .outerjoin(Student, col(Student.person_id) == col(Person.id))
+        .where(
+            col(Attendance.id).in_({c.attendance_id for c in corrections}),
+        )
+    ).all()
+    record_by_id = {row[0]: row for row in record_rows}
+    users = session.exec(
+        select(User).where(col(User.id).in_({c.corrected_by for c in corrections}))
+    ).all()
+    user_name_by_id = {
+        user.id: user.full_name
+        or _join_name(
+            user.first_name, user.middle_name, user.last_name, user.name_extension
+        )
+        or str(user.email)
+        for user in users
+    }
+
+    data = []
+    for correction in corrections:
+        row = record_by_id.get(correction.attendance_id)
+        item = AttendanceCorrectionPublic.model_validate(correction)
+        item.corrected_by_name = user_name_by_id.get(correction.corrected_by)
+        if row:
+            item.event_name = row[1]
+            item.attendee_name = _join_name(row[2], row[3], row[4], row[5])
+            item.student_number = row[6]
+        data.append(item)
+    return AttendanceCorrectionsPublic(data=data, count=count)
 
 
 @router.post(

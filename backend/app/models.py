@@ -1405,6 +1405,11 @@ class AttendanceCorrection(AttendanceCorrectionBase, table=True):
 
 class AttendanceCorrectionPublic(AttendanceCorrectionBase):
     id: uuid.UUID
+    # Filled by the list route only (administrators): who corrected which record.
+    corrected_by_name: str | None = None
+    attendee_name: str | None = None
+    student_number: str | None = None
+    event_name: str | None = None
 
 
 class AttendanceCorrectionsPublic(SQLModel):

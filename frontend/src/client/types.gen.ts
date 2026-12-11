@@ -520,6 +520,22 @@ export type AttendanceCorrectionPublic = {
      * Id
      */
     id: string;
+    /**
+     * Corrected By Name
+     */
+    corrected_by_name?: string | null;
+    /**
+     * Attendee Name
+     */
+    attendee_name?: string | null;
+    /**
+     * Student Number
+     */
+    student_number?: string | null;
+    /**
+     * Event Name
+     */
+    event_name?: string | null;
 };
 
 /**

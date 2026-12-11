@@ -85,3 +85,10 @@ def test_attendance_correction_audit(
     assert get_res.status_code == 200
     assert get_res.json()["count"] == 1
     assert get_res.json()["data"][0]["id"] == corr_id
+    # The list says who corrected which attendee's record at which event.
+    listed = get_res.json()["data"][0]
+    assert listed["attendee_name"] == "Audit User"
+    assert listed["event_name"].startswith("Event ")
+    assert listed["student_number"] is None
+    assert listed["corrected_by_name"]
+    assert listed["corrected_by_name"] != listed["corrected_by"]
