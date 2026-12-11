@@ -24,7 +24,6 @@ import {
 type RosterFilters = {
   search: string
   attendance: string
-  registration: string
   attendee: string
   late: string
 }
@@ -32,7 +31,6 @@ type RosterFilters = {
 const noRosterFilters: RosterFilters = {
   search: "",
   attendance: "all",
-  registration: "all",
   attendee: "all",
   late: "all",
 }
@@ -61,11 +59,6 @@ const rosterMatches = (entry: SessionRosterEntry, filters: RosterFilters) => {
   if (
     filters.attendance !== "all" &&
     attendanceText(entry) !== filters.attendance
-  )
-    return false
-  if (
-    filters.registration !== "all" &&
-    entry.registration_status !== filters.registration
   )
     return false
   if (filters.attendee === "student" && !entry.student_number) return false
@@ -127,7 +120,7 @@ export function EventRosterPanel({ eventId }: { eventId: string }) {
       }
       filters={
         <div className="flex flex-col gap-3">
-          <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-[2fr_repeat(5,minmax(0,1fr))]">
+          <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-[2fr_repeat(4,minmax(0,1fr))]">
             <FilterSearch
               className="sm:col-span-2 lg:col-span-3 2xl:col-span-1"
               ariaLabel="Search event roster"
@@ -152,16 +145,6 @@ export function EventRosterPanel({ eventId }: { eventId: string }) {
               options={valueOptions(
                 ["Absent", ...roster.map(attendanceText)],
                 "All attendance",
-              )}
-            />
-            <FilterSelect
-              id="event-roster-registration-filter"
-              label="Registration"
-              value={filters.registration}
-              onChange={setFilter("registration")}
-              options={valueOptions(
-                roster.map((entry) => entry.registration_status),
-                "All registrations",
               )}
             />
             <FilterSelect

@@ -1,8 +1,6 @@
 import type { ColumnDef } from "@tanstack/react-table"
 import { format } from "date-fns"
 import {
-  Calendar,
-  Clock,
   Edit,
   IdCard,
   Keyboard,
@@ -37,7 +35,6 @@ export type AttendeeRow = {
   email?: string | null
   section?: string | null
   event?: string | null
-  registration?: string | null
   // "Absent" when a registered attendee has no attendance record.
   status: string
   attended: boolean
@@ -60,7 +57,6 @@ export const rowFromAttendance = (row: AttendancePublic): AttendeeRow => ({
   email: row.email,
   section: row.section,
   event: row.event_name,
-  registration: row.registration_status,
   status: row.status ? String(row.status) : "",
   attended: true,
   isLate: Boolean(row.is_late),
@@ -79,7 +75,6 @@ export const rowFromRoster = (entry: SessionRosterEntry): AttendeeRow => ({
   subLabel: entry.student_number ?? "Walk-in",
   email: entry.email,
   section: entry.section,
-  registration: entry.registration_status,
   status: entry.attendance_status ?? "Absent",
   attended: Boolean(entry.attendance_status),
   isLate: Boolean(entry.is_late),
@@ -115,17 +110,6 @@ const clock = (value?: string | null) =>
   value ? format(new Date(value), "p") : ""
 
 const Dash = () => <span className="text-muted-foreground">—</span>
-
-function TimeCell({ value }: { value?: string | null }) {
-  return value ? (
-    <div className="flex items-center gap-1 whitespace-nowrap">
-      <Clock className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-      <span>{clock(value)}</span>
-    </div>
-  ) : (
-    <Dash />
-  )
-}
 
 function MethodCell({ row }: { row: AttendeeRow }) {
   if (row.method) {
@@ -192,6 +176,32 @@ export function attendeeColumns({
 }): ColumnDef<AttendeeRow>[] {
   const columns: ColumnDef<AttendeeRow>[] = [
     {
+      id: "recorded",
+      header: "Recorded",
+      accessorFn: (row) => row.recorded ?? "",
+      cell: ({ row }) => {
+        const { recorded, scannedBy } = row.original
+        if (!recorded && !scannedBy) return <Dash />
+        return (
+          <div className="whitespace-nowrap text-sm">
+            {recorded ? (
+              <>
+                <div className="font-medium">
+                  {format(new Date(recorded), "PP")}
+                </div>
+                <div>{format(new Date(recorded), "p")}</div>
+              </>
+            ) : null}
+            {scannedBy ? (
+              <div className="text-xs text-muted-foreground">
+                by {scannedBy}
+              </div>
+            ) : null}
+          </div>
+        )
+      },
+    },
+    {
       accessorKey: "name",
       header: "Attendee",
       cell: ({ row }) => (
@@ -200,19 +210,13 @@ export function attendeeColumns({
           <div className="font-mono text-xs text-muted-foreground">
             {row.original.subLabel}
           </div>
+          {row.original.email ? (
+            <div className="break-all text-xs text-muted-foreground">
+              {row.original.email}
+            </div>
+          ) : null}
         </div>
       ),
-    },
-    {
-      id: "email",
-      header: "Email",
-      accessorFn: (row) => row.email ?? "",
-      cell: ({ row }) =>
-        row.original.email ? (
-          <span className="break-all text-sm">{row.original.email}</span>
-        ) : (
-          <Dash />
-        ),
     },
     {
       id: "section",
@@ -237,110 +241,60 @@ export function attendeeColumns({
     })
   columns.push(
     {
-      id: "registration",
-      header: "Registration Status",
-      accessorFn: (row) => row.registration ?? "",
+      id: "attendance",
+      header: "Attendance Status",
+      accessorFn: (row) => row.status,
       cell: ({ row }) => {
-        const status = row.original.registration
-        if (!status) return <Dash />
+        const item = row.original
+        if (!item.status) return <Dash />
         return (
-          <Badge
-            variant="outline"
-            className={
-              status.toLowerCase() === "registered"
-                ? badgeTone.green
-                : statusTone(status)
-            }
-          >
-            {capitalize(status)}
-          </Badge>
+          <div className="grid justify-items-start gap-1">
+            <Badge
+              variant="outline"
+              className={
+                item.attended ? statusTone(item.status) : badgeTone.grey
+              }
+            >
+              {statusText(item.status)}
+            </Badge>
+            {item.isLate ? (
+              <Badge variant="outline" className={badgeTone.amber}>
+                Late
+              </Badge>
+            ) : item.attended ? (
+              <Badge variant="outline" className={badgeTone.green}>
+                On time
+              </Badge>
+            ) : null}
+          </div>
         )
       },
     },
     {
-      id: "attendance",
-      header: "Attendance Status",
-      accessorFn: (row) => row.status,
-      cell: ({ row }) =>
-        row.original.status ? (
-          <Badge
-            variant="outline"
-            className={
-              row.original.attended
-                ? statusTone(row.original.status)
-                : badgeTone.grey
-            }
-          >
-            {statusText(row.original.status)}
-          </Badge>
-        ) : (
-          <Dash />
-        ),
-    },
-    {
-      id: "punctuality",
-      header: "Punctuality",
-      accessorFn: punctuality,
-      cell: ({ row }) =>
-        row.original.isLate ? (
-          <Badge variant="outline" className={badgeTone.amber}>
-            Late
-          </Badge>
-        ) : row.original.attended ? (
-          <Badge variant="outline" className={badgeTone.green}>
-            On time
-          </Badge>
-        ) : (
-          <Dash />
-        ),
-    },
-    {
-      id: "time_in",
-      header: "Time-In",
+      id: "time",
+      header: "Time-In / Time-Out",
       accessorFn: (row) => row.timeIn ?? "",
-      cell: ({ row }) => <TimeCell value={row.original.timeIn} />,
-    },
-    {
-      id: "time_out",
-      header: "Time-Out",
-      accessorFn: (row) => row.timeOut ?? "",
-      cell: ({ row }) => <TimeCell value={row.original.timeOut} />,
+      cell: ({ row }) =>
+        row.original.timeIn || row.original.timeOut ? (
+          <div className="grid gap-0.5 whitespace-nowrap text-sm">
+            <span>
+              <span className="text-muted-foreground">In </span>
+              {clock(row.original.timeIn) || "—"}
+            </span>
+            <span>
+              <span className="text-muted-foreground">Out </span>
+              {clock(row.original.timeOut) || "—"}
+            </span>
+          </div>
+        ) : (
+          <Dash />
+        ),
     },
     {
       id: "method",
       header: "Method",
       accessorFn: methodText,
       cell: ({ row }) => <MethodCell row={row.original} />,
-    },
-    {
-      id: "scanned_by",
-      header: "Scanned By",
-      accessorFn: (row) => row.scannedBy ?? "",
-      cell: ({ row }) =>
-        row.original.scannedBy ? (
-          <span className="text-sm text-muted-foreground">
-            {row.original.scannedBy}
-          </span>
-        ) : (
-          <Dash />
-        ),
-    },
-    {
-      id: "recorded",
-      header: "Recorded",
-      accessorFn: (row) => row.recorded ?? "",
-      cell: ({ row }) =>
-        row.original.recorded ? (
-          <div className="flex items-center gap-1 whitespace-nowrap">
-            <Calendar
-              className="h-4 w-4 text-muted-foreground"
-              aria-hidden="true"
-            />
-            <span>{format(new Date(row.original.recorded), "PPpp")}</span>
-          </div>
-        ) : (
-          <Dash />
-        ),
     },
     {
       id: "actions",
@@ -375,7 +329,6 @@ export function attendeeSelection({
         "Email",
         "Section",
         ...(showEvent ? ["Event"] : []),
-        "Registration",
         "Attendance",
         "Punctuality",
         "Time-In",
@@ -390,7 +343,6 @@ export function attendeeSelection({
         row.email ?? "",
         row.section ?? "",
         ...(showEvent ? [row.event ?? ""] : []),
-        row.registration ?? "",
         row.status ? statusText(row.status) : "",
         row.attended ? punctuality(row) : "",
         clock(row.timeIn),
