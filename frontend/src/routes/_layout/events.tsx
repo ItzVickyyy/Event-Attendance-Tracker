@@ -5,12 +5,12 @@ import { Suspense, useState } from "react"
 import { type EventPublic, EventsService } from "@/client"
 import { DataTable } from "@/components/Common/DataTable"
 import { DateRangeField } from "@/components/Common/DateRangeField"
+import { LoadingState } from "@/components/Common/FeedbackState"
 import { formControlClass } from "@/components/Common/formStyles"
 import { TabBand } from "@/components/Common/TabBand"
 import AddEvent from "@/components/Events/AddEvent"
 import { eventsColumns, eventsSelection } from "@/components/Events/columns"
 import { EventsOverview } from "@/components/Events/EventsOverview"
-import PendingEvents from "@/components/Pending/PendingEvents"
 import { Button } from "@/components/ui/button"
 import {
   Select,
@@ -338,7 +338,15 @@ function Events() {
         value={tab}
         onChange={changeTab}
       />
-      <Suspense fallback={<PendingEvents />}>
+      <Suspense
+        fallback={
+          <DataTable
+            columns={[]}
+            data={[]}
+            state={<LoadingState title="Loading events…" />}
+          />
+        }
+      >
         <EventsTableContent filters={filters} onChange={setFilters} tab={tab} />
       </Suspense>
     </div>
