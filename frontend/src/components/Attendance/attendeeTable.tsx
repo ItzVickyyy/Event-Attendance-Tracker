@@ -193,7 +193,10 @@ export function attendeeColumns({
               </>
             ) : null}
             {scannedBy ? (
-              <div className="text-xs text-muted-foreground">
+              <div
+                className="max-w-32 truncate text-xs text-muted-foreground"
+                title={scannedBy}
+              >
                 by {scannedBy}
               </div>
             ) : null}
@@ -205,7 +208,7 @@ export function attendeeColumns({
       accessorKey: "name",
       header: "Attendee",
       cell: ({ row }) => (
-        <div className="min-w-36">
+        <div className="min-w-28">
           <div className="font-semibold">{row.original.name}</div>
           <div className="font-mono text-xs text-muted-foreground">
             {row.original.subLabel}
@@ -237,7 +240,15 @@ export function attendeeColumns({
       id: "event",
       header: "Event",
       accessorFn: (row) => row.event ?? "",
-      cell: ({ row }) => row.original.event || <Dash />,
+      // Wraps onto two lines instead of widening the table.
+      cell: ({ row }) =>
+        row.original.event ? (
+          <span className="block max-w-40 whitespace-normal text-sm leading-snug">
+            {row.original.event}
+          </span>
+        ) : (
+          <Dash />
+        ),
     })
   columns.push(
     {
