@@ -12,6 +12,7 @@ import {
 } from "@/components/Common/FilterControls"
 import { RowActions } from "@/components/Common/RowActions"
 import { statusTone } from "@/components/Common/statusStyles"
+import { PAGE_SIZE_OPTIONS } from "@/components/Common/TablePagination"
 import { useSectionStudentTools } from "@/components/Sections/SectionStudentTools"
 import { StudentDetailsDialog } from "@/components/Sections/StudentDetailsDialog"
 import { Badge } from "@/components/ui/badge"
@@ -19,7 +20,6 @@ import { Button } from "@/components/ui/button"
 import { useAcademicYear } from "@/context/AcademicYearContext"
 import { STUDENT_SEARCH_PAGE_SIZE } from "@/lib/studentPagination"
 
-const PAGE_SIZE = STUDENT_SEARCH_PAGE_SIZE
 const SEARCH_STATE_KEY = "section-students-global-search"
 
 const STATUS_OPTIONS = [
@@ -30,12 +30,14 @@ const STATUS_OPTIONS = [
 
 type SavedSearchState = {
   page: number
+  pageSize: number
   sectionId: string
   status: string
 }
 
 const emptySearchState: SavedSearchState = {
   page: 0,
+  pageSize: STUDENT_SEARCH_PAGE_SIZE,
   sectionId: "all",
   status: "all",
 }
@@ -48,6 +50,9 @@ function readSavedSearchState(): SavedSearchState {
     const parsed = JSON.parse(saved)
     return {
       page: Number.isInteger(parsed.page) && parsed.page >= 0 ? parsed.page : 0,
+      pageSize: PAGE_SIZE_OPTIONS.includes(parsed.pageSize)
+        ? parsed.pageSize
+        : STUDENT_SEARCH_PAGE_SIZE,
       sectionId:
         typeof parsed.sectionId === "string" ? parsed.sectionId : "all",
       status: typeof parsed.status === "string" ? parsed.status : "all",
@@ -72,6 +77,7 @@ export function StudentSearch({
 }) {
   const [initialState] = useState(readSavedSearchState)
   const [page, setPage] = useState(initialState.page)
+  const [pageSize, setPageSize] = useState(initialState.pageSize)
   const [sectionId, setSectionId] = useState(initialState.sectionId)
   const [status, setStatus] = useState(initialState.status)
   const { activeAcademicYear } = useAcademicYear()
@@ -96,9 +102,9 @@ export function StudentSearch({
   useEffect(() => {
     sessionStorage.setItem(
       SEARCH_STATE_KEY,
-      JSON.stringify({ page, sectionId, status }),
+      JSON.stringify({ page, pageSize, sectionId, status }),
     )
-  }, [page, sectionId, status])
+  }, [page, pageSize, sectionId, status])
 
   const hasFilters =
     search.length > 0 || sectionId !== "all" || status !== "all"
@@ -110,7 +116,15 @@ export function StudentSearch({
   }
 
   const query = useQuery({
-    queryKey: ["students", "global-search", search, sectionId, status, page],
+    queryKey: [
+      "students",
+      "global-search",
+      search,
+      sectionId,
+      status,
+      page,
+      pageSize,
+    ],
     queryFn: () =>
       StudentsService.readStudents({
         query: {
@@ -118,8 +132,8 @@ export function StudentSearch({
           section_id: sectionId === "all" ? undefined : sectionId,
           academic_status:
             status === "all" ? undefined : (status as "regular" | "irregular"),
-          skip: page * PAGE_SIZE,
-          limit: PAGE_SIZE,
+          skip: page * pageSize,
+          limit: pageSize,
         },
       }),
   })
@@ -224,7 +238,7 @@ export function StudentSearch({
       cell: ({ row }) =>
         row.original.section_id ? (
           <Link
-            className="underline underline-offset-4"
+            className="font-medium underline-offset-4 hover:underline"
             to="/sections/$sectionId/students"
             params={{ sectionId: row.original.section_id }}
           >
@@ -346,8 +360,12 @@ export function StudentSearch({
         manual={{
           total: count,
           pageIndex: page,
-          pageSize: PAGE_SIZE,
+          pageSize,
           onPageChange: setPage,
+          onPageSizeChange: (size) => {
+            setPageSize(size)
+            setPage(0)
+          },
         }}
         filters={
           <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-[2fr_repeat(2,minmax(0,1fr))]">

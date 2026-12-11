@@ -526,8 +526,12 @@ function SectionList({
             {row.original.class_representative}
           </span>
         ) : (
-          <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200">
-            Not assigned
+          <span
+            className="text-muted-foreground"
+            title="No class representative assigned"
+          >
+            <span aria-hidden="true">—</span>
+            <span className="sr-only">Not assigned</span>
           </span>
         ),
     },
@@ -595,9 +599,17 @@ function SectionList({
             <FileUp />
             Import students
           </Button>
+          {/* The primary (ringed) button follows the tab being looked at. */}
+          {showAddStudent ? (
+            <Button variant="outline" onClick={openCreate}>
+              <Plus />
+              Add section
+            </Button>
+          ) : null}
           {showAddStudent ? (
             <Button
-              variant="outline"
+              variant="cta"
+              size="cta"
               onClick={() => {
                 setAddStudentSectionId(sections[0]?.id ?? "")
                 setAddStudentSectionOpen(true)
@@ -607,11 +619,12 @@ function SectionList({
               <Plus />
               Add Student
             </Button>
-          ) : null}
-          <Button variant="cta" size="cta" onClick={openCreate}>
-            <Plus />
-            Add section
-          </Button>
+          ) : (
+            <Button variant="cta" size="cta" onClick={openCreate}>
+              <Plus />
+              Add section
+            </Button>
+          )}
         </div>
       </header>
       <StudentsOverview
@@ -660,7 +673,7 @@ function SectionList({
                 ariaLabel="Search students"
                 value={search}
                 onChange={onSearchChange}
-                placeholder="Student, course, major or section"
+                placeholder="Section or student name"
               />
               <FilterSelect
                 id="sections-program-filter"
