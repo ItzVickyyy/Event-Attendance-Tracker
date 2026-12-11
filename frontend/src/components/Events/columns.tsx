@@ -5,6 +5,7 @@ import type { EventPublic } from "@/client"
 import { badgeTone, statusTone } from "@/components/Common/statusStyles"
 import { Badge } from "@/components/ui/badge"
 import { EventActions } from "./EventActions"
+import { formatDate, formatTime } from "./eventFormat"
 
 // Batch selection: what Export and Print give for the ticked events.
 export const eventsSelection = {
@@ -46,7 +47,7 @@ export const eventsColumns: ColumnDef<EventPublic>[] = [
     cell: ({ row }) => (
       <div className="flex items-center gap-1">
         <Calendar className="h-4 w-4 text-muted-foreground" />
-        <span>{row.original.event_date}</span>
+        <span>{formatDate(row.original.event_date)}</span>
       </div>
     ),
   },
@@ -56,7 +57,7 @@ export const eventsColumns: ColumnDef<EventPublic>[] = [
     cell: ({ row }) => (
       <div className="flex items-center gap-1">
         <Clock className="h-4 w-4 text-muted-foreground" />
-        <span>{row.original.start_time || "-"}</span>
+        <span>{formatTime(row.original.start_time) ?? "—"}</span>
       </div>
     ),
   },
@@ -66,7 +67,7 @@ export const eventsColumns: ColumnDef<EventPublic>[] = [
     cell: ({ row }) => (
       <div className="flex items-center gap-1">
         <Clock className="h-4 w-4 text-muted-foreground" />
-        <span>{row.original.end_time || "-"}</span>
+        <span>{formatTime(row.original.end_time) ?? "—"}</span>
       </div>
     ),
   },

@@ -1,6 +1,6 @@
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query"
 import { createFileRoute, Outlet, useRouterState } from "@tanstack/react-router"
-import { Search, X } from "lucide-react"
+import { Plus, Search, X } from "lucide-react"
 import { Suspense, useState } from "react"
 import { type EventPublic, EventsService } from "@/client"
 import { DataTable } from "@/components/Common/DataTable"
@@ -268,7 +268,16 @@ function EventsTableContent({
               : "Add a new event to get started"
       }
       emptyAction={
-        hasFilters ? (
+        !hasFilters && !archive && !rangeInvalid ? (
+          <AddEvent
+            trigger={
+              <Button type="button" variant="outline" className="min-h-11">
+                <Plus aria-hidden="true" />
+                Add your first event
+              </Button>
+            }
+          />
+        ) : hasFilters ? (
           <Button
             type="button"
             variant="outline"

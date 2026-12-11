@@ -2,7 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { format } from "date-fns"
 import { Plus } from "lucide-react"
-import { useState } from "react"
+import { type ReactNode, useState } from "react"
 import { useForm } from "react-hook-form"
 import { toast } from "sonner"
 import { z } from "zod"
@@ -67,7 +67,8 @@ const emptyValues = (): FormData => ({
   status: "draft",
 })
 
-export function AddEvent() {
+// `trigger` replaces the top-right button, e.g. in an empty list.
+export function AddEvent({ trigger }: { trigger?: ReactNode }) {
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
   const form = useForm<FormData>({
@@ -109,10 +110,12 @@ export function AddEvent() {
   return (
     <Dialog open={open} onOpenChange={changeOpen}>
       <DialogTrigger asChild>
-        <Button variant="cta" size="cta">
-          <Plus />
-          Add Event
-        </Button>
+        {trigger ?? (
+          <Button variant="cta" size="cta">
+            <Plus />
+            Add Event
+          </Button>
+        )}
       </DialogTrigger>
       <DialogContent className={`${modalShell} sm:max-w-2xl sm:p-0`}>
         <DialogHeader className={modalHeader}>
