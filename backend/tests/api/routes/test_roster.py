@@ -315,3 +315,81 @@ def test_roster_carries_email_and_section(
     # Someone with no student record has an email (from the person) but no section.
     assert by_attendee[walk_in]["section"] is None
     assert "@" in by_attendee[walk_in]["email"]
+
+
+def test_roster_and_records_carry_the_same_details(
+    client: TestClient, db: Session, superuser_token_headers: dict[str, str]
+) -> None:
+    headers = superuser_token_headers
+    number = f"SAM-{random_lower_string()[:8].upper()}"
+    _add_student(
+        client, headers, first="Sam", last="Same", status="regular", number=number
+    )
+    student = client.get(
+        f"{settings.API_V1_STR}/students/", headers=headers, params={"search": number}
+    ).json()["data"][0]
+    attendee = client.post(
+        f"{settings.API_V1_STR}/attendees/",
+        headers=headers,
+        json={"person_id": student["person_id"], "attendee_type": "student"},
+    ).json()["id"]
+    event_id = _create_event(client, headers)
+    _register(client, headers, event_id=event_id, attendee_id=attendee)
+    scan = client.post(
+        f"{settings.API_V1_STR}/attendance/scan-manual",
+        headers=headers,
+        json={"event_id": event_id, "attendee_id": attendee, "scan_method": "manual"},
+    )
+    assert scan.status_code == 200, scan.text
+    attendance = scan.json()["attendance"]
+    session_id = attendance["attendance_session_id"]
+
+    # Live Roster (administrator, details): the record, its scanner and time.
+    roster = client.get(
+        f"{settings.API_V1_STR}/events/{event_id}/roster",
+        headers=headers,
+        params={"attendance_session_id": session_id, "include_details": "true"},
+    )
+    assert roster.status_code == 200, roster.text
+    entry = roster.json()["data"][0]
+    assert entry["attendance_id"] == attendance["id"]
+    assert entry["scanned_by_name"]
+    assert entry["recorded_at"]
+
+    # The scanner's download carries none of it.
+    plain = client.get(
+        f"{settings.API_V1_STR}/events/{event_id}/roster",
+        headers=headers,
+        params={"attendance_session_id": session_id},
+    ).json()["data"][0]
+    assert not {"attendance_id", "scanned_by_name", "recorded_at"} & set(plain)
+
+    # Records > Attendee (administrator, details): email, section, registration.
+    records = client.get(
+        f"{settings.API_V1_STR}/attendance/",
+        headers=headers,
+        params={"event_id": event_id, "include_details": "true"},
+    )
+    assert records.status_code == 200, records.text
+    row = records.json()["data"][0]
+    assert row["email"] == student["email"]
+    assert row["section"].startswith("BSIT")
+    assert row["registration_status"] == "registered"
+    assert row["scanned_by_name"] == entry["scanned_by_name"]
+
+    # Without the flag, or as a Class Representative, no personal details.
+    plain_row = client.get(
+        f"{settings.API_V1_STR}/attendance/",
+        headers=headers,
+        params={"event_id": event_id},
+    ).json()["data"][0]
+    assert plain_row["email"] is None and plain_row["section"] is None
+    rep_headers = get_token_headers_for_role(
+        client, db, role=UserRole.class_representative, can_scan=True
+    )
+    denied = client.get(
+        f"{settings.API_V1_STR}/attendance/",
+        headers=rep_headers,
+        params={"include_details": "true"},
+    )
+    assert denied.status_code == 403

@@ -1,14 +1,11 @@
 import { useQuery } from "@tanstack/react-query"
-import type { ColumnDef } from "@tanstack/react-table"
-import {
-  IdCard,
-  Keyboard,
-  type LucideIcon,
-  Nfc,
-  QrCode,
-  RefreshCw,
-} from "lucide-react"
+import { RefreshCw } from "lucide-react"
 import { useState } from "react"
+import {
+  attendeeColumns,
+  attendeeSelection,
+  rowFromRoster,
+} from "@/components/Attendance/attendeeTable"
 import { DataTable } from "@/components/Common/DataTable"
 import { ErrorState, LoadingState } from "@/components/Common/FeedbackState"
 import {
@@ -16,8 +13,6 @@ import {
   FilterSelect,
   ResetFiltersButton,
 } from "@/components/Common/FilterControls"
-import { badgeTone, statusTone } from "@/components/Common/statusStyles"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   type AttendanceSession,
@@ -25,15 +20,6 @@ import {
   getEventRoster,
   type SessionRosterEntry,
 } from "@/data/attendanceSessions"
-
-const lateText = (entry: SessionRosterEntry) =>
-  entry.is_late ? "Late" : entry.attendance_status ? "On time" : "—"
-
-const scanText = (entry: SessionRosterEntry) =>
-  entry.scan_method ??
-  (entry.credentials?.some((credential) => credential.is_active)
-    ? "Credential ready"
-    : "—")
 
 type RosterFilters = {
   search: string
@@ -90,176 +76,11 @@ const rosterMatches = (entry: SessionRosterEntry, filters: RosterFilters) => {
   return true
 }
 
-const scanMethods: Record<string, { label: string; icon: LucideIcon }> = {
-  nfc: { label: "NFC card", icon: Nfc },
-  qr: { label: "QR code", icon: QrCode },
-  manual: { label: "Manual search", icon: Keyboard },
-}
-
-const timeText = (value: string) => {
-  const date = new Date(value)
-  return Number.isNaN(date.getTime())
-    ? ""
-    : date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
-}
-
-const Dash = () => <span className="text-muted-foreground">—</span>
-
-function ScanCell({ entry }: { entry: SessionRosterEntry }) {
-  if (entry.scan_method) {
-    const method = scanMethods[entry.scan_method.toLowerCase()]
-    const Icon = method?.icon
-    return (
-      <Badge variant="outline" className={badgeTone.green}>
-        {Icon ? <Icon aria-hidden="true" /> : null}
-        {method?.label ?? capitalize(entry.scan_method)}
-      </Badge>
-    )
-  }
-  if (scanText(entry) === "Credential ready")
-    return (
-      <Badge variant="outline" className={badgeTone.teal}>
-        <IdCard aria-hidden="true" />
-        Credential ready
-      </Badge>
-    )
-  return <Dash />
-}
-
-const rosterColumns: ColumnDef<SessionRosterEntry>[] = [
-  {
-    accessorKey: "person_name",
-    header: "Attendee",
-    cell: ({ row }) => (
-      <div>
-        <div className="font-semibold">{row.original.person_name}</div>
-        <div className="font-mono text-xs text-muted-foreground">
-          {row.original.student_number ?? "Walk-in"}
-        </div>
-      </div>
-    ),
-  },
-  {
-    id: "email",
-    header: "Email",
-    accessorFn: (entry) => entry.email ?? "",
-    cell: ({ row }) =>
-      row.original.email ? (
-        <span className="break-all text-sm">{row.original.email}</span>
-      ) : (
-        <Dash />
-      ),
-  },
-  {
-    id: "section",
-    header: "Section",
-    accessorFn: (entry) => entry.section ?? "",
-    cell: ({ row }) =>
-      row.original.section ? (
-        <span className="whitespace-nowrap text-sm">
-          {row.original.section}
-        </span>
-      ) : (
-        <Dash />
-      ),
-  },
-  {
-    accessorKey: "registration_status",
-    header: "Registration Status",
-    cell: ({ row }) => {
-      const status = row.original.registration_status
-      return (
-        <Badge
-          variant="outline"
-          className={
-            status.toLowerCase() === "registered"
-              ? badgeTone.green
-              : statusTone(status)
-          }
-        >
-          {capitalize(status)}
-        </Badge>
-      )
-    },
-  },
-  {
-    id: "attendance",
-    header: "Attendance Status",
-    accessorFn: attendanceText,
-    cell: ({ row }) => {
-      const entry = row.original
-      const status = attendanceText(entry)
-      const since = entry.time_in ? timeText(entry.time_in) : ""
-      return (
-        <div className="grid gap-1">
-          <Badge
-            variant="outline"
-            className={
-              entry.attendance_status ? statusTone(status) : badgeTone.grey
-            }
-          >
-            {capitalize(status)}
-          </Badge>
-          {since ? (
-            <span className="text-xs text-muted-foreground">In {since}</span>
-          ) : null}
-        </div>
-      )
-    },
-  },
-  {
-    id: "late",
-    header: "Punctuality",
-    accessorFn: lateText,
-    cell: ({ row }) =>
-      row.original.is_late ? (
-        <Badge variant="outline" className={badgeTone.amber}>
-          Late
-        </Badge>
-      ) : row.original.attendance_status ? (
-        <Badge variant="outline" className={badgeTone.green}>
-          On time
-        </Badge>
-      ) : (
-        <Dash />
-      ),
-  },
-  {
-    id: "scan",
-    header: "Scan Method",
-    accessorFn: scanText,
-    cell: ({ row }) => <ScanCell entry={row.original} />,
-  },
-]
-
-// Export and Print of the ticked roster rows. Credential values stay out.
-const rosterSelection = {
-  getRowId: (row: SessionRosterEntry) => row.attendee_id,
-  getRowLabel: (row: SessionRosterEntry) => row.person_name,
+const rosterColumns = attendeeColumns({ showEvent: false })
+const rosterSelection = attendeeSelection({
+  showEvent: false,
   csvName: "event-roster",
-  csvRows: (rows: SessionRosterEntry[]) => [
-    [
-      "Name",
-      "Student number",
-      "Email",
-      "Section",
-      "Registration",
-      "Attendance",
-      "Late",
-      "Scan",
-    ],
-    ...rows.map((row) => [
-      row.person_name,
-      row.student_number ?? "Walk-in",
-      row.email ?? "",
-      row.section ?? "",
-      row.registration_status,
-      row.attendance_status ?? "Absent",
-      lateText(row),
-      scanText(row),
-    ]),
-  ],
-}
+})
 
 // The roster of an event, shown on the event page (View): one table card with
 // its filters in the header band, as the other list pages.
@@ -280,6 +101,7 @@ export function EventRosterPanel({ eventId }: { eventId: string }) {
   })
   const roster: SessionRosterEntry[] = rosterQuery.data ?? []
   const filteredRoster = roster.filter((entry) => rosterMatches(entry, filters))
+  const rows = filteredRoster.map(rowFromRoster)
   const hasFilters =
     JSON.stringify(filters) !== JSON.stringify(noRosterFilters) ||
     selectedSessionId !== ""
@@ -391,7 +213,7 @@ export function EventRosterPanel({ eventId }: { eventId: string }) {
         ) : undefined
       }
       columns={rosterColumns}
-      data={rosterQuery.isLoading || rosterQuery.isError ? [] : filteredRoster}
+      data={rosterQuery.isLoading || rosterQuery.isError ? [] : rows}
       selection={rosterSelection}
       emptyTitle={
         roster.length === 0

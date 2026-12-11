@@ -42,7 +42,7 @@ const correctionSchema = z.object({
 type CorrectionFormValues = z.infer<typeof correctionSchema>
 
 interface AttendanceCorrectionDialogProps {
-  attendance: AttendancePublic
+  attendance: Pick<AttendancePublic, "id" | "time_in" | "time_out" | "status">
   isOpen: boolean
   onClose: () => void
 }
@@ -90,6 +90,7 @@ export function AttendanceCorrectionDialog({
         queryClient.invalidateQueries({ queryKey: ["attendance"] }),
         queryClient.invalidateQueries({ queryKey: ["eventAttendance"] }),
         queryClient.invalidateQueries({ queryKey: ["records-attendance"] }),
+        queryClient.invalidateQueries({ queryKey: ["eventRoster"] }),
         queryClient.invalidateQueries({
           queryKey: ["studentAttendanceHistory"],
         }),

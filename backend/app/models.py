@@ -1190,6 +1190,10 @@ class RosterEntry(SQLModel):
     time_out: datetime | None = None
     is_late: bool = False
     scan_method: ScanMethod | None = None
+    # Live Roster table only (include_details, administrators).
+    attendance_id: uuid.UUID | None = None
+    scanned_by_name: str | None = None
+    recorded_at: datetime | None = None
 
 
 class RostersPublic(SQLModel):
@@ -1296,6 +1300,10 @@ class AttendancePublic(AttendanceBase):
     student_number: str | None = None
     event_name: str | None = None
     scanned_by_name: str | None = None
+    # Records table only (include_details, administrators).
+    email: str | None = None
+    section: str | None = None
+    registration_status: RegistrationStatus | None = None
 
 
 class AttendancesPublic(SQLModel):

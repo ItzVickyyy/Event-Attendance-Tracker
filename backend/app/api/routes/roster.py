@@ -19,8 +19,27 @@ from app.models import (
     RosterEntry,
     RostersPublic,
     Student,
+    User,
     UserRole,
 )
+
+
+def user_display_name(user: User) -> str:
+    return (
+        user.full_name
+        or " ".join(
+            part
+            for part in (
+                user.first_name,
+                user.middle_name,
+                user.last_name,
+                user.name_extension,
+            )
+            if part and part.strip()
+        )
+        or str(user.email)
+    )
+
 
 router = APIRouter(
     prefix="/events/{event_id}/roster",
@@ -207,6 +226,20 @@ def _build_roster_entries(
                 )
             )
 
+    scanner_ids = {
+        record.scanned_by
+        for record in attendance_by_registration_id.values()
+        if record.scanned_by
+    }
+    scanner_by_id: dict[uuid.UUID, User] = {}
+    if include_details and scanner_ids:
+        scanner_by_id = {
+            user.id: user
+            for user in session.exec(
+                select(User).where(col(User.id).in_(scanner_ids))
+            ).all()
+        }
+
     entries: list[RosterEntry] = []
     for reg in registrations:
         attendee = attendee_by_id.get(reg.attendee_id)
@@ -215,10 +248,18 @@ def _build_roster_entries(
         person = person_by_id.get(attendee.person_id)
         person_name = f"{person.first_name} {person.last_name}" if person else "Unknown"
         attendance = attendance_by_registration_id.get(reg.id)
+        scanner = (
+            scanner_by_id.get(attendance.scanned_by)
+            if attendance and attendance.scanned_by
+            else None
+        )
         details = (
             {
                 "email": (person.email or None) if person else None,
                 "section": section_by_person_id.get(attendee.person_id),
+                "attendance_id": attendance.id if attendance else None,
+                "scanned_by_name": user_display_name(scanner) if scanner else None,
+                "recorded_at": attendance.created_at if attendance else None,
             }
             if include_details
             else {}

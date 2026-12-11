@@ -148,6 +148,9 @@ export interface SessionRosterEntry {
   time_out?: string | null
   is_late?: boolean
   scan_method?: string | null
+  attendance_id?: string | null
+  scanned_by_name?: string | null
+  recorded_at?: string | null
   credentials: Array<{
     credential_type: string
     credential_value: string

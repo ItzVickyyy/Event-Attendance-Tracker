@@ -18,6 +18,7 @@ from app.api.deps import (
     require_class_rep_or_higher,
     require_scanner_permission,
 )
+from app.api.routes.roster import _section_by_student_id
 from app.models import (
     Attendance,
     AttendanceCreate,
@@ -78,9 +79,19 @@ def read_attendances(
     attendee_type: AttendeeType | None = None,
     section_id: uuid.UUID | None = None,
     session_date: str | None = None,
+    include_details: bool = False,
     skip: int = 0,
     limit: int = 100,
 ) -> Any:
+    # Email, section and registration status are for the Records table only:
+    # administrators ask for them, Class Representatives never get them.
+    if include_details and not (
+        _current_user.is_superuser
+        or _current_user.role in (UserRole.super_admin, UserRole.admin)
+    ):
+        raise HTTPException(
+            status_code=403, detail="Only administrators can read record details"
+        )
     # Authorization: Class Representatives can only access their assigned section
     if _current_user.role == UserRole.class_representative:
         assignment = require_class_rep_assignment(
@@ -230,6 +241,13 @@ def read_attendances(
         else []
     )
     scanner_by_id = {item.id: item for item in scanners}
+    section_by_student_id = (
+        _section_by_student_id(
+            session, {item.id for item in students}, academic_year_id
+        )
+        if include_details
+        else {}
+    )
 
     data = []
     for record in records:
@@ -279,6 +297,19 @@ def read_attendances(
                     "student_number": student.student_number if student else None,
                     "event_name": event.event_name if event else None,
                     "scanned_by_name": scanner_name or None,
+                    **(
+                        {
+                            "email": (person.email or None) if person else None,
+                            "section": section_by_student_id.get(student.id)
+                            if student
+                            else None,
+                            "registration_status": registration.registration_status
+                            if registration
+                            else None,
+                        }
+                        if include_details
+                        else {}
+                    ),
                 }
             )
         )

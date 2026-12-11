@@ -631,6 +631,15 @@ export type AttendancePublic = {
      * Scanned By Name
      */
     scanned_by_name?: string | null;
+    /**
+     * Email
+     */
+    email?: string | null;
+    /**
+     * Section
+     */
+    section?: string | null;
+    registration_status?: RegistrationStatus | null;
 };
 
 /**
@@ -6503,6 +6512,10 @@ export type attendanceReadAttendancesData = {
          * Session Date
          */
         session_date?: string | null;
+        /**
+         * Include Details
+         */
+        include_details?: boolean;
         /**
          * Skip
          */

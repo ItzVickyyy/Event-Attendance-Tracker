@@ -9,8 +9,11 @@ import {
   type EventPublic,
   EventsService,
 } from "@/client"
-import { attendanceColumns } from "@/components/Attendance/columns"
-import { attendanceSelection } from "@/components/Attendance/selection"
+import {
+  attendeeColumns,
+  attendeeSelection,
+  rowFromAttendance,
+} from "@/components/Attendance/attendeeTable"
 import { DataTable } from "@/components/Common/DataTable"
 import { ErrorState, LoadingState } from "@/components/Common/FeedbackState"
 import { TabBand } from "@/components/Common/TabBand"
@@ -32,6 +35,12 @@ import { errorMessage } from "@/lib/errorMessage"
 
 const PAGE_SIZE = 100
 const TAB_KEY = "records-page-tab"
+
+const recordColumns = attendeeColumns({ showEvent: true })
+const recordSelection = attendeeSelection({
+  showEvent: true,
+  csvName: "attendance-records",
+})
 
 const TABS = [
   { id: "attendee", label: "Attendee" },
@@ -132,6 +141,7 @@ export function RecordsWorkspace({
           limit: PAGE_SIZE,
           academic_year_id: academicYearId,
           incomplete_only: view === "incomplete",
+          include_details: true,
           ...(eventId === "all" ? {} : { event_id: eventId }),
         },
       })
@@ -161,6 +171,7 @@ export function RecordsWorkspace({
     tab === "archive"
       ? allAttendance.filter((row) => closedNames.has(row.event_name ?? ""))
       : allAttendance
+  const rows = attendance.map(rowFromAttendance)
   const eventOptions = tab === "archive" ? closedEvents : events
   const selectedEvent = events.find((event) => event.id === eventId)
 
@@ -284,9 +295,9 @@ export function RecordsWorkspace({
       ) : (
         <>
           <DataTable
-            columns={attendanceColumns}
-            data={listState ? [] : attendance}
-            selection={attendanceSelection}
+            columns={recordColumns}
+            data={listState ? [] : rows}
+            selection={recordSelection}
             filters={
               <div className="flex flex-col gap-2 sm:flex-row sm:flex-nowrap sm:items-center">
                 <Select value={eventId} onValueChange={setEventId}>
