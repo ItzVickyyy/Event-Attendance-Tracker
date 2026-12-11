@@ -942,6 +942,29 @@ function Scanner() {
         minute: "2-digit",
         second: "2-digit",
       })
+      const accountId = await getOfflineAccountId()
+      const queued = await getAllQueuedScans()
+      const alreadyQueued = queued.some(
+        (record) =>
+          record.account_id === accountId &&
+          !record.synced &&
+          record.event_id === eventId &&
+          record.attendance_session_id === activeSession.id &&
+          record.attendee_id === attendeeId,
+      )
+      if (alreadyQueued) {
+        setLastResult({
+          type: "duplicate",
+          message: "Already queued for this attendee",
+          name: student.person_name ?? undefined,
+          studentNumber: student.student_number ?? undefined,
+          sessionType: activeSession.session_type,
+          sessionName: activeSession.name,
+          timestamp: nowStr,
+        })
+        toast.info("Already queued for this attendee")
+        return
+      }
       await enqueueScan({
         event_id: eventId,
         attendance_session_id: activeSession.id,
