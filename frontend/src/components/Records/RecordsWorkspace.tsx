@@ -254,7 +254,7 @@ export function RecordsWorkspace({
 
   const title =
     mode === "incomplete" && tab === "attendee"
-      ? "Incomplete Attendance"
+      ? "Attendance Awaiting Time-Out"
       : mode === "export"
         ? "Export / Print"
         : "Attendance Records"
@@ -306,20 +306,30 @@ export function RecordsWorkspace({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" asChild>
-            <Link to="/records/incomplete">
+            <Link
+              to="/records/incomplete"
+              title="Show only records with no time-out yet"
+            >
               <AlertCircle />
-              Incomplete
+              Awaiting time-out
             </Link>
           </Button>
-          {tab === "corrections" ? null : (
-            <Button
-              onClick={exportAttendance}
-              disabled={attendanceQuery.isLoading || !academicYearId}
-            >
-              <Download />
-              Export
-            </Button>
-          )}
+          <Button
+            onClick={exportAttendance}
+            disabled={
+              tab === "corrections" ||
+              attendanceQuery.isLoading ||
+              !academicYearId
+            }
+            title={
+              tab === "corrections"
+                ? "Export is available on the Attendee and Archive tabs"
+                : "Export attendance records as CSV"
+            }
+          >
+            <Download />
+            Export
+          </Button>
         </div>
       </div>
       <RecordsOverview
@@ -392,8 +402,7 @@ export function RecordsWorkspace({
             emptyTitle="No attendance records"
             emptyDescription="There are no records matching the selected view."
           />
-          {listState ||
-          (attendance.length === 0 && !attendanceQuery.hasNextPage) ? null : (
+          {listState || !attendanceQuery.hasNextPage ? null : (
             <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">
               <p className="text-sm text-muted-foreground">
                 Loaded {allAttendance.length.toLocaleString()} of{" "}

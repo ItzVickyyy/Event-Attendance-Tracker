@@ -37,10 +37,10 @@ export function RecordsOverview({
         icon={ClipboardList}
       />
       <SummaryCard
-        title="Incomplete Records"
+        title="Awaiting Time-Out"
         value={incomplete}
         loading={loading}
-        description="Records still missing a time-out"
+        description="Checked in, no time-out recorded yet"
         icon={TriangleAlert}
       />
       <SummaryCard
