@@ -1,3 +1,5 @@
+import uuid
+
 from fastapi.testclient import TestClient
 
 from app.core.config import settings
@@ -102,3 +104,32 @@ def test_students_list_carries_the_email(
     rows = response.json()["data"]
     assert len(rows) == 1
     assert "@" in rows[0]["email"]
+
+
+def test_students_list_carries_the_section(
+    client: TestClient, superuser_token_headers: dict[str, str]
+) -> None:
+    headers = superuser_token_headers
+    number = f"SEC-{random_lower_string()[:8].upper()}"
+    _add_student(
+        client, headers, first="Sky", last="Section", status="regular", number=number
+    )
+    years = client.get(_api("/academic-registry/academic-years"), headers=headers)
+    year = next(y for y in years.json()["data"] if y["is_current"])
+
+    for params in (
+        {"search": number},
+        {"search": number, "academic_year_id": year["id"]},
+    ):
+        response = client.get(_api("/students/"), headers=headers, params=params)
+        assert response.status_code == 200, response.text
+        section = response.json()["data"][0]["section_label"]
+        assert section is not None and section.startswith("BSIT ")
+
+    # Not enrolled in the asked year: no section.
+    other_year = client.get(
+        _api("/students/"),
+        headers=headers,
+        params={"search": number, "academic_year_id": str(uuid.uuid4())},
+    )
+    assert other_year.json()["data"][0]["section_label"] is None

@@ -710,6 +710,8 @@ class StudentPublic(StudentBase):
     person_name: str | None = None
     email: str | None = None
     attendee_id: uuid.UUID | None = None
+    # Full section name ("BSIT WMAD 3A"); filled only by the student list.
+    section_label: str | None = None
 
 
 class StudentsPublic(SQLModel):

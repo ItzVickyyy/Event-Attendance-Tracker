@@ -1022,7 +1022,12 @@ function Scanner() {
       const sessionId = syncStatus.activeSession?.id
       const [students, attendance] = await Promise.all([
         StudentsService.readStudents({
-          query: { skip: 0, limit: 10, search: query },
+          query: {
+            skip: 0,
+            limit: 10,
+            search: query,
+            academic_year_id: pickedEvent?.academic_year_id,
+          },
           throwOnError: false,
         }),
         eventId && sessionId
@@ -1499,7 +1504,9 @@ function Scanner() {
                         {s.person_name ?? s.student_number}
                       </div>
                       <div className="text-sm text-muted-foreground">
-                        {s.student_number}
+                        {[s.student_number, s.section_label]
+                          .filter(Boolean)
+                          .join(" · ")}
                       </div>
                     </div>
                     {(() => {

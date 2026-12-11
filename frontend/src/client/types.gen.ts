@@ -2742,6 +2742,10 @@ export type StudentPublic = {
      * Attendee Id
      */
     attendee_id?: string | null;
+    /**
+     * Section Label
+     */
+    section_label?: string | null;
 };
 
 /**
@@ -5410,6 +5414,10 @@ export type studentsReadStudentsData = {
          * Academic Status
          */
         academic_status?: AcademicStatus | null;
+        /**
+         * Academic Year Id
+         */
+        academic_year_id?: string | null;
     };
     url: '/api/v1/students/';
 };

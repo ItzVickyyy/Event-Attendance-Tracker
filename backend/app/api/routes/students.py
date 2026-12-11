@@ -6,6 +6,7 @@ from sqlalchemy import text
 from sqlmodel import col, func, or_, select
 
 from app.api.deps import CurrentUser, SessionDep, class_rep_assignment, require_admin
+from app.api.routes.roster import _section_by_student_id
 from app.models import (
     AcademicSection,
     AcademicStatus,
@@ -83,9 +84,11 @@ def read_students(
     limit: int = 100,
     search: str | None = None,
     academic_status: AcademicStatus | None = None,
+    academic_year_id: uuid.UUID | None = None,
 ) -> Any:
     """Students, by student number. `search` takes words: each must match the
     student number or a part of the name, so "Casey Learner" finds Casey R. Learner.
+    `section_label` is the enrollment of `academic_year_id` (else the newest one).
     """
     if not _current_user.is_superuser and _current_user.role not in (
         UserRole.super_admin,
@@ -166,6 +169,9 @@ def read_students(
         statement.order_by(col(Student.student_number).asc()).offset(skip).limit(limit)
     )
     rows = session.exec(statement).all()
+    sections = _section_by_student_id(
+        session, {student.id for student, _person, _attendee in rows}, academic_year_id
+    )
     return StudentsPublic(
         data=[
             StudentPublic(
@@ -181,6 +187,7 @@ def read_students(
                 ),
                 email=person.email,
                 attendee_id=attendee.id if attendee else None,
+                section_label=sections.get(student.id),
             )
             for student, person, attendee in rows
         ],
