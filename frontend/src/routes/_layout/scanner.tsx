@@ -25,6 +25,7 @@ import {
   StudentsService,
   UsersService,
 } from "@/client"
+import { formatTime } from "@/components/Events/eventFormat"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -1187,7 +1188,13 @@ function Scanner() {
               {!eventId
                 ? "Pick an event above to see its attendance mode."
                 : syncStatus.activeSession
-                  ? syncStatus.activeSession.name
+                  ? [
+                      syncStatus.activeSession.name,
+                      formatTime(syncStatus.activeSession.late_cutoff) &&
+                        `Late after ${formatTime(syncStatus.activeSession.late_cutoff)}`,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")
                   : pickedEvent && pickedEvent.status !== "open"
                     ? `This event is ${pickedEvent.status}. Open it before scanning.`
                     : "Scanning is disabled until an officer activates a session."}

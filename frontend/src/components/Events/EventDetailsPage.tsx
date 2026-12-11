@@ -142,6 +142,9 @@ function EventOverview({ eventId }: { eventId: string }) {
     queryFn: () => getAttendanceSessions(eventId),
   })
   const roster = rosterQuery.data
+  const lateAfter = formatTime(
+    sessionsQuery.data?.find((session) => session.is_active)?.late_cutoff,
+  )
   const students = roster?.filter((entry) => entry.student_number).length
   const present = roster?.filter((entry) => entry.attendance_status).length
   const rate =
@@ -194,7 +197,11 @@ function EventOverview({ eventId }: { eventId: string }) {
         title="Sessions"
         value={sessionsQuery.data?.length}
         loading={sessionsQuery.isLoading}
-        description="Attendance sessions scanners can use"
+        description={
+          lateAfter
+            ? `Active session: late after ${lateAfter}`
+            : "Attendance sessions scanners can use"
+        }
         icon={CalendarClock}
       />
     </section>
