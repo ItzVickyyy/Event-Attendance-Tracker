@@ -637,118 +637,120 @@ function SectionList({
         sections={sectionsQuery.data?.data}
         loading={sectionsQuery.isLoading}
       />
-      {tabs}
-      {children ? (
-        children
-      ) : sectionsQuery.isLoading || sectionsQuery.isError ? (
-        <DataTable
-          columns={sectionColumns}
-          data={[]}
-          state={
-            sectionsQuery.isLoading ? (
-              <p className="py-12 text-center text-sm text-muted-foreground">
-                Loading sections…
-              </p>
-            ) : (
-              <div className="flex flex-col items-center gap-3 py-12 text-center">
-                <p>Unable to load sections.</p>
-                <p className="text-sm text-muted-foreground">
-                  {sectionsQuery.error instanceof Error
-                    ? sectionsQuery.error.message
-                    : "Check your connection and try again."}
+      <div>
+        {tabs}
+        {children ? (
+          children
+        ) : sectionsQuery.isLoading || sectionsQuery.isError ? (
+          <DataTable
+            columns={sectionColumns}
+            data={[]}
+            state={
+              sectionsQuery.isLoading ? (
+                <p className="py-12 text-center text-sm text-muted-foreground">
+                  Loading sections…
                 </p>
-                <Button
-                  variant="outline"
-                  onClick={() => void sectionsQuery.refetch()}
-                  disabled={sectionsQuery.isFetching}
-                >
-                  {sectionsQuery.isFetching ? "Retrying…" : "Retry"}
-                </Button>
+              ) : (
+                <div className="flex flex-col items-center gap-3 py-12 text-center">
+                  <p>Unable to load sections.</p>
+                  <p className="text-sm text-muted-foreground">
+                    {sectionsQuery.error instanceof Error
+                      ? sectionsQuery.error.message
+                      : "Check your connection and try again."}
+                  </p>
+                  <Button
+                    variant="outline"
+                    onClick={() => void sectionsQuery.refetch()}
+                    disabled={sectionsQuery.isFetching}
+                  >
+                    {sectionsQuery.isFetching ? "Retrying…" : "Retry"}
+                  </Button>
+                </div>
+              )
+            }
+          />
+        ) : (
+          <DataTable
+            columns={sectionColumns}
+            data={filteredSections}
+            filters={
+              <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-[2fr_repeat(3,minmax(0,1fr))]">
+                <FilterSearch
+                  className="sm:col-span-2 xl:col-span-1"
+                  ariaLabel="Search students"
+                  value={search}
+                  onChange={onSearchChange}
+                  placeholder="Section or student name"
+                />
+                <FilterSelect
+                  id="sections-program-filter"
+                  label="Course"
+                  value={sectionFilters.program}
+                  onChange={(program) =>
+                    setSectionFilters({ ...sectionFilters, program })
+                  }
+                  options={sectionOptions.programs}
+                />
+                <FilterSelect
+                  id="sections-major-filter"
+                  label="Major"
+                  value={sectionFilters.major}
+                  onChange={(major) =>
+                    setSectionFilters({ ...sectionFilters, major })
+                  }
+                  options={sectionOptions.majors}
+                />
+                <FilterSelect
+                  id="sections-year-level-filter"
+                  label="Year level"
+                  value={sectionFilters.yearLevel}
+                  onChange={(yearLevel) =>
+                    setSectionFilters({ ...sectionFilters, yearLevel })
+                  }
+                  options={sectionOptions.yearLevels}
+                />
               </div>
-            )
-          }
-        />
-      ) : (
-        <DataTable
-          columns={sectionColumns}
-          data={filteredSections}
-          filters={
-            <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-[2fr_repeat(3,minmax(0,1fr))]">
-              <FilterSearch
-                className="sm:col-span-2 xl:col-span-1"
-                ariaLabel="Search students"
-                value={search}
-                onChange={onSearchChange}
-                placeholder="Section or student name"
-              />
-              <FilterSelect
-                id="sections-program-filter"
-                label="Course"
-                value={sectionFilters.program}
-                onChange={(program) =>
-                  setSectionFilters({ ...sectionFilters, program })
-                }
-                options={sectionOptions.programs}
-              />
-              <FilterSelect
-                id="sections-major-filter"
-                label="Major"
-                value={sectionFilters.major}
-                onChange={(major) =>
-                  setSectionFilters({ ...sectionFilters, major })
-                }
-                options={sectionOptions.majors}
-              />
-              <FilterSelect
-                id="sections-year-level-filter"
-                label="Year level"
-                value={sectionFilters.yearLevel}
-                onChange={(yearLevel) =>
-                  setSectionFilters({ ...sectionFilters, yearLevel })
-                }
-                options={sectionOptions.yearLevels}
-              />
-            </div>
-          }
-          emptyTitle={
-            hasSectionFilters ? "No sections match." : "No sections found"
-          }
-          emptyDescription={
-            hasSectionFilters
-              ? "Try other words, or clear the filters."
-              : "Add a section to see it here."
-          }
-          emptyAction={
-            hasSectionFilters ? (
-              <ResetFiltersButton onClick={resetSectionFilters} />
-            ) : undefined
-          }
-          selection={{
-            getRowId: (row: any) => row.id,
-            getRowLabel: (row: any) =>
-              `${row.program_code} ${row.section_code}`,
-            csvName: "sections",
-            csvRows: (rows: any[]) => [
-              [
-                "Course",
-                "Major",
-                "Section",
-                "Year level",
-                "Enrolled",
-                "Representative",
+            }
+            emptyTitle={
+              hasSectionFilters ? "No sections match." : "No sections found"
+            }
+            emptyDescription={
+              hasSectionFilters
+                ? "Try other words, or clear the filters."
+                : "Add a section to see it here."
+            }
+            emptyAction={
+              hasSectionFilters ? (
+                <ResetFiltersButton onClick={resetSectionFilters} />
+              ) : undefined
+            }
+            selection={{
+              getRowId: (row: any) => row.id,
+              getRowLabel: (row: any) =>
+                `${row.program_code} ${row.section_code}`,
+              csvName: "sections",
+              csvRows: (rows: any[]) => [
+                [
+                  "Course",
+                  "Major",
+                  "Section",
+                  "Year level",
+                  "Enrolled",
+                  "Representative",
+                ],
+                ...rows.map((row) => [
+                  row.program_code,
+                  row.major_code ?? "",
+                  row.section_code,
+                  row.year_level,
+                  row.enrolled,
+                  row.class_representative ?? "",
+                ]),
               ],
-              ...rows.map((row) => [
-                row.program_code,
-                row.major_code ?? "",
-                row.section_code,
-                row.year_level,
-                row.enrolled,
-                row.class_representative ?? "",
-              ]),
-            ],
-          }}
-        />
-      )}
+            }}
+          />
+        )}
+      </div>
 
       <StudentImportDialog
         open={importDialog}

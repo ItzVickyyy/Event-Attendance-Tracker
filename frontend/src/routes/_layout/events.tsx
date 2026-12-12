@@ -332,23 +332,29 @@ function Events() {
         events={eventsQuery.data?.data}
         loading={eventsQuery.isLoading}
       />
-      <TabBand
-        label="Events sections"
-        tabs={TABS}
-        value={tab}
-        onChange={changeTab}
-      />
-      <Suspense
-        fallback={
-          <DataTable
-            columns={[]}
-            data={[]}
-            state={<LoadingState title="Loading events…" />}
+      <div>
+        <TabBand
+          label="Events sections"
+          tabs={TABS}
+          value={tab}
+          onChange={changeTab}
+        />
+        <Suspense
+          fallback={
+            <DataTable
+              columns={[]}
+              data={[]}
+              state={<LoadingState title="Loading events…" />}
+            />
+          }
+        >
+          <EventsTableContent
+            filters={filters}
+            onChange={setFilters}
+            tab={tab}
           />
-        }
-      >
-        <EventsTableContent filters={filters} onChange={setFilters} tab={tab} />
-      </Suspense>
+        </Suspense>
+      </div>
     </div>
   )
 }

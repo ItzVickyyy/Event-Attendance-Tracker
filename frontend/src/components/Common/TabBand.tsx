@@ -1,7 +1,29 @@
-import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 
-// The tab row at the top of a page, above its cards, copied from BMIRMS
-// `records.tsx`: the active tab is a filled button, the others are outlined buttons like the ones beside the CTA.
+// The curve where the active tab meets the panel below, as in a browser tab.
+// It is 11px wide: the last pixel lies over the tab's own side border and hides
+// it below the curve, so no stub shows.
+function Foot({ side }: { side: "left" | "right" }) {
+  return (
+    <svg
+      viewBox="0 0 11 10"
+      aria-hidden="true"
+      className={cn(
+        "pointer-events-none absolute bottom-0 h-2.5 w-[11px]",
+        side === "left" ? "right-full -mr-px" : "left-full -ml-px -scale-x-100",
+      )}
+    >
+      <path d="M0 10H11V0H9.5C9.5 5.25 5.25 9.5 0 9.5Z" className="fill-card" />
+      <path
+        d="M0 9.5C5.25 9.5 9.5 5.25 9.5 0"
+        fill="none"
+        className="stroke-border"
+      />
+    </svg>
+  )
+}
+
+// Browser-style tabs that join the panel placed directly below them.
 export function TabBand<T extends string>({
   label,
   tabs,
@@ -14,25 +36,34 @@ export function TabBand<T extends string>({
   onChange: (id: T) => void
 }) {
   return (
+    // -mb-px lays the active tab over the panel's top border.
     <div
-      className="flex flex-wrap gap-2 border-b pb-3"
+      className="relative z-10 -mb-px flex items-end gap-1 px-5 sm:px-7"
       role="tablist"
       aria-label={label}
     >
-      {tabs.map((tab) => (
-        <Button
-          key={tab.id}
-          type="button"
-          role="tab"
-          variant={value === tab.id ? "default" : "outline"}
-          size="cta"
-          aria-selected={value === tab.id}
-          onClick={() => onChange(tab.id)}
-          className="rounded-md"
-        >
-          {tab.label}
-        </Button>
-      ))}
+      {tabs.map((tab) => {
+        const active = value === tab.id
+        return (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            onClick={() => onChange(tab.id)}
+            className={cn(
+              "relative min-h-11 flex-1 rounded-t-xl border border-b-0 px-2 text-sm sm:min-w-32 sm:flex-none sm:px-5 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+              active
+                ? "bg-card font-semibold text-foreground"
+                : "border-transparent font-medium text-muted-foreground hover:bg-card/60 hover:text-foreground",
+            )}
+          >
+            {active ? <Foot side="left" /> : null}
+            {tab.label}
+            {active ? <Foot side="right" /> : null}
+          </button>
+        )
+      })}
     </div>
   )
 }

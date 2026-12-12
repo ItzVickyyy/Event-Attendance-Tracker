@@ -396,111 +396,113 @@ export function RecordsWorkspace({
           correctionsQuery.isLoading
         }
       />
-      <TabBand
-        label="Records page views"
-        tabs={TABS}
-        value={tab}
-        onChange={changeTab}
-      />
-      {tab === "corrections" ? (
-        <CorrectionsTable />
-      ) : (
-        <>
-          <DataTable
-            cardTitle="name"
-            columns={recordColumns}
-            data={listState ? [] : rows}
-            selection={recordSelection}
-            filters={
-              <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-[2fr_repeat(5,minmax(0,1fr))]">
-                <FilterSearch
-                  value={searchText}
-                  onChange={setSearchText}
-                  placeholder="Name or student number"
-                />
-                <FilterSelect
-                  id="records-event"
-                  label="Event"
-                  value={eventId}
-                  onChange={setEventId}
-                  options={[
-                    { value: "all", label: "All events" },
-                    ...eventOptions.map((event) => ({
-                      value: event.id,
-                      label: event.event_name,
-                    })),
-                  ]}
-                />
-                <FilterSelect
-                  id="records-section"
-                  label="Section"
-                  value={sectionId}
-                  onChange={setSectionId}
-                  options={[
-                    { value: "all", label: "All sections" },
-                    ...sectionOptions,
-                  ]}
-                />
-                <FilterDate
-                  id="records-date"
-                  label="Session date"
-                  value={day}
-                  onChange={setDay}
-                />
-                <FilterSelect
-                  id="records-status"
-                  label="Status"
-                  value={status}
-                  onChange={setStatus}
-                  options={STATUS_OPTIONS}
-                />
-                <FilterSelect
-                  id="records-method"
-                  label="Method"
-                  value={method}
-                  onChange={setMethod}
-                  options={METHOD_OPTIONS}
-                />
-                {filtersActive ? (
-                  <div className="flex justify-end sm:col-span-full">
-                    <ResetFiltersButton onClick={resetFilters} />
-                  </div>
-                ) : null}
+      <div>
+        <TabBand
+          label="Records page views"
+          tabs={TABS}
+          value={tab}
+          onChange={changeTab}
+        />
+        {tab === "corrections" ? (
+          <CorrectionsTable />
+        ) : (
+          <>
+            <DataTable
+              cardTitle="name"
+              columns={recordColumns}
+              data={listState ? [] : rows}
+              selection={recordSelection}
+              filters={
+                <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-[2fr_repeat(5,minmax(0,1fr))]">
+                  <FilterSearch
+                    value={searchText}
+                    onChange={setSearchText}
+                    placeholder="Name or student number"
+                  />
+                  <FilterSelect
+                    id="records-event"
+                    label="Event"
+                    value={eventId}
+                    onChange={setEventId}
+                    options={[
+                      { value: "all", label: "All events" },
+                      ...eventOptions.map((event) => ({
+                        value: event.id,
+                        label: event.event_name,
+                      })),
+                    ]}
+                  />
+                  <FilterSelect
+                    id="records-section"
+                    label="Section"
+                    value={sectionId}
+                    onChange={setSectionId}
+                    options={[
+                      { value: "all", label: "All sections" },
+                      ...sectionOptions,
+                    ]}
+                  />
+                  <FilterDate
+                    id="records-date"
+                    label="Session date"
+                    value={day}
+                    onChange={setDay}
+                  />
+                  <FilterSelect
+                    id="records-status"
+                    label="Status"
+                    value={status}
+                    onChange={setStatus}
+                    options={STATUS_OPTIONS}
+                  />
+                  <FilterSelect
+                    id="records-method"
+                    label="Method"
+                    value={method}
+                    onChange={setMethod}
+                    options={METHOD_OPTIONS}
+                  />
+                  {filtersActive ? (
+                    <div className="flex justify-end sm:col-span-full">
+                      <ResetFiltersButton onClick={resetFilters} />
+                    </div>
+                  ) : null}
+                </div>
+              }
+              state={listState}
+              emptyTitle="No attendance records"
+              emptyDescription="There are no records matching the selected view."
+            />
+            {listState || !attendanceQuery.hasNextPage ? null : (
+              <div className="mt-4 flex flex-col items-center justify-between gap-3 sm:flex-row">
+                <p className="text-sm text-muted-foreground">
+                  Loaded {allAttendance.length.toLocaleString()} of{" "}
+                  {totalAttendance.toLocaleString()} attendance records
+                  {view === "incomplete"
+                    ? `. ${attendance.length.toLocaleString()} loaded records match the incomplete view.`
+                    : "."}
+                </p>
+                {attendanceQuery.hasNextPage && (
+                  <Button
+                    variant="outline"
+                    onClick={() => void attendanceQuery.fetchNextPage()}
+                    disabled={attendanceQuery.isFetchingNextPage}
+                  >
+                    {attendanceQuery.isFetchingNextPage ? (
+                      <>
+                        <Loader2 className="animate-spin" />
+                        Loading more…
+                      </>
+                    ) : (
+                      "Load more records"
+                    )}
+                  </Button>
+                )}
               </div>
-            }
-            state={listState}
-            emptyTitle="No attendance records"
-            emptyDescription="There are no records matching the selected view."
-          />
-          {listState || !attendanceQuery.hasNextPage ? null : (
-            <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">
-              <p className="text-sm text-muted-foreground">
-                Loaded {allAttendance.length.toLocaleString()} of{" "}
-                {totalAttendance.toLocaleString()} attendance records
-                {view === "incomplete"
-                  ? `. ${attendance.length.toLocaleString()} loaded records match the incomplete view.`
-                  : "."}
-              </p>
-              {attendanceQuery.hasNextPage && (
-                <Button
-                  variant="outline"
-                  onClick={() => void attendanceQuery.fetchNextPage()}
-                  disabled={attendanceQuery.isFetchingNextPage}
-                >
-                  {attendanceQuery.isFetchingNextPage ? (
-                    <>
-                      <Loader2 className="animate-spin" />
-                      Loading more…
-                    </>
-                  ) : (
-                    "Load more records"
-                  )}
-                </Button>
-              )}
-            </div>
-          )}
-        </>
-      )}
+            )}
+          </>
+        )}
+      </div>
     </div>
   )
 }

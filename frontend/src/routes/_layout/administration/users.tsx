@@ -188,66 +188,68 @@ function UserAccounts() {
           )}
         </div>
       </div>
-      {isSuperAdmin ? (
-        <TabBand
-          label="Accounts page views"
-          tabs={TABS}
-          value={tab}
-          onChange={changeTab}
-        />
-      ) : null}
-      {tab === "class-representatives" ? (
-        <ClassRepresentativesPanel />
-      ) : (
-        <>
-          {query.isError && (
-            <Card>
-              <CardContent className="py-8 text-center text-sm text-destructive">
-                Unable to load users.
-              </CardContent>
-            </Card>
-          )}
-          <DataTable
-            columns={columns}
-            data={users}
-            meta={meta}
-            getRowKey={(user) => user.id}
-            filters={
-              <div className="grid min-w-0 gap-3">
-                <FilterSearch
-                  ariaLabel="Search by name, email, student ID, or position"
-                  value={q}
-                  onChange={setQ}
-                  placeholder="Search by name, email, or position"
-                />
-                {q ? (
-                  <div className="flex justify-end">
-                    <ResetFiltersButton onClick={() => setQ("")} />
-                  </div>
-                ) : null}
-              </div>
-            }
-            emptyTitle={
-              query.isLoading ? "Loading users..." : "No users found."
-            }
-            selection={{
-              getRowId: (user) => user.id,
-              getRowLabel: (user) => user.full_name || user.email,
-              csvName: "user-accounts",
-              csvRows: (rows) => [
-                ["Name", "Email", "Role", "Position", "Status"],
-                ...rows.map((user) => [
-                  user.full_name ?? "",
-                  user.email,
-                  roleLabel(user.role ?? "student"),
-                  positionName(user.position_id),
-                  user.is_active ? "Active" : "Inactive",
-                ]),
-              ],
-            }}
+      <div>
+        {isSuperAdmin ? (
+          <TabBand
+            label="Accounts page views"
+            tabs={TABS}
+            value={tab}
+            onChange={changeTab}
           />
-        </>
-      )}
+        ) : null}
+        {tab === "class-representatives" ? (
+          <ClassRepresentativesPanel />
+        ) : (
+          <>
+            {query.isError && (
+              <Card className="mb-4">
+                <CardContent className="py-8 text-center text-sm text-destructive">
+                  Unable to load users.
+                </CardContent>
+              </Card>
+            )}
+            <DataTable
+              columns={columns}
+              data={users}
+              meta={meta}
+              getRowKey={(user) => user.id}
+              filters={
+                <div className="grid min-w-0 gap-3">
+                  <FilterSearch
+                    ariaLabel="Search by name, email, student ID, or position"
+                    value={q}
+                    onChange={setQ}
+                    placeholder="Search by name, email, or position"
+                  />
+                  {q ? (
+                    <div className="flex justify-end">
+                      <ResetFiltersButton onClick={() => setQ("")} />
+                    </div>
+                  ) : null}
+                </div>
+              }
+              emptyTitle={
+                query.isLoading ? "Loading users..." : "No users found."
+              }
+              selection={{
+                getRowId: (user) => user.id,
+                getRowLabel: (user) => user.full_name || user.email,
+                csvName: "user-accounts",
+                csvRows: (rows) => [
+                  ["Name", "Email", "Role", "Position", "Status"],
+                  ...rows.map((user) => [
+                    user.full_name ?? "",
+                    user.email,
+                    roleLabel(user.role ?? "student"),
+                    positionName(user.position_id),
+                    user.is_active ? "Active" : "Inactive",
+                  ]),
+                ],
+              }}
+            />
+          </>
+        )}
+      </div>
       {editing && edited && (
         <EditAccount
           user={edited}
