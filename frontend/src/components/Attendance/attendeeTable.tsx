@@ -131,6 +131,12 @@ function CorrectAction({ row }: { row: AttendeeRow }) {
         ]}
       />
       <AttendanceCorrectionDialog
+        record={{
+          name: row.name,
+          subLabel: row.subLabel === "—" ? null : row.subLabel,
+          section: row.section,
+          event: row.event,
+        }}
         attendance={{
           id: row.correction.id,
           time_in: row.timeIn,
