@@ -3,14 +3,13 @@ import { Keyboard, type LucideIcon, Nfc, Pencil, QrCode } from "lucide-react"
 import { useState } from "react"
 import type { AttendancePublic } from "@/client"
 import { attendanceLabel } from "@/components/Attendance/attendanceLabel"
-import { DateTimeCell } from "@/components/Common/DateTimeCell"
 import { PersonCell } from "@/components/Common/PersonCell"
 import { RowActions } from "@/components/Common/RowActions"
 import { badgeTone, statusTone } from "@/components/Common/statusStyles"
 import { Badge } from "@/components/ui/badge"
 import type { SessionRosterEntry } from "@/data/attendanceSessions"
 import useAuth from "@/hooks/useAuth"
-import { formatClock, formatDateTime } from "@/lib/dateFormat"
+import { formatClock, formatDateTime, formatDay } from "@/lib/dateFormat"
 import { AttendanceCorrectionDialog } from "./CorrectionDialog"
 
 // One table for Records > Attendee and Events > Live Roster. Both pages turn
@@ -95,7 +94,9 @@ const methods: Record<string, { label: string; icon: LucideIcon }> = {
   manual: { label: "Manual search", icon: Keyboard },
 }
 
-const clock = (value?: string | null) => formatClock(value)
+// Time-In and Time-Out as "09:52:31 AM" (with seconds, two-digit hour).
+const clock = (value?: string | null) =>
+  formatClock(value, { seconds: true, padHour: true })
 
 const Dash = () => <span className="text-muted-foreground">—</span>
 
@@ -150,6 +151,33 @@ function CorrectAction({ row }: { row: AttendeeRow }) {
   )
 }
 
+// In and Out as two aligned lines (labels in one column, times in the next),
+// the day not bold. Records: the day first. Live Roster: no day (the event has one).
+function TimeCell({
+  row,
+  dateFirst,
+}: {
+  row: AttendeeRow
+  dateFirst: boolean
+}) {
+  const day = (
+    <span className="text-xs text-muted-foreground">
+      {formatDay(row.timeIn ?? row.timeOut)}
+    </span>
+  )
+  return (
+    <div className="grid w-fit gap-1 whitespace-nowrap text-sm">
+      {dateFirst ? day : null}
+      <div className="grid grid-cols-[2.25rem_auto] items-baseline gap-y-1 tabular-nums">
+        <span className="text-xs text-muted-foreground">In</span>
+        <span className="font-semibold">{clock(row.timeIn) || "—"}</span>
+        <span className="text-xs text-muted-foreground">Out</span>
+        <span className="font-semibold">{clock(row.timeOut) || "—"}</span>
+      </div>
+    </div>
+  )
+}
+
 export function attendeeColumns({
   showEvent,
   showActions = true,
@@ -159,25 +187,6 @@ export function attendeeColumns({
   showActions?: boolean
 }): ColumnDef<AttendeeRow>[] {
   const columns: ColumnDef<AttendeeRow>[] = [
-    {
-      id: "recorded",
-      header: "Recorded",
-      accessorFn: (row) => row.recorded ?? "",
-      cell: ({ row }) => {
-        const { recorded, scannedBy } = row.original
-        return (
-          <DateTimeCell
-            value={recorded}
-            seconds
-            padHour
-            // Live Roster: time first. Records: date first.
-            timeFirst={!showEvent}
-            note={scannedBy ? `by ${scannedBy}` : null}
-            noteTitle={scannedBy ?? undefined}
-          />
-        )
-      },
-    },
     {
       accessorKey: "name",
       header: "Attendee",
@@ -220,6 +229,17 @@ export function attendeeColumns({
     })
   columns.push(
     {
+      id: "time",
+      header: "Time-In / Time-Out",
+      accessorFn: (row) => row.timeIn ?? "",
+      cell: ({ row }) =>
+        row.original.timeIn || row.original.timeOut ? (
+          <TimeCell row={row.original} dateFirst={showEvent} />
+        ) : (
+          <Dash />
+        ),
+    },
+    {
       id: "attendance",
       header: "Attendance Status",
       accessorFn: (row) => row.status,
@@ -250,30 +270,22 @@ export function attendeeColumns({
       },
     },
     {
-      id: "time",
-      header: "Time-In / Time-Out",
-      accessorFn: (row) => row.timeIn ?? "",
-      cell: ({ row }) =>
-        row.original.timeIn || row.original.timeOut ? (
-          <div className="grid gap-0.5 whitespace-nowrap text-sm">
-            <span>
-              <span className="text-muted-foreground">In </span>
-              {clock(row.original.timeIn) || "—"}
-            </span>
-            <span>
-              <span className="text-muted-foreground">Out </span>
-              {clock(row.original.timeOut) || "—"}
-            </span>
-          </div>
-        ) : (
-          <Dash />
-        ),
-    },
-    {
       id: "method",
       header: "Method",
       accessorFn: methodText,
-      cell: ({ row }) => <MethodCell row={row.original} />,
+      cell: ({ row }) => (
+        <div className="grid justify-items-start gap-1">
+          <MethodCell row={row.original} />
+          {row.original.scannedBy ? (
+            <span
+              className="max-w-36 truncate text-xs text-muted-foreground"
+              title={row.original.scannedBy}
+            >
+              by {row.original.scannedBy}
+            </span>
+          ) : null}
+        </div>
+      ),
     },
   )
   if (showActions)
