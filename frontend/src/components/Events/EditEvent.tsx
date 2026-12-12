@@ -44,6 +44,8 @@ import {
 import { useAcademicYear } from "@/context/AcademicYearContext"
 import { errorMessage } from "@/lib/errorMessage"
 import { eventRosterRelatedQueryKeys } from "@/lib/eventRosterQueryKeys"
+import { EventRegistrationCard } from "./EventRegistrationCard"
+import { EventSessionsCard } from "./EventSessionsCard"
 
 const schema = z
   .object({
@@ -74,8 +76,16 @@ interface EditEventProps {
   onOpenChange?: (open: boolean) => void
 }
 
+const TABS = [
+  { id: "details", label: "Details" },
+  { id: "sections", label: "Eligible Sections" },
+  { id: "sessions", label: "Attendance Sessions" },
+] as const
+type Tab = (typeof TABS)[number]["id"]
+
 export function EditEvent({ event, open, onOpenChange }: EditEventProps) {
   const queryClient = useQueryClient()
+  const [tab, setTab] = useState<Tab>("details")
   const { academicYears, activeAcademicYear } = useAcademicYear()
   const [ownOpen, setOwnOpen] = useState(false)
   const isOpen = open ?? ownOpen
@@ -98,7 +108,10 @@ export function EditEvent({ event, open, onOpenChange }: EditEventProps) {
 
   const setOpen = (next: boolean) => {
     // Start from the saved event each time the dialog opens.
-    if (next) form.reset(valuesFrom(event))
+    if (next) {
+      form.reset(valuesFrom(event))
+      setTab("details")
+    }
     if (open === undefined) setOwnOpen(next)
     onOpenChange?.(next)
   }
@@ -147,15 +160,36 @@ export function EditEvent({ event, open, onOpenChange }: EditEventProps) {
           </Button>
         </DialogTrigger>
       ) : null}
-      <DialogContent className={`${modalShell} sm:max-w-2xl sm:p-0`}>
+      <DialogContent className={`${modalShell} sm:max-w-3xl sm:p-0`}>
         <DialogHeader className={modalHeader}>
           <DialogTitle className="text-xl">Edit Event</DialogTitle>
           <DialogDescription>
-            Update the event's details. Fields marked * are required.
+            Update the event's details, eligible sections and attendance
+            sessions. Fields marked * are required.
           </DialogDescription>
         </DialogHeader>
+        <div
+          className="flex flex-wrap gap-2 border-b px-5 py-3 sm:px-6"
+          role="tablist"
+          aria-label="Edit event"
+        >
+          {TABS.map((item) => (
+            <Button
+              key={item.id}
+              type="button"
+              role="tab"
+              size="sm"
+              variant={tab === item.id ? "default" : "outline"}
+              aria-selected={tab === item.id}
+              onClick={() => setTab(item.id)}
+            >
+              {item.label}
+            </Button>
+          ))}
+        </div>
+        {/* The form stays mounted (only hidden) so typed values survive a tab change. */}
         <form
-          className="flex min-h-0 flex-1 flex-col"
+          className={`min-h-0 flex-1 flex-col ${tab === "details" ? "flex" : "hidden"}`}
           onSubmit={form.handleSubmit((data) => mutation.mutate(data))}
           noValidate
         >
@@ -301,6 +335,24 @@ export function EditEvent({ event, open, onOpenChange }: EditEventProps) {
             </LoadingButton>
           </DialogFooter>
         </form>
+        {tab !== "details" ? (
+          <>
+            <div className={modalBody}>
+              {tab === "sections" ? (
+                <EventRegistrationCard eventId={event.id} bare />
+              ) : (
+                <EventSessionsCard event={event} bare />
+              )}
+            </div>
+            <DialogFooter className={modalFooter}>
+              <DialogClose asChild>
+                <Button type="button" variant="outline" className="min-h-11">
+                  Close
+                </Button>
+              </DialogClose>
+            </DialogFooter>
+          </>
+        ) : null}
       </DialogContent>
     </Dialog>
   )

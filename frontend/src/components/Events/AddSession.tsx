@@ -52,11 +52,14 @@ export function AddSession({
   eventId,
   eventDate,
   nextOrder,
+  compact = false,
 }: {
   eventId: string
   /** The new session starts on the event's own date. */
   eventDate: string
   nextOrder: number
+  /** A smaller button, for the card on the event page. */
+  compact?: boolean
 }) {
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
@@ -110,7 +113,10 @@ export function AddSession({
   return (
     <Dialog open={open} onOpenChange={changeOpen}>
       <DialogTrigger asChild>
-        <Button variant="cta" size="cta">
+        <Button
+          variant={compact ? "default" : "cta"}
+          size={compact ? "sm" : "cta"}
+        >
           <Plus />
           Add Session
         </Button>

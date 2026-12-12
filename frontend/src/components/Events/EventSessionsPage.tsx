@@ -1,23 +1,16 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { ArrowLeft, CalendarClock } from "lucide-react"
 import { useMemo } from "react"
-import { toast } from "sonner"
 import { type EventPublic, EventsService } from "@/client"
 import { DataTable } from "@/components/Common/DataTable"
 import { ErrorState, LoadingState } from "@/components/Common/FeedbackState"
 import { AddSession } from "@/components/Events/AddSession"
 import { sessionColumns } from "@/components/Events/sessionColumns"
+import { useSessionChange } from "@/components/Events/useSessionChange"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import {
-  type AttendanceSession,
-  activateAttendanceSession,
-  closeAttendanceSession,
-  getAttendanceSessions,
-} from "@/data/attendanceSessions"
-import { errorMessage } from "@/lib/errorMessage"
-import { eventSessionRelatedQueryKeys } from "@/lib/eventRosterQueryKeys"
+import { getAttendanceSessions } from "@/data/attendanceSessions"
 
 function BackToEvents() {
   return (
@@ -31,10 +24,16 @@ function BackToEvents() {
 }
 
 export function EventSessionsPage({ eventId }: { eventId: string }) {
-  const queryClient = useQueryClient()
   const eventQuery = useQuery({
     queryKey: ["event", eventId],
-    queryFn: () => EventsService.readEvent({ path: { event_id: eventId } }),
+    // The raw event, the same shape the event page stores under this key.
+    queryFn: async () =>
+      (
+        await EventsService.readEvent({
+          path: { event_id: eventId },
+          throwOnError: true,
+        })
+      ).data,
   })
   const sessionsQuery = useQuery({
     queryKey: ["attendanceSessions", eventId],
@@ -50,39 +49,7 @@ export function EventSessionsPage({ eventId }: { eventId: string }) {
       : eventResponse?.data
   const sessions = sessionsQuery.data ?? []
 
-  const change = useMutation({
-    meta: { skipGlobalInvalidation: true },
-    mutationFn: async ({
-      session,
-      action,
-    }: {
-      session: AttendanceSession
-      action: "activate" | "close"
-    }) => {
-      if (action === "activate") await activateAttendanceSession(session.id)
-      else await closeAttendanceSession(session.id)
-    },
-    onSuccess: async (_data, { action }) => {
-      toast.success(
-        action === "activate" ? "Session is now active" : "Session closed",
-      )
-      await Promise.all(
-        eventSessionRelatedQueryKeys(eventId).map((queryKey) =>
-          queryClient.invalidateQueries({ queryKey }),
-        ),
-      )
-    },
-    onError: (error, { action }) => {
-      toast.error(
-        errorMessage(
-          error,
-          action === "activate"
-            ? "Failed to activate session"
-            : "Failed to close session",
-        ),
-      )
-    },
-  })
+  const change = useSessionChange(eventId)
 
   const columns = useMemo(
     () =>
