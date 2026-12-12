@@ -13,6 +13,7 @@ from app.models import (
     AttendeeCredential,
     Event,
     EventRegistration,
+    EventStatus,
     Person,
     RegistrationStatus,
     RosterCredential,
@@ -22,6 +23,7 @@ from app.models import (
     User,
     UserRole,
 )
+from app.services.event_attendees import add_expected_students
 
 
 def user_display_name(user: User) -> str:
@@ -77,6 +79,11 @@ def read_event_roster(
     event = session.get(Event, event_id)
     if not event:
         raise HTTPException(status_code=404, detail="Event not found")
+
+    # Students added after the event was made still make it onto the list.
+    if event.status == EventStatus.open:
+        add_expected_students(session, event)
+        session.commit()
 
     entries = _build_roster_entries(
         session=session,

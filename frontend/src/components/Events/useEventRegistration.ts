@@ -118,8 +118,13 @@ export function useEventRegistration(eventId: string) {
   const saveSectionsMutation = useMutation({
     meta: { skipGlobalInvalidation: true },
     mutationFn: persistEligibleSections,
+    // Saving sections also updates who is registered.
     onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: ["event", eventId] }),
+      Promise.all(
+        [["event", eventId], ...eventRosterRelatedQueryKeys(eventId)].map(
+          (queryKey) => queryClient.invalidateQueries({ queryKey }),
+        ),
+      ),
   })
   useEffect(() => {
     if (hydratedEventRef.current !== eventId) return

@@ -13,6 +13,8 @@ def test_event_registration_crud(
         headers=superuser_token_headers,
         json={
             "event_name": f"Event {random_lower_string()[:6]}",
+            # Limited, so only the people the test registers are on the list.
+            "eligible_section_ids": ["manual-list"],
             "event_date": "2026-10-01",
             "attendance_mode": "time_in_only",
         },
@@ -85,6 +87,8 @@ def test_registration_rejected_for_closed_event(
         headers=superuser_token_headers,
         json={
             "event_name": f"Closed Event {random_lower_string()[:6]}",
+            # Limited, so only the people the test registers are on the list.
+            "eligible_section_ids": ["manual-list"],
             "event_date": "2026-10-01",
             "attendance_mode": "time_in_only",
             "status": "closed",
@@ -133,6 +137,8 @@ def test_registration_update_rejects_closed_event(
         headers=superuser_token_headers,
         json={
             "event_name": f"Open Event {random_lower_string()[:6]}",
+            # Limited, so only the people the test registers are on the list.
+            "eligible_section_ids": ["manual-list"],
             "event_date": "2026-10-01",
             "attendance_mode": "time_in_only",
             "status": "open",
@@ -146,6 +152,8 @@ def test_registration_update_rejects_closed_event(
         headers=superuser_token_headers,
         json={
             "event_name": f"Closed Event {random_lower_string()[:6]}",
+            # Limited, so only the people the test registers are on the list.
+            "eligible_section_ids": ["manual-list"],
             "event_date": "2026-10-01",
             "attendance_mode": "time_in_only",
             "status": "closed",
@@ -228,6 +236,8 @@ def test_registration_update_rejects_duplicate_event_attendee_pair(
             headers=headers,
             json={
                 "event_name": f"{label} Duplicate Guard {random_lower_string()[:6]}",
+                # Limited, so only the people the test registers are on the list.
+                "eligible_section_ids": ["manual-list"],
                 "event_date": "2026-10-17",
                 "attendance_mode": "time_in_only",
                 "status": "draft",

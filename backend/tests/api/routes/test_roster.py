@@ -18,6 +18,8 @@ def _create_event(
         headers=headers,
         json={
             "event_name": f"Roster Event {random_lower_string()[:5]}",
+            # Limited, so only the people the test registers are on the list.
+            "eligible_section_ids": ["manual-list"],
             "event_date": "2026-09-15",
             "status": status,
         },

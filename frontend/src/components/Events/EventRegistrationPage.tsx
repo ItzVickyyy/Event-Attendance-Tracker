@@ -58,8 +58,7 @@ export function EventRegistrationPage({ eventId }: { eventId: string }) {
       )}
       {saveSectionsMutation.isSuccess && !saveSectionsMutation.isPending && (
         <p role="status" className="text-sm text-muted-foreground">
-          Sections saved. Press "Register selected sections" to add their
-          students.
+          Saved. The list of students is updated.
         </p>
       )}
       {saveSectionsMutation.isError && (
@@ -155,7 +154,8 @@ export function EventRegistrationPage({ eventId }: { eventId: string }) {
           {event.event_name}
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Select sections to define the expected student population.
+          Everyone is included. Select sections only to limit this event to
+          them.
         </p>
       </header>
       <Card>

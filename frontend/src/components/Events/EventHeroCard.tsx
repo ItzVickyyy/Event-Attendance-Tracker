@@ -190,7 +190,7 @@ export function EventHeroCard({
                     Loading sections…
                   </span>
                 ) : eligible.length === 0 ? (
-                  <span className="text-muted-foreground">None selected</span>
+                  <span className="text-muted-foreground">Everyone</span>
                 ) : (
                   (showAllSections ? eligible : eligible.slice(0, 8)).map(
                     (sectionId) => (

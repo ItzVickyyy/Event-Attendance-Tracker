@@ -88,7 +88,8 @@ export function EventRegistrationCard({
       </div>
 
       <p className="text-sm text-muted-foreground">
-        Select sections to allow for this event. Changes save automatically.
+        Everyone is included. Select sections only to limit this event to them.
+        Changes save automatically.
       </p>
 
       {sectionsQuery.isLoading ? (
@@ -197,7 +198,7 @@ export function EventRegistrationCard({
       )}
       {saveSectionsMutation.isSuccess && !saveSectionsMutation.isPending && (
         <p role="status" className="text-sm text-muted-foreground">
-          Sections saved. Press "Register All Eligible" to add their students.
+          Saved. The list of students is updated.
         </p>
       )}
       {saveSectionsMutation.isError && (

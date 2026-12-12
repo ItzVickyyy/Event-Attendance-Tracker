@@ -49,6 +49,8 @@ def test_attendance_by_event_counts(
         headers=superuser_token_headers,
         json={
             "event_name": f"Report Event {random_lower_string()[:6]}",
+            # Limited, so only the people the test registers are on the list.
+            "eligible_section_ids": ["manual-list"],
             "event_date": "2031-03-05",
             "attendance_mode": "time_in_only",
             "status": "open",

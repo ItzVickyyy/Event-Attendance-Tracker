@@ -19,6 +19,10 @@ from app.models import (
     Organization,
     get_datetime_utc,
 )
+from app.services.event_attendees import (
+    add_expected_students,
+    remove_students_outside_sections,
+)
 from app.student_academics import AcademicYear
 
 router = APIRouter(prefix="/events", tags=["events"])
@@ -128,6 +132,7 @@ def create_event(
                 display_order=1,
             )
         )
+    add_expected_students(session, event)
     session.commit()
     session.refresh(event)
     return event
@@ -177,6 +182,7 @@ def update_event(
 
     previous_status = event.status
     previous_date = event.event_date
+    previous_sections = set(event.eligible_section_ids or [])
     event.sqlmodel_update(update_dict)
     event.updated_at = get_datetime_utc()
     session.add(event)
@@ -229,6 +235,12 @@ def update_event(
             attendance_session.status = inactive_status
             attendance_session.is_active = False
             attendance_session.updated_at = get_datetime_utc()
+    sections_changed = set(event.eligible_section_ids or []) != previous_sections
+    if sections_changed:
+        remove_students_outside_sections(session, event)
+    opened = event.status == EventStatus.open and previous_status != event.status
+    if sections_changed or opened:
+        add_expected_students(session, event)
     session.commit()
     session.refresh(event)
     return event
