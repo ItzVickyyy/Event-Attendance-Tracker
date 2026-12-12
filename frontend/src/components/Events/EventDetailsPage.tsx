@@ -418,7 +418,7 @@ export function EventDetailsPage({ eventId }: { eventId: string }) {
         </PanelCard>
       </div>
 
-      <EventRosterPanel eventId={eventId} />
+      <EventRosterPanel eventId={eventId} eventStatus={event.status} />
     </div>
   )
 }

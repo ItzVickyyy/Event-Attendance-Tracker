@@ -76,7 +76,18 @@ const rosterSelection = attendeeSelection({
 
 // The roster of an event, shown on the event page (View): one table card with
 // its filters in the header band, as the other list pages.
-export function EventRosterPanel({ eventId }: { eventId: string }) {
+//
+// People who have not been scanned are NOT listed while the event is going on:
+// they are shown as Absent only once the event is closed (display only, nothing
+// is written to the database; the server roster still carries everyone).
+export function EventRosterPanel({
+  eventId,
+  eventStatus,
+}: {
+  eventId: string
+  eventStatus?: string | null
+}) {
+  const eventDone = eventStatus === "closed"
   const [selectedSessionId, setSelectedSessionId] = useState<string>("")
   const [filters, setFilters] = useState<RosterFilters>(noRosterFilters)
   const setFilter = (key: keyof RosterFilters) => (value: string) =>
@@ -93,7 +104,10 @@ export function EventRosterPanel({ eventId }: { eventId: string }) {
     // "Live": new scans appear without a reload (paused while the tab is hidden).
     refetchInterval: 15_000,
   })
-  const roster: SessionRosterEntry[] = rosterQuery.data ?? []
+  const fullRoster: SessionRosterEntry[] = rosterQuery.data ?? []
+  const roster = eventDone
+    ? fullRoster
+    : fullRoster.filter((entry) => entry.attendance_status)
   const filteredRoster = roster.filter((entry) => rosterMatches(entry, filters))
   const rows = filteredRoster.map(rowFromRoster)
   const hasFilters =
@@ -116,9 +130,9 @@ export function EventRosterPanel({ eventId }: { eventId: string }) {
       cardTitle="name"
       title="Live Roster"
       description={
-        selectedSessionId
-          ? "Registered attendees and their attendance in the chosen session."
-          : "Registered attendees and their latest attendance. Pick a session to see only that one."
+        eventDone
+          ? "Registered attendees and their attendance. Those who were not scanned are marked Absent."
+          : "Attendees as they are scanned. Those who are not scanned are marked Absent once the event is closed."
       }
       filters={
         <div className="flex flex-col gap-3">
@@ -145,7 +159,10 @@ export function EventRosterPanel({ eventId }: { eventId: string }) {
               value={filters.attendance}
               onChange={setFilter("attendance")}
               options={valueOptions(
-                ["Absent", ...roster.map(attendanceText)],
+                [
+                  ...(eventDone ? ["Absent"] : []),
+                  ...roster.map(attendanceText),
+                ],
                 "All attendance",
               )}
             />
@@ -202,18 +219,22 @@ export function EventRosterPanel({ eventId }: { eventId: string }) {
       selection={rosterSelection}
       emptyTitle={
         roster.length === 0
-          ? "No attendees yet"
+          ? eventDone
+            ? "No attendees yet"
+            : "No one scanned yet"
           : "No attendees match your filters"
       }
       emptyDescription={
         roster.length === 0
-          ? "No attendees have been registered for this event."
+          ? eventDone || fullRoster.length === 0
+            ? "No attendees have been registered for this event."
+            : "Attendees appear here as they are scanned."
           : "Try a different search or filter."
       }
       emptyAction={
         roster.length > 0 && hasFilters ? (
           <ResetFiltersButton onClick={resetFilters} />
-        ) : roster.length === 0 && !rosterQuery.isLoading ? (
+        ) : fullRoster.length === 0 && !rosterQuery.isLoading ? (
           <Button asChild>
             <Link to="/events/$eventId/registration" params={{ eventId }}>
               Register attendees
