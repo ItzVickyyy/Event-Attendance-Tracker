@@ -7,12 +7,14 @@ import {
 } from "@/client"
 import { attendanceLabel } from "@/components/Attendance/attendanceLabel"
 import { DataTable } from "@/components/Common/DataTable"
+import { DateTimeCell } from "@/components/Common/DateTimeCell"
 import { ErrorState, LoadingState } from "@/components/Common/FeedbackState"
 import {
   FilterSearch,
   FilterSelect,
   ResetFiltersButton,
 } from "@/components/Common/FilterControls"
+import { PersonCell } from "@/components/Common/PersonCell"
 import { statusTone } from "@/components/Common/statusStyles"
 import { Badge } from "@/components/ui/badge"
 
@@ -46,12 +48,10 @@ const columns: ColumnDef<AttendanceCorrectionPublic>[] = [
     accessorFn: (row) => row.attendee_name ?? "",
     cell: ({ row }) =>
       row.original.attendee_name ? (
-        <div className="min-w-28">
-          <div className="font-semibold">{row.original.attendee_name}</div>
-          <div className="font-mono text-xs text-muted-foreground">
-            {row.original.student_number ?? "Walk-in"}
-          </div>
-        </div>
+        <PersonCell
+          name={row.original.attendee_name}
+          id={row.original.student_number ?? "Walk-in"}
+        />
       ) : (
         <Dash />
       ),
@@ -62,7 +62,11 @@ const columns: ColumnDef<AttendanceCorrectionPublic>[] = [
     accessorFn: (row) => row.event_name ?? "",
     cell: ({ row }) => row.original.event_name ?? <Dash />,
   },
-  { accessorKey: "reason", header: "Reason" },
+  {
+    accessorKey: "reason",
+    header: "Reason",
+    cell: ({ row }) => row.original.reason || <Dash />,
+  },
   {
     id: "corrected_by",
     header: "Corrected By",
@@ -82,18 +86,7 @@ const columns: ColumnDef<AttendanceCorrectionPublic>[] = [
   {
     accessorKey: "corrected_at",
     header: "Corrected At",
-    cell: ({ row }) =>
-      row.original.corrected_at ? (
-        new Date(row.original.corrected_at).toLocaleString("en-US", {
-          month: "short",
-          day: "2-digit",
-          year: "numeric",
-          hour: "numeric",
-          minute: "2-digit",
-        })
-      ) : (
-        <Dash />
-      ),
+    cell: ({ row }) => <DateTimeCell value={row.original.corrected_at} />,
   },
 ]
 

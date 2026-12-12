@@ -1,5 +1,7 @@
 import type { ColumnDef, Table } from "@tanstack/react-table"
+import { Pencil, Save } from "lucide-react"
 import type { UserRole } from "@/client"
+import { PersonCell } from "@/components/Common/PersonCell"
 import { RowActions } from "@/components/Common/RowActions"
 import {
   badgeTone,
@@ -120,13 +122,17 @@ function ActionsCell(props: CellProps) {
       actions={[
         {
           label: "Save access",
+          title: "Save access",
           variant: "tintGreen",
+          icon: <Save aria-hidden="true" />,
           onSelect: () => meta.save(props.user),
           disabled: meta.saving || !canEdit,
         },
         {
           label: "Edit",
+          title: "Edit user",
           variant: "tintBlue",
+          icon: <Pencil aria-hidden="true" />,
           onSelect: () => meta.edit(props.user),
           disabled: !canEdit,
         },
@@ -144,21 +150,21 @@ export function getColumns(
       accessorKey: "full_name",
       header: "Name",
       cell: ({ row, table }) => (
-        <>
-          <div className="font-semibold">{row.original.full_name || "—"}</div>
-          <div className="font-mono text-xs text-muted-foreground">
-            {row.original.student_number || "—"}
-          </div>
-          {row.original.id ===
-            (table.options.meta as AccountsMeta).currentUserId && (
-            <Badge variant="outline" className={badgeTone.blue}>
-              You
-            </Badge>
-          )}
-        </>
+        <PersonCell
+          name={row.original.full_name}
+          id={row.original.student_number}
+          email={row.original.email}
+          badge={
+            row.original.id ===
+            (table.options.meta as AccountsMeta).currentUserId ? (
+              <Badge variant="outline" className={badgeTone.blue}>
+                You
+              </Badge>
+            ) : undefined
+          }
+        />
       ),
     },
-    { accessorKey: "email", header: "Email" },
     {
       accessorKey: "role",
       header: "Role",
@@ -168,7 +174,7 @@ export function getColumns(
       id: "position",
       header: "Position",
       accessorFn: (user) => positionName(user.position_id),
-      cell: ({ row }) => positionName(row.original.position_id),
+      cell: ({ row }) => positionName(row.original.position_id) || "—",
     },
     {
       accessorKey: "is_active",

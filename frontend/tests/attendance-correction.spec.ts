@@ -118,7 +118,6 @@ test("correcting attendance refreshes the records table", async ({ page }) => {
   await expect(page.getByText("Present", { exact: true })).toBeVisible()
 
   await page.getByRole("button", { name: "Correct" }).click()
-  await page.getByRole("menuitem", { name: "Correct Record" }).click()
   await page
     .getByLabel("Reason for Correction")
     .fill("Regression test correction")

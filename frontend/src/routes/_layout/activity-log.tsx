@@ -5,6 +5,7 @@ import { useEffect, useState } from "react"
 import { UsersService } from "@/client"
 import { DataTable } from "@/components/Common/DataTable"
 import { DateRangeField } from "@/components/Common/DateRangeField"
+import { DateTimeCell } from "@/components/Common/DateTimeCell"
 import {
   EmptyState,
   ErrorState,
@@ -303,11 +304,9 @@ function ActivityLog() {
         columns={[
           {
             accessorKey: "occurred_at",
-            header: "Date and time",
+            header: "Date & Time",
             cell: ({ row }) => (
-              <span className="font-semibold tabular-nums">
-                {formatActivityTime(row.original.occurred_at)}
-              </span>
+              <DateTimeCell value={row.original.occurred_at} />
             ),
           },
           {
@@ -346,7 +345,7 @@ function ActivityLog() {
           getRowLabel: activityTitle,
           csvName: "activity-log",
           csvRows: (list) => [
-            ["Date and time", "User", "Action", "Area", "Result"],
+            ["Date & Time", "User", "Action", "Area", "Result"],
             ...list.map((r) => [
               formatActivityTime(r.occurred_at),
               actor(r),

@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { getAllQueuedScans, type QueuedScanRecord } from "@/data"
 import { rememberOfflineAccount } from "@/data/account"
 import { duplicateScansMessage, syncNow } from "@/data/sync"
+import { formatDateTime } from "@/lib/dateFormat"
 
 export const Route = createFileRoute("/_layout/scanner/sync")({
   beforeLoad: async () => {
@@ -125,7 +126,7 @@ function SyncQueuePage() {
                             : "QR scan"}
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        {new Date(record.client_timestamp).toLocaleString()}
+                        {formatDateTime(record.client_timestamp)}
                       </p>
                       {record.last_error && (
                         <p className="text-xs text-destructive">

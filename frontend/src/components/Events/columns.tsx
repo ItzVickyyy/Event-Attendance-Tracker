@@ -1,6 +1,5 @@
 import { Link } from "@tanstack/react-router"
 import type { ColumnDef } from "@tanstack/react-table"
-import { Calendar, Clock } from "lucide-react"
 import type { EventPublic } from "@/client"
 import { badgeTone, statusTone } from "@/components/Common/statusStyles"
 import { Badge } from "@/components/ui/badge"
@@ -43,33 +42,21 @@ export const eventsColumns: ColumnDef<EventPublic>[] = [
   },
   {
     accessorKey: "event_date",
-    header: "Date",
-    cell: ({ row }) => (
-      <div className="flex items-center gap-1">
-        <Calendar className="h-4 w-4 text-muted-foreground" />
-        <span>{formatDate(row.original.event_date)}</span>
-      </div>
-    ),
-  },
-  {
-    accessorKey: "start_time",
-    header: "Start",
-    cell: ({ row }) => (
-      <div className="flex items-center gap-1">
-        <Clock className="h-4 w-4 text-muted-foreground" />
-        <span>{formatTime(row.original.start_time) ?? "—"}</span>
-      </div>
-    ),
-  },
-  {
-    accessorKey: "end_time",
-    header: "End",
-    cell: ({ row }) => (
-      <div className="flex items-center gap-1">
-        <Clock className="h-4 w-4 text-muted-foreground" />
-        <span>{formatTime(row.original.end_time) ?? "—"}</span>
-      </div>
-    ),
+    header: "Date & Time",
+    cell: ({ row }) => {
+      const start = formatTime(row.original.start_time)
+      const end = formatTime(row.original.end_time)
+      return (
+        <div className="whitespace-nowrap text-sm">
+          <div className="font-medium">
+            {formatDate(row.original.event_date)}
+          </div>
+          <div className="text-xs text-muted-foreground">
+            {start || end ? `${start ?? "—"} – ${end ?? "—"}` : "—"}
+          </div>
+        </div>
+      )
+    },
   },
   {
     accessorKey: "attendance_mode",

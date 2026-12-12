@@ -555,7 +555,7 @@ function SectionList({
             },
             {
               label: "Edit",
-              title: "Edit",
+              title: "Edit section",
               variant: "tintBlue",
               icon: <Pencil aria-hidden="true" />,
               onSelect: () => openEdit(row.original),
@@ -574,11 +574,13 @@ function SectionList({
           items={[
             {
               label: "Print preview",
+              title: "Print preview",
               icon: <Printer aria-hidden="true" />,
               onSelect: () => setPrintTarget(row.original),
             },
             {
               label: "Download",
+              title: "Download",
               icon: <Download aria-hidden="true" />,
               onSelect: () => setDownloadTarget(row.original),
             },

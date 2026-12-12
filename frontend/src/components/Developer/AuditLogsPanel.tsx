@@ -1,10 +1,12 @@
 import { useQuery } from "@tanstack/react-query"
 import { useState } from "react"
 import { DataTable } from "@/components/Common/DataTable"
+import { DateTimeCell } from "@/components/Common/DateTimeCell"
 import { statusTone } from "@/components/Common/statusStyles"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { formatDateTime } from "@/lib/dateFormat"
 
 type AuditEntry = {
   id: string
@@ -70,7 +72,7 @@ type Entry = AuditEntry
 const actorName = (e: Entry) =>
   e.actor_name ?? (e.actor_user_id ? "Unavailable account" : "System")
 const utcTime = (e: Entry) =>
-  new Date(e.occurred_at).toLocaleString("en-GB", { timeZone: "UTC" })
+  formatDateTime(e.occurred_at, { seconds: true, utc: true })
 
 export function AuditLogsPanel({
   showHeading = true,
@@ -258,7 +260,7 @@ export function AuditLogsPanel({
             accessorKey: "occurred_at",
             header: "Time (UTC)",
             cell: ({ row }) => (
-              <span className="whitespace-nowrap">{utcTime(row.original)}</span>
+              <DateTimeCell value={row.original.occurred_at} utc />
             ),
           },
           {

@@ -9,6 +9,7 @@ import {
   FilterSelect,
   ResetFiltersButton,
 } from "@/components/Common/FilterControls"
+import { PersonCell } from "@/components/Common/PersonCell"
 import { statusTone } from "@/components/Common/statusStyles"
 import { AddAccount } from "@/components/Users/AddAccount"
 import { ManagePositions } from "@/components/Users/ManagePositions"
@@ -82,25 +83,19 @@ function Officers() {
       header: "Name",
       accessorFn: (user) => user.full_name || user.email,
       cell: ({ row }) => (
-        <div>
-          <p className="font-medium">
-            {row.original.full_name || row.original.email}
-          </p>
-          {row.original.student_number ? (
-            <p className="text-xs text-muted-foreground">
-              {row.original.student_number}
-            </p>
-          ) : null}
-        </div>
+        <PersonCell
+          name={row.original.full_name}
+          id={row.original.student_number}
+          email={row.original.email}
+        />
       ),
     },
     {
       id: "position",
       header: "Position",
       accessorFn: (user) => positionName(user.position_id),
-      cell: ({ row }) => positionName(row.original.position_id),
+      cell: ({ row }) => positionName(row.original.position_id) || "—",
     },
-    { accessorKey: "email", header: "Email" },
     {
       id: "status",
       header: "Status",

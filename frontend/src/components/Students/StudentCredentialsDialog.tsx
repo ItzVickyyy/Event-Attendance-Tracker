@@ -9,7 +9,6 @@ import {
 } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
-
 import {
   type AttendeeCredentialPublic,
   AttendeeCredentialsService,
@@ -33,6 +32,7 @@ import {
   attendeeCredentialsQueryKey,
   attendeeIdQueryKey,
 } from "@/lib/attendeeQueryKeys"
+import { formatDay } from "@/lib/dateFormat"
 
 interface StudentCredentialsDialogProps {
   student: StudentPublic
@@ -348,10 +348,7 @@ export function StudentCredentialsDialog({
                               </Badge>
                             </div>
                             <p className="text-xs text-muted-foreground">
-                              Added:{" "}
-                              {new Date(
-                                cred.created_at || Date.now(),
-                              ).toLocaleDateString()}
+                              Added: {formatDay(cred.created_at || new Date())}
                             </p>
                           </div>
                         </div>

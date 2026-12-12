@@ -2,8 +2,11 @@ import { useInfiniteQuery } from "@tanstack/react-query"
 import { ClipboardList, Download, Loader2 } from "lucide-react"
 import { toast } from "sonner"
 import { type AttendancePublic, AttendanceService } from "@/client"
-import { attendanceColumns } from "@/components/Attendance/recordsColumns"
-import { attendanceSelection } from "@/components/Attendance/selection"
+import {
+  attendeeColumns,
+  attendeeSelection,
+  rowFromAttendance,
+} from "@/components/Attendance/attendeeTable"
 import { DataTable } from "@/components/Common/DataTable"
 import {
   EmptyState,
@@ -15,6 +18,12 @@ import { useAcademicYear } from "@/context/AcademicYearContext"
 import { errorMessage } from "@/lib/errorMessage"
 
 const PAGE_SIZE = 100
+
+const columns = attendeeColumns({ showEvent: true, showActions: false })
+const selection = attendeeSelection({
+  showEvent: true,
+  csvName: "attendance-records",
+})
 
 type AttendancePage = {
   data: AttendancePublic[]
@@ -113,9 +122,10 @@ export function ClassRepresentativeRecordsWorkspace() {
         </Button>
       </div>
       <DataTable
-        columns={attendanceColumns}
-        data={listState ? [] : records}
-        selection={attendanceSelection}
+        columns={columns}
+        data={listState ? [] : records.map(rowFromAttendance)}
+        selection={selection}
+        cardTitle="name"
         title={activeAcademicYear?.label ?? "Academic Year"}
         description="Attendance records for the selected academic year."
         icon={ClipboardList}

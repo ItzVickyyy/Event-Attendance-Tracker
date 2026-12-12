@@ -26,6 +26,8 @@ import {
   FilterSelect,
   ResetFiltersButton,
 } from "@/components/Common/FilterControls"
+import { PersonCell } from "@/components/Common/PersonCell"
+import { RowActions } from "@/components/Common/RowActions"
 import { StudentQrCode, saveQrPng } from "@/components/Common/StudentQrCode"
 import { statusTone } from "@/components/Common/statusStyles"
 import { Badge } from "@/components/ui/badge"
@@ -374,19 +376,22 @@ export function ClassRepresentativeSectionWorkspace() {
   const filtered = students.data?.data ?? []
   const section = assignment.data
   const studentColumns: ColumnDef<any>[] = [
-    { accessorKey: "student_number", header: "Student Number" },
     {
       id: "name",
-      header: "Name",
+      header: "Student",
       accessorFn: (student) =>
         [student.last_name, student.first_name, student.middle_name]
           .filter(Boolean)
           .join(", "),
-    },
-    {
-      id: "email",
-      header: "Email",
-      accessorFn: (student) => student.email ?? "",
+      cell: ({ row }) => (
+        <PersonCell
+          name={[row.original.last_name, row.original.first_name]
+            .filter(Boolean)
+            .join(", ")}
+          id={row.original.student_number}
+          email={row.original.email}
+        />
+      ),
     },
     {
       id: "card",
@@ -422,55 +427,56 @@ export function ClassRepresentativeSectionWorkspace() {
       cell: ({ row }) => {
         const student = row.original
         return (
-          <div className="flex items-center gap-1">
-            <Button
-              variant="outline"
-              size="sm"
-              className="min-h-11"
-              title="Register Card UID"
-              disabled={student.card_uid_registered}
-              onClick={() => openCardRegistration(student)}
-            >
-              <CreditCard />
-              <span className="hidden lg:inline">Register Card</span>
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon-lg"
-              title="QR Code"
-              onClick={() => void openStudentQr(student)}
-            >
-              <QrCode />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon-lg"
-              title="Edit student"
-              onClick={() => {
-                setEditing(student)
-                setForm({
-                  student_number: student.student_number,
-                  first_name: student.first_name,
-                  middle_name: student.middle_name ?? "",
-                  last_name: student.last_name,
-                  extension: student.extension ?? "",
-                  email: student.email ?? "",
-                  contact_number: student.contact_number ?? "",
-                })
-                setDialogOpen(true)
-              }}
-            >
-              <Pencil />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon-lg"
-              title="Archive student"
-              onClick={() => void archive(student)}
-            >
-              <Archive />
-            </Button>
-          </div>
+          <RowActions
+            name={student.student_number}
+            actions={[
+              {
+                label: "Edit",
+                title: "Edit student",
+                variant: "tintBlue",
+                icon: <Pencil aria-hidden="true" />,
+                onSelect: () => {
+                  setEditing(student)
+                  setForm({
+                    student_number: student.student_number,
+                    first_name: student.first_name,
+                    middle_name: student.middle_name ?? "",
+                    last_name: student.last_name,
+                    extension: student.extension ?? "",
+                    email: student.email ?? "",
+                    contact_number: student.contact_number ?? "",
+                  })
+                  setDialogOpen(true)
+                },
+              },
+              {
+                label: "QR Code",
+                title: "QR Code",
+                variant: "tintViolet",
+                icon: <QrCode aria-hidden="true" />,
+                onSelect: () => void openStudentQr(student),
+              },
+              {
+                label: "Register Card",
+                title: student.card_uid_registered
+                  ? "Card already registered"
+                  : "Register Card UID",
+                variant: "tintGreen",
+                icon: <CreditCard aria-hidden="true" />,
+                disabled: student.card_uid_registered,
+                onSelect: () => openCardRegistration(student),
+              },
+            ]}
+            items={[
+              {
+                label: "Archive student",
+                title: "Archive student",
+                destructive: true,
+                icon: <Archive aria-hidden="true" />,
+                onSelect: () => void archive(student),
+              },
+            ]}
+          />
         )
       },
     },
@@ -491,6 +497,8 @@ export function ClassRepresentativeSectionWorkspace() {
           </p>
         </div>
         <Button
+          variant="cta"
+          size="cta"
           onClick={() => {
             setEditing(null)
             setForm(emptyForm)

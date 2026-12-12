@@ -33,6 +33,7 @@ import {
   attendeeCredentialsQueryKey,
   attendeeIdQueryKey,
 } from "@/lib/attendeeQueryKeys"
+import { formatDateTime } from "@/lib/dateFormat"
 
 // The pop-up around the student's details. Mount it only while it is open, so
 // nothing is requested before the person asks for it and each opening starts fresh.
@@ -662,13 +663,13 @@ export function StudentDetailsDialog({
                       </span>
                       <span className="text-sm text-muted-foreground">
                         {record.time_in
-                          ? new Date(record.time_in).toLocaleString()
+                          ? formatDateTime(record.time_in)
                           : "No time-in"}
                       </span>
                     </div>
                     <p className="mt-1 text-sm text-muted-foreground">
                       {record.time_out
-                        ? `Time-out: ${new Date(record.time_out).toLocaleString()}`
+                        ? `Time-out: ${formatDateTime(record.time_out)}`
                         : "No time-out recorded"}
                     </p>
                   </div>

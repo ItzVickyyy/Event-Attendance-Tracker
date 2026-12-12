@@ -13,6 +13,8 @@ import {
 import { toast } from "sonner"
 import { type BackupRunPublic, BackupsService, UsersService } from "@/client"
 import { DataTable } from "@/components/Common/DataTable"
+import { DateTimeCell } from "@/components/Common/DateTimeCell"
+import { RowActions } from "@/components/Common/RowActions"
 import { SummaryCard } from "@/components/Common/SummaryCard"
 import { statusTone } from "@/components/Common/statusStyles"
 import { Badge } from "@/components/ui/badge"
@@ -33,17 +35,6 @@ export const Route = createFileRoute("/_layout/administration/backup-restore")({
 })
 
 const QUERY_KEY = ["backups"]
-
-const dateTime = (value?: string | null) =>
-  value
-    ? new Date(value).toLocaleString("en-PH", {
-        month: "short",
-        day: "2-digit",
-        year: "numeric",
-        hour: "numeric",
-        minute: "2-digit",
-      })
-    : "—"
 
 const fileSize = (bytes?: number | null) => {
   if (bytes === null || bytes === undefined) return "—"
@@ -121,12 +112,12 @@ function BackupRestore() {
       header: "Created",
       accessorFn: (run) => run.started_at,
       cell: ({ row }) => (
-        <div>
-          <p className="font-medium">{dateTime(row.original.started_at)}</p>
-          <p className="break-all font-mono text-xs text-muted-foreground">
-            {row.original.file_name ?? "—"}
-          </p>
-        </div>
+        <DateTimeCell
+          value={row.original.started_at}
+          note={row.original.file_name ?? "—"}
+          noteTitle={row.original.file_name ?? undefined}
+          mono
+        />
       ),
     },
     {
@@ -170,13 +161,13 @@ function BackupRestore() {
     },
     {
       id: "checked",
-      header: "Last checked",
+      header: "Last Checked",
       accessorFn: (run) => run.verified_at ?? "",
-      cell: ({ row }) => dateTime(row.original.verified_at),
+      cell: ({ row }) => <DateTimeCell value={row.original.verified_at} />,
     },
     {
       id: "by",
-      header: "Made by",
+      header: "Made By",
       accessorFn: (run) => run.created_by_email ?? "",
       cell: ({ row }) => row.original.created_by_email ?? "System",
     },
@@ -187,30 +178,27 @@ function BackupRestore() {
         const run = row.original
         const usable = run.status === "ok" && run.file_exists
         return (
-          <div className="flex justify-end gap-2">
-            <Button
-              type="button"
-              variant="tintTeal"
-              className="min-h-11"
-              title="Check backup"
-              disabled={run.status !== "ok" || verify.isPending}
-              onClick={() => verify.mutate(run.id)}
-            >
-              <ShieldCheck aria-hidden="true" />
-              Check
-            </Button>
-            <Button
-              type="button"
-              variant="tintBlue"
-              className="min-h-11"
-              title="Download backup"
-              disabled={!usable}
-              onClick={() => download(run)}
-            >
-              <Download aria-hidden="true" />
-              Download
-            </Button>
-          </div>
+          <RowActions
+            name={run.file_name ?? "backup"}
+            actions={[
+              {
+                label: "Check",
+                title: "Check backup",
+                variant: "tintTeal",
+                icon: <ShieldCheck aria-hidden="true" />,
+                disabled: run.status !== "ok" || verify.isPending,
+                onSelect: () => verify.mutate(run.id),
+              },
+              {
+                label: "Download",
+                title: "Download backup",
+                variant: "tintBlue",
+                icon: <Download aria-hidden="true" />,
+                disabled: !usable,
+                onSelect: () => download(run),
+              },
+            ]}
+          />
         )
       },
     },

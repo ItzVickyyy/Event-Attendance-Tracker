@@ -10,6 +10,7 @@ import {
   FilterSelect,
   ResetFiltersButton,
 } from "@/components/Common/FilterControls"
+import { PersonCell } from "@/components/Common/PersonCell"
 import { RowActions } from "@/components/Common/RowActions"
 import { statusTone } from "@/components/Common/statusStyles"
 import { PAGE_SIZE_OPTIONS } from "@/components/Common/TablePagination"
@@ -197,35 +198,21 @@ export function StudentSearch({
       id: "student",
       header: "Student",
       cell: ({ row }) => (
-        <div>
-          <div className="font-medium">
-            {row.original.section_id ? (
-              <button
-                type="button"
-                className="text-left underline-offset-4 hover:underline"
-                onClick={() =>
+        <PersonCell
+          name={row.original.person_name ?? "Unknown"}
+          id={row.original.student_number}
+          email={row.original.email}
+          onOpen={
+            row.original.section_id
+              ? () =>
                   setViewing({
                     sectionId: row.original.section_id as string,
                     studentId: row.original.id,
                   })
-                }
-              >
-                {row.original.person_name ?? "Unknown"}
-              </button>
-            ) : (
-              (row.original.person_name ?? "Unknown")
-            )}
-          </div>
-          <div className="font-mono text-xs text-muted-foreground">
-            {row.original.student_number}
-          </div>
-        </div>
+              : undefined
+          }
+        />
       ),
-    },
-    {
-      id: "email",
-      header: "Email",
-      cell: ({ row }) => row.original.email || "—",
     },
     {
       id: "year_level",

@@ -1,20 +1,16 @@
 import type { ColumnDef } from "@tanstack/react-table"
-import { format } from "date-fns"
-import { Edit, Keyboard, type LucideIcon, Nfc, QrCode } from "lucide-react"
+import { Keyboard, type LucideIcon, Nfc, Pencil, QrCode } from "lucide-react"
 import { useState } from "react"
 import type { AttendancePublic } from "@/client"
 import { attendanceLabel } from "@/components/Attendance/attendanceLabel"
+import { DateTimeCell } from "@/components/Common/DateTimeCell"
+import { PersonCell } from "@/components/Common/PersonCell"
+import { RowActions } from "@/components/Common/RowActions"
 import { badgeTone, statusTone } from "@/components/Common/statusStyles"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import type { SessionRosterEntry } from "@/data/attendanceSessions"
 import useAuth from "@/hooks/useAuth"
+import { formatClock, formatDateTime } from "@/lib/dateFormat"
 import { AttendanceCorrectionDialog } from "./CorrectionDialog"
 
 // One table for Records > Attendee and Events > Live Roster. Both pages turn
@@ -99,8 +95,7 @@ const methods: Record<string, { label: string; icon: LucideIcon }> = {
   manual: { label: "Manual search", icon: Keyboard },
 }
 
-const clock = (value?: string | null) =>
-  value ? format(new Date(value), "pp") : ""
+const clock = (value?: string | null) => formatClock(value)
 
 const Dash = () => <span className="text-muted-foreground">—</span>
 
@@ -122,25 +117,19 @@ function CorrectAction({ row }: { row: AttendeeRow }) {
   const [open, setOpen] = useState(false)
   if (!row.correction) return null
   return (
-    <div className="flex items-center gap-2">
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="min-h-11"
-            title="Correct record"
-          >
-            <Edit className="h-4 w-4 mr-2" />
-            Correct
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent>
-          <DropdownMenuItem onClick={() => setOpen(true)}>
-            Correct Record
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+    <>
+      <RowActions
+        name={row.name}
+        actions={[
+          {
+            label: "Correct",
+            title: "Correct record",
+            variant: "tintBlue",
+            icon: <Pencil aria-hidden="true" />,
+            onSelect: () => setOpen(true),
+          },
+        ]}
+      />
       <AttendanceCorrectionDialog
         attendance={{
           id: row.correction.id,
@@ -151,14 +140,17 @@ function CorrectAction({ row }: { row: AttendeeRow }) {
         isOpen={open}
         onClose={() => setOpen(false)}
       />
-    </div>
+    </>
   )
 }
 
 export function attendeeColumns({
   showEvent,
+  showActions = true,
 }: {
   showEvent: boolean
+  /** Class Representatives only read the records, so they get no Actions. */
+  showActions?: boolean
 }): ColumnDef<AttendeeRow>[] {
   const columns: ColumnDef<AttendeeRow>[] = [
     {
@@ -167,26 +159,12 @@ export function attendeeColumns({
       accessorFn: (row) => row.recorded ?? "",
       cell: ({ row }) => {
         const { recorded, scannedBy } = row.original
-        if (!recorded && !scannedBy) return <Dash />
         return (
-          <div className="whitespace-nowrap text-sm">
-            {recorded ? (
-              <>
-                <div className="font-medium">
-                  {format(new Date(recorded), "pp")}
-                </div>
-                <div>{format(new Date(recorded), "PP")}</div>
-              </>
-            ) : null}
-            {scannedBy ? (
-              <div
-                className="max-w-32 truncate text-xs text-muted-foreground"
-                title={scannedBy}
-              >
-                by {scannedBy}
-              </div>
-            ) : null}
-          </div>
+          <DateTimeCell
+            value={recorded}
+            note={scannedBy ? `by ${scannedBy}` : null}
+            noteTitle={scannedBy ?? undefined}
+          />
         )
       },
     },
@@ -194,17 +172,11 @@ export function attendeeColumns({
       accessorKey: "name",
       header: "Attendee",
       cell: ({ row }) => (
-        <div className="min-w-28">
-          <div className="font-semibold">{row.original.name}</div>
-          <div className="font-mono text-xs text-muted-foreground">
-            {row.original.subLabel}
-          </div>
-          {row.original.email ? (
-            <div className="break-all text-xs text-muted-foreground">
-              {row.original.email}
-            </div>
-          ) : null}
-        </div>
+        <PersonCell
+          name={row.original.name}
+          id={row.original.subLabel === "—" ? null : row.original.subLabel}
+          email={row.original.email}
+        />
       ),
     },
     {
@@ -293,7 +265,9 @@ export function attendeeColumns({
       accessorFn: methodText,
       cell: ({ row }) => <MethodCell row={row.original} />,
     },
-    {
+  )
+  if (showActions)
+    columns.push({
       id: "actions",
       header: "Actions",
       cell: function ActionsCell({ row }) {
@@ -301,8 +275,7 @@ export function attendeeColumns({
         const isAdmin = user?.role === "admin" || user?.role === "super_admin"
         return isAdmin ? <CorrectAction row={row.original} /> : null
       },
-    },
-  )
+    })
   return columns
 }
 
@@ -348,7 +321,7 @@ export function attendeeSelection({
           ? (methods[row.method.toLowerCase()]?.label ?? row.method)
           : "",
         row.scannedBy ?? "",
-        row.recorded ? format(new Date(row.recorded), "PPpp") : "",
+        row.recorded ? formatDateTime(row.recorded, { seconds: true }) : "",
       ]),
     ],
   }

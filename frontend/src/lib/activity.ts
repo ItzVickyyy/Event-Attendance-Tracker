@@ -1,4 +1,5 @@
 import { type ActivityEntry, ActivityService } from "@/client"
+import { formatDateTime } from "@/lib/dateFormat"
 
 const AREAS: Record<string, string> = {
   "academic-catalog": "Academic catalog",
@@ -56,13 +57,7 @@ export function activityTitle(entry: ActivityEntry) {
 }
 
 export function formatActivityTime(value: string) {
-  return new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(new Date(value))
+  return formatDateTime(value)
 }
 
 export async function readActivity(query: {

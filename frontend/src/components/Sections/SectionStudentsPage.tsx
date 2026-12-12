@@ -28,6 +28,7 @@ import {
   FilterSelect,
   ResetFiltersButton,
 } from "@/components/Common/FilterControls"
+import { PersonCell } from "@/components/Common/PersonCell"
 import { RowActions } from "@/components/Common/RowActions"
 import { SummaryCard } from "@/components/Common/SummaryCard"
 import { badgeTone, statusTone } from "@/components/Common/statusStyles"
@@ -172,26 +173,13 @@ export function SectionStudentsPage({ sectionId }: { sectionId: string }) {
       id: "student",
       header: "Student",
       cell: ({ row }) => (
-        <div>
-          <div className="font-medium">
-            <button
-              type="button"
-              className="text-left underline-offset-4 hover:underline"
-              onClick={() => setViewingId(row.original.id)}
-            >
-              {row.original.person_name ?? "Unknown"}
-            </button>
-          </div>
-          <div className="font-mono text-xs text-muted-foreground">
-            {row.original.student_number}
-          </div>
-        </div>
+        <PersonCell
+          name={row.original.person_name ?? "Unknown"}
+          id={row.original.student_number}
+          email={row.original.email}
+          onOpen={() => setViewingId(row.original.id)}
+        />
       ),
-    },
-    {
-      id: "email",
-      header: "Email",
-      cell: ({ row }) => row.original.email || "—",
     },
     {
       id: "status",

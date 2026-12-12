@@ -1,4 +1,5 @@
 import type { ColumnDef } from "@tanstack/react-table"
+import { PersonCell } from "@/components/Common/PersonCell"
 import { statusStyles } from "@/components/Common/statusStyles"
 import { Badge } from "@/components/ui/badge"
 
@@ -24,14 +25,7 @@ export const columns: ColumnDef<ClassRep>[] = [
     header: "Name",
     accessorFn: (rep) => rep.full_name || rep.email,
     cell: ({ row }) => (
-      <div>
-        <p className="font-semibold">
-          {row.original.full_name || row.original.email}
-        </p>
-        {row.original.full_name ? (
-          <p className="text-xs text-muted-foreground">{row.original.email}</p>
-        ) : null}
-      </div>
+      <PersonCell name={row.original.full_name} email={row.original.email} />
     ),
   },
   {
