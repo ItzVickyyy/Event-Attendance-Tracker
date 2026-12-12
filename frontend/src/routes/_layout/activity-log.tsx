@@ -306,7 +306,7 @@ function ActivityLog() {
             accessorKey: "occurred_at",
             header: "Date & Time",
             cell: ({ row }) => (
-              <DateTimeCell value={row.original.occurred_at} />
+              <DateTimeCell value={row.original.occurred_at} seconds padHour />
             ),
           },
           {

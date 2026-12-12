@@ -168,6 +168,10 @@ export function attendeeColumns({
         return (
           <DateTimeCell
             value={recorded}
+            seconds
+            padHour
+            // Live Roster: time first. Records: date first.
+            timeFirst={!showEvent}
             note={scannedBy ? `by ${scannedBy}` : null}
             noteTitle={scannedBy ?? undefined}
           />

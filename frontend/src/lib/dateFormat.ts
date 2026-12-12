@@ -24,6 +24,8 @@ const MONTHS = [
 type Options = {
   /** Add seconds to the time ("1:05:09 PM"). Exports and audit trails only. */
   seconds?: boolean
+  /** Two-digit hour, "09:52 AM". */
+  padHour?: boolean
   /** Show the moment in UTC instead of the browser's time zone. */
   utc?: boolean
 }
@@ -48,10 +50,16 @@ const parts = (date: Date, utc: boolean) => ({
 const dateText = (p: ReturnType<typeof parts>) =>
   `${MONTHS[p.month]} ${pad(p.day)}, ${p.year}`
 
-const timeText = (p: ReturnType<typeof parts>, seconds?: boolean) =>
-  `${p.hours % 12 || 12}:${pad(p.minutes)}${seconds ? `:${pad(p.secs)}` : ""} ${
-    p.hours >= 12 ? "PM" : "AM"
-  }`
+const timeText = (
+  p: ReturnType<typeof parts>,
+  seconds?: boolean,
+  padHour?: boolean,
+) => {
+  const hour = p.hours % 12 || 12
+  return `${padHour ? pad(hour) : hour}:${pad(p.minutes)}${
+    seconds ? `:${pad(p.secs)}` : ""
+  } ${p.hours >= 12 ? "PM" : "AM"}`
+}
 
 // "2026-10-22" -> "Oct 22, 2026". A full timestamp works too.
 export const formatDate = (value: string | Date | null | undefined) => {
@@ -93,10 +101,10 @@ export const formatDay = (
 // A timestamp as a time: "1:05 PM".
 export const formatClock = (
   value: string | Date | null | undefined,
-  { seconds, utc = false }: Options = {},
+  { seconds, padHour, utc = false }: Options = {},
 ) => {
   const date = toDate(value)
-  return date ? timeText(parts(date, utc), seconds) : ""
+  return date ? timeText(parts(date, utc), seconds, padHour) : ""
 }
 
 // A timestamp as day and time: "Dec 05, 2026, 1:05 PM".
@@ -107,5 +115,5 @@ export const formatDateTime = (
   const date = toDate(value)
   if (!date) return ""
   const p = parts(date, options.utc ?? false)
-  return `${dateText(p)}, ${timeText(p, options.seconds)}`
+  return `${dateText(p)}, ${timeText(p, options.seconds, options.padHour)}`
 }

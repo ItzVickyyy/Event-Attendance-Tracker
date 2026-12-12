@@ -10,6 +10,9 @@ export function DateTimeCell({
   noteTitle,
   mono = false,
   utc = false,
+  seconds = false,
+  padHour = false,
+  timeFirst = false,
 }: {
   value?: string | null
   note?: ReactNode
@@ -17,18 +20,31 @@ export function DateTimeCell({
   /** Note in a mono face (a file name); plain for words like "by Ana". */
   mono?: boolean
   utc?: boolean
+  /** Time as "09:52:31 AM" (with seconds, two-digit hour). */
+  seconds?: boolean
+  padHour?: boolean
+  /** Time on the first line, the day under it. */
+  timeFirst?: boolean
 }) {
   const day = formatDay(value, { utc })
+  const time = formatClock(value, { utc, seconds, padHour })
   if (!day && !note) return <span className="text-muted-foreground">—</span>
   return (
     <div className="whitespace-nowrap text-sm">
       {day ? (
-        <>
-          <div className="font-medium">{day}</div>
-          <div className="text-xs text-muted-foreground">
-            {formatClock(value, { utc })}
-          </div>
-        </>
+        timeFirst ? (
+          <>
+            <div className="font-medium tabular-nums">{time}</div>
+            <div className="text-xs text-muted-foreground">{day}</div>
+          </>
+        ) : (
+          <>
+            <div className="font-medium">{day}</div>
+            <div className="text-xs tabular-nums text-muted-foreground">
+              {time}
+            </div>
+          </>
+        )
       ) : null}
       {note ? (
         <div
