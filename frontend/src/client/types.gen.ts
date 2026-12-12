@@ -1485,6 +1485,14 @@ export type EventCreate = {
      * Eligible Section Ids
      */
     eligible_section_ids?: Array<string>;
+    /**
+     * Afternoon Start Time
+     */
+    afternoon_start_time?: string | null;
+    /**
+     * Afternoon Late Cutoff
+     */
+    afternoon_late_cutoff?: string | null;
 };
 
 /**

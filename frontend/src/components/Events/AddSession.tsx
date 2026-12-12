@@ -43,6 +43,7 @@ const schema = z.object({
   name: z.string().trim().min(1, "Session name is required"),
   session_date: z.string().min(1, "Session date is required"),
   session_type: z.enum(["TIME_IN", "TIME_OUT", "CUSTOM"]),
+  start_time: z.string().optional().or(z.literal("")),
   late_cutoff: z.string().optional().or(z.literal("")),
 })
 
@@ -67,6 +68,7 @@ export function AddSession({
     name: "",
     session_date: eventDate,
     session_type: "TIME_IN",
+    start_time: "",
     late_cutoff: "",
   })
   const form = useForm<FormData>({
@@ -89,7 +91,7 @@ export function AddSession({
         session_date: data.session_date,
         name: data.name,
         session_type: data.session_type,
-        start_time: null,
+        start_time: data.start_time || null,
         end_time: null,
         late_cutoff: data.late_cutoff || null,
         status: "SCHEDULED",
@@ -199,6 +201,18 @@ export function AddSession({
                   }
                   {...form.register("session_date")}
                 />
+              </Field>
+              <Field id="opens_at" label="Opens Automatically At">
+                <Input
+                  id="opens_at"
+                  type="time"
+                  className={controlClass}
+                  aria-describedby="opens_at-hint"
+                  {...form.register("start_time")}
+                />
+                <p id="opens_at-hint" className="text-xs text-muted-foreground">
+                  Leave empty to activate it yourself.
+                </p>
               </Field>
               <Field id="late_cutoff" label="Late After">
                 <Input

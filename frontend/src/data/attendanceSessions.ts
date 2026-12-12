@@ -24,6 +24,38 @@ export interface AttendanceSession {
 const apiBase = import.meta.env.VITE_API_URL ?? ""
 const cacheKey = (eventId: string) => `attendance-active-session:${eventId}`
 
+const listKey = (eventId: string) => `attendance-sessions:${eventId}`
+
+// When a later session with a start time is due, on this device's clock. The
+// server applies the same rule (open_due_session).
+function opensAtMillis(session: AttendanceSession): number {
+  if (session.display_order <= 0 || !session.start_time) return Number.NaN
+  return new Date(
+    `${session.session_date}T${session.start_time.slice(0, 5)}`,
+  ).getTime()
+}
+
+// Offline only: move from the cached active session to one that is now due.
+function dueOffline(active: AttendanceSession): AttendanceSession {
+  try {
+    const saved = JSON.parse(
+      localStorage.getItem(listKey(active.event_id)) ?? "[]",
+    ) as AttendanceSession[]
+    const activeOpens = opensAtMillis(active) || 0
+    const due = saved
+      .filter(
+        (item) =>
+          item.status === "SCHEDULED" &&
+          opensAtMillis(item) <= Date.now() &&
+          opensAtMillis(item) > activeOpens,
+      )
+      .sort((a, b) => opensAtMillis(b) - opensAtMillis(a))[0]
+    return due ? { ...due, status: "OPEN", is_active: true } : active
+  } catch {
+    return active
+  }
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const token = localStorage.getItem("access_token")
   const response = await fetch(`${apiBase}/api/v1${path}`, {
@@ -70,6 +102,12 @@ export async function getActiveAttendanceSession(
       return null
     }
     localStorage.setItem(cacheKey(eventId), JSON.stringify(session))
+    // Kept for switching while offline. Not awaited, so a scan never waits.
+    getAttendanceSessions(eventId)
+      .then((all) =>
+        localStorage.setItem(listKey(eventId), JSON.stringify(all)),
+      )
+      .catch(() => {})
     return session
   } catch {
     // When online, the server is authoritative. A cached session must not
@@ -92,7 +130,7 @@ export async function getActiveAttendanceSession(
         localStorage.removeItem(cacheKey(eventId))
         return null
       }
-      return session
+      return dueOffline(session)
     } catch {
       localStorage.removeItem(cacheKey(eventId))
       return null

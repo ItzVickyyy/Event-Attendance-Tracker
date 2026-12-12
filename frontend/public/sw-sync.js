@@ -161,6 +161,8 @@ async function syncRecord(db, token, apiBase, record) {
   }
   if (record.attendance_session_id)
     headers["X-Attendance-Session-ID"] = record.attendance_session_id
+  // The scan time keeps a delayed sync in the session it was made in.
+  if (record.client_timestamp) headers["X-Scanned-At"] = record.client_timestamp
 
   let response
   try {

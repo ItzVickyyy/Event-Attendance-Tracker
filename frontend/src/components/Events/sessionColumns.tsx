@@ -19,6 +19,10 @@ export const SESSION_TYPES: { value: AttendanceSessionType; label: string }[] =
 const typeLabel = (type: AttendanceSessionType) =>
   SESSION_TYPES.find((item) => item.value === type)?.label ?? type
 
+// The time a later session activates by itself, if it has one.
+export const opensAt = (session: AttendanceSession) =>
+  session.display_order > 0 ? formatTime(session.start_time) : null
+
 // Plain words for the session's state. Only one session per event is Active:
 // the one scanners use.
 export function sessionState(session: AttendanceSession) {
@@ -60,6 +64,13 @@ export function sessionColumns({
       header: "Type",
       accessorFn: (row) => typeLabel(row.session_type),
       cell: ({ row }) => typeLabel(row.original.session_type),
+    },
+    {
+      id: "opens_at",
+      header: "Opens At",
+      accessorFn: (row) =>
+        row.display_order > 0 ? (row.start_time ?? "") : "",
+      cell: ({ row }) => opensAt(row.original) ?? "—",
     },
     {
       id: "late_cutoff",

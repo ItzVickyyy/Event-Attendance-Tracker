@@ -96,11 +96,11 @@ def create_event(
     default_session = AttendanceSession(
         event_id=event.id,
         session_date=event.event_date,
-        name="Default Attendance",
+        name="Morning" if event_in.afternoon_start_time else "Default Attendance",
         session_type=AttendanceSessionType.time_in,
         start_time=event.start_time,
         late_cutoff=event.start_time,
-        end_time=event.end_time,
+        end_time=event_in.afternoon_start_time or event.end_time,
         status=(
             AttendanceSessionStatus.open
             if event.status == EventStatus.open
@@ -112,6 +112,22 @@ def create_event(
         display_order=0,
     )
     session.add(default_session)
+    if event_in.afternoon_start_time:
+        session.add(
+            AttendanceSession(
+                event_id=event.id,
+                session_date=event.event_date,
+                name="Afternoon",
+                session_type=AttendanceSessionType.time_in,
+                start_time=event_in.afternoon_start_time,
+                late_cutoff=event_in.afternoon_late_cutoff,
+                end_time=event.end_time,
+                status=AttendanceSessionStatus.closed
+                if event.status == EventStatus.closed
+                else AttendanceSessionStatus.scheduled,
+                display_order=1,
+            )
+        )
     session.commit()
     session.refresh(event)
     return event
@@ -160,10 +176,22 @@ def update_event(
             raise HTTPException(status_code=404, detail="Organization not found")
 
     previous_status = event.status
+    previous_date = event.event_date
     event.sqlmodel_update(update_dict)
     event.updated_at = get_datetime_utc()
     session.add(event)
     session.flush()
+    if event.event_date != previous_date:
+        # Sessions on the old date follow the event, so that one with a start
+        # time does not open on the wrong day.
+        for moved in session.exec(
+            select(AttendanceSession).where(
+                col(AttendanceSession.event_id) == event.id,
+                col(AttendanceSession.session_date) == previous_date,
+            )
+        ).all():
+            moved.session_date = event.event_date
+            session.add(moved)
     if event.status == EventStatus.open and previous_status != EventStatus.open:
         active = session.exec(
             select(AttendanceSession).where(

@@ -9,7 +9,7 @@ import {
 } from "@/data/attendanceSessions"
 import { AddSession } from "./AddSession"
 import { formatDate, formatTime } from "./eventFormat"
-import { SESSION_TYPES, sessionState } from "./sessionColumns"
+import { opensAt, SESSION_TYPES, sessionState } from "./sessionColumns"
 import { useSessionChange } from "./useSessionChange"
 
 const typeLabel = (session: AttendanceSession) =>
@@ -93,6 +93,8 @@ export function EventSessionsCard({
             const canActivate = open && !session.is_active
             const canClose = session.status === "OPEN"
             const late = formatTime(session.late_cutoff)
+            const opens =
+              session.status === "SCHEDULED" ? opensAt(session) : null
             return (
               <li
                 key={session.id}
@@ -105,6 +107,7 @@ export function EventSessionsCard({
                   <p className="break-words font-semibold">{session.name}</p>
                   <p className="text-sm text-muted-foreground">
                     {typeLabel(session)} • {formatDate(session.session_date)}
+                    {opens ? ` • Opens at ${opens}` : ""}
                     {late ? ` • Late after ${late}` : ""}
                   </p>
                 </div>

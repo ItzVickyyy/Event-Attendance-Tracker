@@ -1,6 +1,7 @@
 import csv
 import io
 import uuid
+from datetime import datetime
 from typing import Any, cast
 
 from fastapi import APIRouter, Depends, Header, HTTPException
@@ -570,6 +571,7 @@ def scan_attendance(
     attendance_session_header: str | None = Header(
         default=None, alias="X-Attendance-Session-ID"
     ),
+    scanned_at_header: datetime | None = Header(default=None, alias="X-Scanned-At"),
 ) -> Any:
     event = session.get(Event, scan_in.event_id)
     if not event:
@@ -646,6 +648,7 @@ def scan_attendance(
         current_user=current_user,
         scan_method=scan_in.scan_method,
         attendance_session_id=session_id,
+        scanned_at=scanned_at_header,
     )
     return ScanResponse(
         message=message,
@@ -671,6 +674,7 @@ def scan_attendance_manual(
     attendance_session_header: str | None = Header(
         default=None, alias="X-Attendance-Session-ID"
     ),
+    scanned_at_header: datetime | None = Header(default=None, alias="X-Scanned-At"),
 ) -> Any:
     event = session.get(Event, scan_in.event_id)
     if not event:
@@ -728,6 +732,7 @@ def scan_attendance_manual(
         current_user=current_user,
         scan_method=ScanMethod.manual,
         attendance_session_id=session_id,
+        scanned_at=scanned_at_header,
     )
     return ScanResponse(
         message=message,

@@ -242,9 +242,13 @@ function isDuplicateAttendanceConflict(detail: string | undefined): boolean {
 async function syncOneQueuedRecord(
   record: Awaited<ReturnType<typeof getPendingScans>>[number],
 ): Promise<RecordOutcome> {
-  const headers = record.attendance_session_id
-    ? { "X-Attendance-Session-ID": record.attendance_session_id }
-    : undefined
+  // The scan time keeps a delayed sync in the session it was made in.
+  const headers = {
+    "X-Scanned-At": record.client_timestamp,
+    ...(record.attendance_session_id
+      ? { "X-Attendance-Session-ID": record.attendance_session_id }
+      : {}),
+  }
   try {
     const response =
       record.scan_method === "manual"

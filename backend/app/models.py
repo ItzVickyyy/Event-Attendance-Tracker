@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any, Optional
 
-from pydantic import EmailStr
+from pydantic import EmailStr, model_validator
 from sqlalchemy import (
     JSON,
     Column,
@@ -935,8 +935,32 @@ class EventBase(SQLModel):
     )
 
 
+_CLOCK_PATTERN = r"^([01]\d|2[0-3]):[0-5]\d$"
+
+
 class EventCreate(EventBase):
-    pass
+    # "Morning and Afternoon": when set, the event gets a second session that
+    # opens by itself at this time. Not stored on the event.
+    afternoon_start_time: str | None = Field(
+        default=None, schema_extra={"pattern": _CLOCK_PATTERN}
+    )
+    afternoon_late_cutoff: str | None = Field(
+        default=None, schema_extra={"pattern": _CLOCK_PATTERN}
+    )
+
+    @model_validator(mode="after")
+    def check_afternoon_times(self) -> "EventCreate":
+        switch = self.afternoon_start_time
+        if not switch:
+            return self
+        # "HH:MM" text compares in time order.
+        if self.start_time and switch <= self.start_time[:5]:
+            raise ValueError("Afternoon must start after the event start time")
+        if self.end_time and switch >= self.end_time[:5]:
+            raise ValueError("Afternoon must start before the event end time")
+        if self.afternoon_late_cutoff and self.afternoon_late_cutoff < switch:
+            raise ValueError("Afternoon late time cannot be before its start")
+        return self
 
 
 class EventUpdate(SQLModel):

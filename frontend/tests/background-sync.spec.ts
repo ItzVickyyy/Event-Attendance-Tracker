@@ -45,7 +45,7 @@ interface MockScanHandle {
 const corsHeaders = {
   "access-control-allow-origin": "*",
   "access-control-allow-methods": "POST, OPTIONS",
-  "access-control-allow-headers": "authorization, content-type",
+  "access-control-allow-headers": "authorization, content-type, x-scanned-at",
 }
 
 function record(overrides: Partial<QueueRecordLike> = {}): QueueRecordLike {

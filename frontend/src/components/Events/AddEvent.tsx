@@ -20,6 +20,7 @@ import {
   controlClass,
   Field,
   MODES,
+  SESSION_PLANS,
   STATUSES,
 } from "@/components/Events/EventFormParts"
 import { Button } from "@/components/ui/button"
@@ -45,6 +46,9 @@ const schema = z
     end_time: z.string().optional().or(z.literal("")),
     attendance_mode: z.enum(["time_in_only", "time_in_time_out"]),
     status: z.enum(["draft", "open", "closed"]),
+    sessions: z.enum(["one", "day"]),
+    afternoon_start_time: z.string().optional().or(z.literal("")),
+    afternoon_late_cutoff: z.string().optional().or(z.literal("")),
   })
   // "HH:MM" text compares in time order.
   .refine(
@@ -52,6 +56,23 @@ const schema = z
       !data.start_time || !data.end_time || data.end_time > data.start_time,
     { path: ["end_time"], message: "End time must be after the start time" },
   )
+  // The same rules as the server.
+  .superRefine((data, context) => {
+    if (data.sessions !== "day") return
+    const switchAt = data.afternoon_start_time
+    const fail = (path: string, message: string) =>
+      context.addIssue({ code: "custom", path: [path], message })
+    if (!switchAt) {
+      fail("afternoon_start_time", "Set when the afternoon starts")
+      return
+    }
+    if (data.start_time && switchAt <= data.start_time)
+      fail("afternoon_start_time", "Must be after the event start time")
+    else if (data.end_time && switchAt >= data.end_time)
+      fail("afternoon_start_time", "Must be before the event end time")
+    if (data.afternoon_late_cutoff && data.afternoon_late_cutoff < switchAt)
+      fail("afternoon_late_cutoff", "Cannot be before the afternoon starts")
+  })
 
 type FormData = z.infer<typeof schema>
 
@@ -65,6 +86,9 @@ const emptyValues = (): FormData => ({
   end_time: "",
   attendance_mode: "time_in_only",
   status: "draft",
+  sessions: "one",
+  afternoon_start_time: "12:00",
+  afternoon_late_cutoff: "",
 })
 
 // `trigger` replaces the top-right button, e.g. in an empty list.
@@ -94,6 +118,12 @@ export function AddEvent({ trigger }: { trigger?: ReactNode }) {
           end_time: data.end_time || undefined,
           attendance_mode: data.attendance_mode,
           status: data.status,
+          ...(data.sessions === "day"
+            ? {
+                afternoon_start_time: data.afternoon_start_time,
+                afternoon_late_cutoff: data.afternoon_late_cutoff || undefined,
+              }
+            : {}),
         },
         throwOnError: true,
       }),
@@ -214,6 +244,53 @@ export function AddEvent({ trigger }: { trigger?: ReactNode }) {
                 }
                 columns="sm:grid-cols-2"
               />
+              <ChoiceCards
+                name="sessions"
+                legend="Sessions"
+                options={SESSION_PLANS}
+                value={form.watch("sessions")}
+                onChange={(value) =>
+                  form.setValue("sessions", value, { shouldDirty: true })
+                }
+                columns="sm:grid-cols-2"
+              />
+              {form.watch("sessions") === "day" ? (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field
+                    id="afternoon_start_time"
+                    label="Afternoon Starts"
+                    required
+                    error={errors.afternoon_start_time?.message}
+                  >
+                    <Input
+                      id="afternoon_start_time"
+                      type="time"
+                      className={controlClass}
+                      aria-invalid={Boolean(errors.afternoon_start_time)}
+                      {...form.register("afternoon_start_time")}
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Scanners switch from Morning to Afternoon at this time.
+                    </p>
+                  </Field>
+                  <Field
+                    id="afternoon_late_cutoff"
+                    label="Afternoon Late After"
+                    error={errors.afternoon_late_cutoff?.message}
+                  >
+                    <Input
+                      id="afternoon_late_cutoff"
+                      type="time"
+                      className={controlClass}
+                      aria-invalid={Boolean(errors.afternoon_late_cutoff)}
+                      {...form.register("afternoon_late_cutoff")}
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Leave empty to mark nobody late in the afternoon.
+                    </p>
+                  </Field>
+                </div>
+              ) : null}
               <ChoiceCards
                 name="status"
                 legend="Status"

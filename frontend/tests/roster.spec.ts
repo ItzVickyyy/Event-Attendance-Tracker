@@ -68,7 +68,7 @@ interface MockHttpHandle {
 const corsHeaders = {
   "access-control-allow-origin": "*",
   "access-control-allow-methods": "GET, POST, OPTIONS",
-  "access-control-allow-headers": "authorization, content-type",
+  "access-control-allow-headers": "authorization, content-type, x-scanned-at",
 }
 
 function _record(overrides: Partial<QueueRecordLike> = {}): QueueRecordLike {

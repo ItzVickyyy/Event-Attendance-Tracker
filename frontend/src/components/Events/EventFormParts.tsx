@@ -1,10 +1,12 @@
 import {
   CircleCheck,
   CircleDot,
+  Clock,
   FilePen,
   LogIn,
   type LucideIcon,
   Repeat,
+  SunMoon,
 } from "lucide-react"
 import type { ReactNode } from "react"
 
@@ -34,6 +36,26 @@ export const MODES: {
     label: "Time-In & Time-Out",
     description: "Attendees are scanned when they arrive and when they leave.",
     icon: Repeat,
+  },
+]
+
+export const SESSION_PLANS: {
+  value: "one" | "day"
+  label: string
+  description: string
+  icon: LucideIcon
+}[] = [
+  {
+    value: "one",
+    label: "One Session",
+    description: "Each attendee is recorded once for the event.",
+    icon: Clock,
+  },
+  {
+    value: "day",
+    label: "Morning and Afternoon",
+    description: "Each attendee is recorded in the morning and again later.",
+    icon: SunMoon,
   },
 ]
 
@@ -131,7 +153,7 @@ export function ChoiceCards<T extends string>({
             <label
               key={option.value}
               className={cn(
-                "flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border bg-background p-3 transition-colors hover:border-brand/40 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/40",
+                "relative flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border bg-background p-3 transition-colors hover:border-brand/40 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/40",
                 checked && "border-brand bg-brand/5 hover:border-brand",
               )}
             >

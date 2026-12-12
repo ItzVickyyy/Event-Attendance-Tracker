@@ -21,6 +21,7 @@ from app.models import (
     EventStatus,
     get_datetime_utc,
 )
+from app.services.attendance_processing import open_due_session
 
 router = APIRouter(prefix="/attendance-sessions", tags=["attendance-sessions"])
 
@@ -45,6 +46,8 @@ def read_attendance_sessions(
     skip: int = 0,
     limit: int = 100,
 ) -> Any:
+    if event_id and (event := session.get(Event, event_id)):
+        open_due_session(session=session, event=event)
     count_statement = select(func.count()).select_from(AttendanceSession)
     statement = select(AttendanceSession)
     if event_id:
@@ -77,7 +80,7 @@ def read_attendance_sessions(
 def read_active_attendance_session(
     session: SessionDep, _current_user: CurrentUser, event_id: uuid.UUID
 ) -> Any:
-    _validate_event(session, event_id)
+    open_due_session(session=session, event=_validate_event(session, event_id))
     record = session.exec(
         select(AttendanceSession).where(
             col(AttendanceSession.event_id) == event_id,
