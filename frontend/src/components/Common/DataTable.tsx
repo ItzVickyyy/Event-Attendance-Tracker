@@ -41,7 +41,8 @@ import { cn } from "@/lib/utils"
 // of the ticked rows (`SelectionControls.tsx`). Pass `manual` when the server
 // pages the list: `data` is then only the current page, the table shows it
 // whole, sorting orders that page only, and ticks are dropped when the page
-// changes (the other pages' rows are not known here).
+// changes (the other pages' rows are not known here). Pass `allRows` to list
+// every row with no pagination.
 type SortableColumn = {
   id?: string
   accessorKey?: unknown
@@ -99,6 +100,8 @@ interface DataTableProps<TData, TValue> {
   columns: ColumnDef<TData, TValue>[]
   data: TData[]
   manual?: ManualPaging
+  /** Show every row: no pages, "Rows per page" or row count. */
+  allRows?: boolean
   /** Card layout (phones) only: id of the column that leads each card. Leave out to use the first column. */
   cardTitle?: string
   emptyTitle?: string
@@ -131,6 +134,7 @@ export function DataTable<TData, TValue>({
   columns,
   data,
   manual,
+  allRows,
   cardTitle,
   emptyTitle,
   emptyDescription,
@@ -156,7 +160,9 @@ export function DataTable<TData, TValue>({
     meta,
     ...(getRowKey ? { getRowId: getRowKey } : {}),
     getCoreRowModel: getCoreRowModel(),
-    ...(manual ? {} : { getPaginationRowModel: getPaginationRowModel() }),
+    ...(manual || allRows
+      ? {}
+      : { getPaginationRowModel: getPaginationRowModel() }),
     initialState: { pagination: { pageIndex: 0, pageSize: 10 } },
   })
   const { pageIndex, pageSize } = table.getState().pagination
@@ -358,20 +364,22 @@ export function DataTable<TData, TValue>({
               action={emptyAction}
             />
           ) : null}
-          <TablePagination
-            start={shownPageIndex * shownPageSize + 1}
-            end={Math.min((shownPageIndex + 1) * shownPageSize, total)}
-            total={total}
-            pageIndex={shownPageIndex}
-            pageCount={pageCount}
-            onPageChange={manual ? manual.onPageChange : table.setPageIndex}
-            pageSize={shownPageSize}
-            onPageSizeChange={
-              manual
-                ? manual.onPageSizeChange
-                : (size) => table.setPageSize(size)
-            }
-          />
+          {allRows ? null : (
+            <TablePagination
+              start={shownPageIndex * shownPageSize + 1}
+              end={Math.min((shownPageIndex + 1) * shownPageSize, total)}
+              total={total}
+              pageIndex={shownPageIndex}
+              pageCount={pageCount}
+              onPageChange={manual ? manual.onPageChange : table.setPageIndex}
+              pageSize={shownPageSize}
+              onPageSizeChange={
+                manual
+                  ? manual.onPageSizeChange
+                  : (size) => table.setPageSize(size)
+              }
+            />
+          )}
         </>
       )}
     </div>

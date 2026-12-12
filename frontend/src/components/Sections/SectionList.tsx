@@ -673,6 +673,7 @@ function SectionList({
           <DataTable
             columns={sectionColumns}
             data={filteredSections}
+            allRows
             filters={
               <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-[2fr_repeat(3,minmax(0,1fr))]">
                 <FilterSearch

@@ -13,11 +13,14 @@ function Foot({ side }: { side: "left" | "right" }) {
         side === "left" ? "right-full -mr-px" : "left-full -ml-px -scale-x-100",
       )}
     >
-      <path d="M0 10H11V0H9.5C9.5 5.25 5.25 9.5 0 9.5Z" className="fill-card" />
+      <path
+        d="M0 10H11V0H9.5C9.5 5.25 5.25 9.5 0 9.5Z"
+        className="fill-primary"
+      />
       <path
         d="M0 9.5C5.25 9.5 9.5 5.25 9.5 0"
         fill="none"
-        className="stroke-border"
+        className="stroke-primary"
       />
     </svg>
   )
@@ -36,9 +39,10 @@ export function TabBand<T extends string>({
   onChange: (id: T) => void
 }) {
   return (
-    // -mb-px lays the active tab over the panel's top border.
+    // -mb-px lays the active tab over the panel's top border, which takes the
+    // same color so the two read as one piece.
     <div
-      className="relative z-10 -mb-px flex items-end gap-1 px-5 sm:px-7"
+      className="relative z-10 -mb-px flex items-end gap-1 px-5 sm:px-7 [&+*]:border-t-2 [&+*]:border-t-primary"
       role="tablist"
       aria-label={label}
     >
@@ -54,8 +58,8 @@ export function TabBand<T extends string>({
             className={cn(
               "relative min-h-11 flex-1 rounded-t-xl border border-b-0 px-2 text-sm sm:min-w-32 sm:flex-none sm:px-5 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
               active
-                ? "bg-card font-semibold text-foreground"
-                : "border-transparent font-medium text-muted-foreground hover:bg-card/60 hover:text-foreground",
+                ? "border-primary bg-primary font-semibold text-primary-foreground"
+                : "border-transparent bg-primary/10 font-medium text-brand hover:bg-primary/20",
             )}
           >
             {active ? <Foot side="left" /> : null}
