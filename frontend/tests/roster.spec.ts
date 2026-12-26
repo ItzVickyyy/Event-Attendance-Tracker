@@ -696,7 +696,7 @@ test.describe("Offline roster caching and scanning", () => {
     await page.keyboard.press("Enter")
 
     await expect(
-      page.getByText("No offline roster entry for this credential"),
+      page.getByText("Card not on this event's list", { exact: true }),
     ).toBeVisible()
 
     const queue = await readQueue(page)
@@ -705,11 +705,11 @@ test.describe("Offline roster caching and scanning", () => {
     await page.context().setOffline(false)
   })
 
-  test("does not queue scans when no roster is downloaded offline", async ({
+  test("keeps an unchecked scan when no roster is downloaded offline", async ({
     page,
     mockHttp,
   }) => {
-    await mockHttp(page)
+    await mockHttp(page, () => ({ abort: true }))
     await gotoApp(page)
     await setToken(page)
     await page.goto("/scanner?event_id=evt-1")
@@ -725,13 +725,35 @@ test.describe("Offline roster caching and scanning", () => {
     await page.keyboard.press("Enter")
 
     await expect(
-      page.getByText("No offline roster entry for this credential"),
+      page.getByTestId("scan-result").getByText("Saved, not checked"),
     ).toBeVisible()
 
     const queue = await readQueue(page)
-    expect(queue).toHaveLength(0)
+    expect(queue).toHaveLength(1)
 
     await page.context().setOffline(false)
+  })
+
+  test("does not queue an unknown card when the list can be checked", async ({
+    page,
+    mockHttp,
+  }) => {
+    await mockHttp(page)
+    await gotoApp(page)
+    await setToken(page)
+    await page.goto("/scanner?event_id=evt-1")
+
+    // No button press: the list saves itself when the scanner opens.
+    const card = await getSyncStatusCard(page)
+    await expect(card.getByText("1 attendees on offline roster")).toBeVisible()
+
+    await page.fill('input[placeholder="Card code"]', "UNKNOWN-CRED")
+    await page.keyboard.press("Enter")
+
+    await expect(
+      page.getByTestId("scan-result").getByText("NOT ACCEPTED"),
+    ).toBeVisible()
+    expect(await readQueue(page)).toHaveLength(0)
   })
 
   test("dedupes repeated offline scans", async ({ page, mockHttp }) => {

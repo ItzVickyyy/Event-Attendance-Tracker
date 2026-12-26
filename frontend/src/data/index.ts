@@ -63,19 +63,25 @@ interface RosterCredentialRecord {
   is_active: boolean
 }
 
-interface RosterEntryRecord {
+export interface RosterEntryRecord {
   event_id: string
   attendee_id: string
   registration_status: string
   person_name: string
   student_number?: string
   credentials: RosterCredentialRecord[]
+  /** Record in `RosterRecord.attendance_session_id`, when downloaded. */
+  attendance_status?: string | null
+  time_in?: string | null
+  time_out?: string | null
 }
 
 export interface RosterRecord {
   event_id: string
   /** Account that downloaded this roster. Missing on legacy rows. */
   account_id?: string
+  /** Session the attendance fields of the entries belong to. */
+  attendance_session_id?: string
   entries: RosterEntryRecord[]
   downloaded_at: string
   entry_count: number

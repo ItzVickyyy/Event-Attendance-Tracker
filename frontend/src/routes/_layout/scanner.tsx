@@ -30,6 +30,7 @@ import {
 import { attendanceLabel } from "@/components/Attendance/attendanceLabel"
 import { statusTone } from "@/components/Common/statusStyles"
 import { formatTime } from "@/components/Events/eventFormat"
+import { RecentScans } from "@/components/Scanner/RecentScans"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -42,13 +43,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import type { QueuedScanRecord, RosterRecord } from "@/data"
+import type { QueuedScanRecord, RosterEntryRecord, RosterRecord } from "@/data"
 import {
   enqueueScan,
   getAllQueuedScans,
   getOtherAccountPendingCount,
   getRoster,
-  getRosterEntryByCredential,
   getUnassignedPendingScans,
   putRoster,
   QUEUE_CHANGED_EVENT,
@@ -59,6 +59,12 @@ import {
   type AttendanceSession,
   getActiveAttendanceSession,
 } from "@/data/attendanceSessions"
+import {
+  findByCredential,
+  scanOutcome,
+  searchRoster,
+  TIME_OUT_GAP_MINUTES,
+} from "@/data/scanResult"
 import {
   duplicateScansMessage,
   setupSyncStatusListener,
@@ -75,10 +81,41 @@ function getSessionLabel(
   return sessionName?.trim() || "ATTENDANCE"
 }
 
+type ResultType = "in" | "late" | "out" | "duplicate" | "unverified" | "error"
+
+const RESULT_STYLE: Record<ResultType, { badge: string; card: string }> = {
+  in: { badge: "bg-green-600", card: "border-green-600 bg-green-500/15" },
+  late: { badge: "bg-amber-600", card: "border-amber-500 bg-amber-500/15" },
+  out: { badge: "bg-green-600", card: "border-green-600 bg-green-500/15" },
+  duplicate: { badge: "bg-blue-600", card: "border-blue-500 bg-blue-500/15" },
+  unverified: {
+    badge: "bg-yellow-600",
+    card: "border-yellow-500 bg-yellow-500/15",
+  },
+  error: {
+    badge: "bg-destructive",
+    card: "border-destructive bg-destructive/15",
+  },
+}
+
+const RESULT_LABEL: Record<ResultType, string> = {
+  in: "IN",
+  late: "IN · LATE",
+  out: "TIME-OUT",
+  duplicate: "ALREADY IN",
+  unverified: "NOT CHECKED",
+  error: "NOT ACCEPTED",
+}
+
+function formatClockTime(value: string): string {
+  const zoned = /(Z|[+-]\d\d:?\d\d)$/.test(value) ? value : `${value}Z`
+  return new Date(zoned).toLocaleTimeString([], {
+    hour: "numeric",
+    minute: "2-digit",
+  })
+}
+
 const LAST_EVENT_KEY = "eat.scanner.lastEventId"
-// Same as MIN_TIME_OUT_GAP in backend services/attendance_processing.py: a
-// repeat scan sooner than this after the Time-In is "Already recorded".
-const TIME_OUT_GAP_MINUTES = 5
 
 export const Route = createFileRoute("/_layout/scanner")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -115,20 +152,6 @@ export const Route = createFileRoute("/_layout/scanner")({
     ],
   }),
 })
-
-function scanState(record: QueuedScanRecord): {
-  label: string
-  tone: string
-} {
-  if (record.synced && record.sync_status === "DUPLICATE")
-    return { label: "Already recorded", tone: "text-amber-600" }
-  if (record.synced) return { label: "Saved", tone: "text-green-600" }
-  if (record.sync_status === "REJECTED")
-    return { label: "Not saved", tone: "text-destructive" }
-  return { label: "Waiting to sync", tone: "text-amber-600" }
-}
-
-const SCAN_METHOD_LABEL = { nfc: "NFC", qr: "QR", manual: "Manual" } as const
 
 function useSyncStatus(eventId?: string) {
   const [online, setOnline] = useState(() => navigator.onLine)
@@ -266,38 +289,28 @@ function useSyncStatus(eventId?: string) {
     if (!eventId) return
     setIsDownloadingRoster(true)
     try {
-      const result = await EventsService.readEventRoster({
-        path: { event_id: eventId },
-      })
-      const entries = (result.data?.data ?? []).map((entry) => ({
-        event_id: entry.event_id,
-        attendee_id: entry.attendee_id,
-        registration_status: entry.registration_status,
-        person_name: entry.person_name,
-        student_number: entry.student_number ?? undefined,
-        credentials: (entry.credentials ?? []).map((credential) => ({
-          credential_type: credential.credential_type,
-          credential_value: credential.credential_value,
-          is_active: credential.is_active,
-        })),
-      }))
-      await putRoster({
-        event_id: eventId,
-        entries,
-        downloaded_at: new Date().toISOString(),
-        entry_count: entries.length,
-        credential_count: entries.reduce(
-          (total, entry) => total + entry.credentials.length,
-          0,
-        ),
-      })
+      await fetchRoster(eventId, activeSession?.id)
       toast.success("Roster downloaded for offline scanning")
     } catch {
       toast.error("Failed to download roster")
     } finally {
       setIsDownloadingRoster(false)
     }
-  }, [eventId])
+  }, [eventId, activeSession?.id])
+
+  // The list saves itself when the scanner opens, when the session changes and
+  // every minute after, so other phones' scans show as "Already in".
+  const activeSessionId = activeSession?.id
+  useEffect(() => {
+    if (!eventId || !online) return
+    const refresh = () => {
+      if (document.visibilityState === "visible")
+        void fetchRoster(eventId, activeSessionId).catch(() => {})
+    }
+    refresh()
+    const interval = window.setInterval(refresh, 60000)
+    return () => window.clearInterval(interval)
+  }, [eventId, online, activeSessionId])
 
   return {
     online,
@@ -312,6 +325,54 @@ function useSyncStatus(eventId?: string) {
     downloadRoster,
     activeSession,
   }
+}
+
+// So a slow earlier download never replaces a newer one.
+let rosterRequests = 0
+let rosterSaved = 0
+
+async function fetchRoster(
+  eventId: string,
+  attendanceSessionId?: string,
+): Promise<RosterRecord> {
+  // Taken before the request: anything uploaded later is not in the answer.
+  const downloadedAt = new Date().toISOString()
+  const request = ++rosterRequests
+  const result = await EventsService.readEventRoster({
+    path: { event_id: eventId },
+    query: { attendance_session_id: attendanceSessionId },
+  })
+  const entries = (result.data?.data ?? []).map((entry) => ({
+    event_id: entry.event_id,
+    attendee_id: entry.attendee_id,
+    registration_status: entry.registration_status,
+    person_name: entry.person_name,
+    student_number: entry.student_number ?? undefined,
+    attendance_status: entry.attendance_status,
+    time_in: entry.time_in,
+    time_out: entry.time_out,
+    credentials: (entry.credentials ?? []).map((credential) => ({
+      credential_type: credential.credential_type,
+      credential_value: credential.credential_value,
+      is_active: credential.is_active,
+    })),
+  }))
+  const roster = {
+    event_id: eventId,
+    attendance_session_id: attendanceSessionId,
+    entries,
+    downloaded_at: downloadedAt,
+    entry_count: entries.length,
+    credential_count: entries.reduce(
+      (total, entry) => total + entry.credentials.length,
+      0,
+    ),
+  }
+  if (request > rosterSaved) {
+    rosterSaved = request
+    await putRoster(roster)
+  }
+  return roster
 }
 
 async function exportLegacyAttendanceScans(): Promise<void> {
@@ -346,7 +407,6 @@ async function exportLegacyAttendanceScans(): Promise<void> {
 function SyncStatusCard({
   online,
   pendingScans,
-  eventScans,
   unassignedPendingCount,
   otherAccountPendingCount,
   isSyncing,
@@ -361,7 +421,6 @@ function SyncStatusCard({
   className?: string
   online: boolean
   pendingScans: QueuedScanRecord[]
-  eventScans: QueuedScanRecord[]
   unassignedPendingCount: number
   otherAccountPendingCount: number
   isSyncing: boolean
@@ -511,49 +570,6 @@ function SyncStatusCard({
             </div>
           )}
 
-        {eventId && eventScans.length > 0 && (
-          <div className="space-y-2 border-t pt-3" data-testid="recent-scans">
-            <div className="flex items-center justify-between text-sm">
-              <span className="font-medium">Recent scans</span>
-              <span className="text-muted-foreground">
-                {eventScans.filter((scan) => scan.synced).length} saved ·{" "}
-                {eventScans.filter((scan) => !scan.synced).length} waiting
-              </span>
-            </div>
-            <ul className="space-y-1.5 text-sm">
-              {eventScans.slice(0, 5).map((scan) => {
-                const state = scanState(scan)
-                const name = roster?.entries.find(
-                  (entry) => entry.attendee_id === scan.attendee_id,
-                )?.person_name
-                return (
-                  <li
-                    key={scan.id}
-                    className="flex items-center justify-between gap-2"
-                  >
-                    <span className="min-w-0 truncate">
-                      {name ?? "Attendee"}
-                      <span className="ml-2 text-xs text-muted-foreground">
-                        {SCAN_METHOD_LABEL[scan.scan_method]} ·{" "}
-                        {new Date(scan.created_at).toLocaleTimeString([], {
-                          hour: "numeric",
-                          minute: "2-digit",
-                          second: "2-digit",
-                        })}
-                      </span>
-                    </span>
-                    <span
-                      className={`shrink-0 text-xs font-medium ${state.tone}`}
-                    >
-                      {state.label}
-                    </span>
-                  </li>
-                )
-              })}
-            </ul>
-          </div>
-        )}
-
         {eventId && (
           <div className="flex items-center justify-between gap-2 border-t pt-3">
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -644,7 +660,7 @@ function Scanner() {
   >(null)
   const [lastScanTime, setLastScanTime] = useState<number>(0)
   const [lastResult, setLastResult] = useState<{
-    type: "success" | "duplicate" | "error" | "info"
+    type: ResultType
     message: string
     name?: string
     studentNumber?: string
@@ -703,6 +719,72 @@ function Scanner() {
     setScanning(false)
   }, [])
 
+  const showResult = useCallback(
+    (
+      session: AttendanceSession,
+      type: ResultType,
+      message: string,
+      entry?: { person_name?: string | null; student_number?: string | null },
+    ) => {
+      setLastResult({
+        type,
+        message,
+        name: entry?.person_name ?? undefined,
+        studentNumber: entry?.student_number ?? undefined,
+        sessionType: session.session_type,
+        sessionName: session.name,
+        timestamp: new Date().toLocaleTimeString([], {
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+        }),
+      })
+    },
+    [],
+  )
+
+  // Shows the true result for someone on the saved list. Returns false when
+  // nothing needs to be queued.
+  const announce = useCallback(
+    async (
+      session: AttendanceSession,
+      roster: RosterRecord,
+      entry: RosterEntryRecord,
+    ): Promise<boolean> => {
+      const outcome = scanOutcome({
+        entry,
+        roster,
+        scans: await getAllQueuedScans(),
+        session,
+        timeOutEvent: pickedEvent?.attendance_mode === "time_in_time_out",
+      })
+      if (outcome.kind === "already") {
+        const time = outcome.time ? ` at ${formatClockTime(outcome.time)}` : ""
+        const message = outcome.waiting
+          ? "Already queued for this attendee"
+          : outcome.timedOut
+            ? "Already timed out"
+            : `Already in${time}`
+        showResult(session, "duplicate", message, entry)
+        toast.info(message)
+        return false
+      }
+      const message = {
+        in: "On time",
+        late: "Late",
+        out: "Time-Out",
+      }[outcome.kind]
+      showResult(
+        session,
+        outcome.kind,
+        navigator.onLine ? message : `${message} · waiting to upload`,
+        entry,
+      )
+      return true
+    },
+    [pickedEvent?.attendance_mode, showResult],
+  )
+
   const queueScan = useCallback(
     async (credentialValue: string, scanMethod: "nfc" | "qr") => {
       if (!eventId) {
@@ -719,107 +801,51 @@ function Scanner() {
         toast.error("Reconnect and verify your account before scanning")
         return
       }
-      const nowStr = new Date().toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-      })
-
-      if (!navigator.onLine) {
-        try {
-          const entry = await getRosterEntryByCredential(
-            eventId,
-            credentialValue,
-          )
-          if (!entry) {
-            setLastResult({
-              type: "error",
-              message: "Credential not recognized in offline roster",
-              sessionType: activeSession.session_type,
-              sessionName: activeSession.name,
-              timestamp: nowStr,
-            })
-            toast.error("No offline roster entry for this credential")
-            return
-          }
-          const queued = await getAllQueuedScans()
-          const isDuplicate = queued.some(
-            (record) =>
-              record.account_id === accountId &&
-              !record.synced &&
-              record.event_id === eventId &&
-              record.attendance_session_id === activeSession.id &&
-              record.credential_value.toUpperCase() ===
-                credentialValue.toUpperCase(),
-          )
-          if (isDuplicate) {
-            setLastResult({
-              type: "duplicate",
-              message: "Already queued for this attendee",
-              name: entry.person_name,
-              studentNumber: entry.student_number,
-              sessionType: activeSession.session_type,
-              sessionName: activeSession.name,
-              timestamp: nowStr,
-            })
-            toast.info("Already queued for this attendee")
-            return
-          }
-          await enqueueScan({
-            event_id: eventId,
-            attendance_session_id: activeSession.id,
-            credential_value: credentialValue,
-            scan_method: scanMethod,
-          })
-          setLastResult({
-            type: "success",
-            message: "Saved offline",
-            name: entry.person_name,
-            studentNumber: entry.student_number,
-            sessionType: activeSession.session_type,
-            sessionName: activeSession.name,
-            timestamp: nowStr,
-          })
-          toast.success(`Scan queued - ${entry.person_name}`)
-        } catch {
-          setLastResult({
-            type: "error",
-            message: "Failed to queue offline scan",
-            sessionType: activeSession.session_type,
-            sessionName: activeSession.name,
-            timestamp: nowStr,
-          })
-          toast.error("Failed to queue scan")
-        }
-        return
-      }
       try {
+        let roster = (await getRoster(eventId)) ?? null
+        let entry = findByCredential(roster, credentialValue, scanMethod)
+        // A card registered after the list was saved: fetch the list again.
+        let listChecked = !navigator.onLine && roster !== null
+        if (!entry && navigator.onLine) {
+          const fresh = await fetchRoster(eventId, activeSession.id).catch(
+            () => null,
+          )
+          if (fresh) {
+            roster = fresh
+            entry = findByCredential(fresh, credentialValue, scanMethod)
+            listChecked = true
+          }
+        }
+        if (!entry && listChecked) {
+          showResult(
+            activeSession,
+            "error",
+            "Card not on this event's list. Use Manual Search.",
+          )
+          toast.error("Card not on this event's list")
+          return
+        }
+        if (roster && entry) {
+          if (!(await announce(activeSession, roster, entry))) return
+        }
         await enqueueScan({
           event_id: eventId,
           attendance_session_id: activeSession.id,
           credential_value: credentialValue,
           scan_method: scanMethod,
         })
-        setLastResult({
-          type: "success",
-          message: "Scan queued for sync",
-          sessionType: activeSession.session_type,
-          sessionName: activeSession.name,
-          timestamp: nowStr,
-        })
-        toast.success("Scan queued locally")
+        if (entry) {
+          toast.success(`Scan queued - ${entry.person_name}`)
+        } else {
+          showResult(activeSession, "unverified", "Saved, not checked")
+          toast.warning("Saved, not checked")
+        }
       } catch {
-        setLastResult({
-          type: "error",
-          message: "Failed to queue scan",
-          sessionType: activeSession.session_type,
-          sessionName: activeSession.name,
-          timestamp: nowStr,
-        })
+        showResult(activeSession, "error", "Failed to queue scan")
         toast.error("Failed to queue scan")
       }
     },
-    [eventId],
+    [eventId, announce, showResult],
   )
 
   const handleNfcLookup = useCallback(
@@ -1062,7 +1088,8 @@ function Scanner() {
     },
     onError: (_error, variables) => {
       if (variables.requestId !== manualLookupRequestIdRef.current) return
-      toast.error("Search failed")
+      // The saved list already shows the results.
+      if (!syncStatus.roster) toast.error("Search failed")
     },
   })
 
@@ -1103,6 +1130,37 @@ function Scanner() {
   }
   const [showManualPicker, setShowManualPicker] = useState(false)
 
+  const closePicker = () => {
+    setShowManualPicker(false)
+    setManualResults([])
+    setManualSearch("")
+  }
+
+  // Someone picked from the saved list; works without signal.
+  const submitListed = async (entry: RosterEntryRecord) => {
+    try {
+      if (!eventId || !syncStatus.roster) return
+      const activeSession = await getActiveAttendanceSession(eventId)
+      if (!activeSession) {
+        toast.error("No active attendance session")
+        return
+      }
+      if (!(await announce(activeSession, syncStatus.roster, entry))) return
+      await enqueueScan({
+        event_id: eventId,
+        attendance_session_id: activeSession.id,
+        attendee_id: entry.attendee_id,
+        credential_value: "",
+        scan_method: "manual",
+      })
+      toast.success(`Attendance queued - ${entry.person_name}`)
+    } catch {
+      toast.error("Failed to submit manual scan")
+    } finally {
+      closePicker()
+    }
+  }
+
   const submitManualScan = async (student: StudentPublic) => {
     try {
       if (!eventId) {
@@ -1123,11 +1181,6 @@ function Scanner() {
         toast.error("No active attendance session")
         return
       }
-      const nowStr = new Date().toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-      })
       const accountId = await getOfflineAccountId()
       const queued = await getAllQueuedScans()
       const alreadyQueued = queued.some(
@@ -1139,15 +1192,12 @@ function Scanner() {
           record.attendee_id === attendeeId,
       )
       if (alreadyQueued) {
-        setLastResult({
-          type: "duplicate",
-          message: "Already queued for this attendee",
-          name: student.person_name ?? undefined,
-          studentNumber: student.student_number ?? undefined,
-          sessionType: activeSession.session_type,
-          sessionName: activeSession.name,
-          timestamp: nowStr,
-        })
+        showResult(
+          activeSession,
+          "duplicate",
+          "Already queued for this attendee",
+          student,
+        )
         toast.info("Already queued for this attendee")
         return
       }
@@ -1158,26 +1208,14 @@ function Scanner() {
         credential_value: "",
         scan_method: "manual",
       })
-      setLastResult({
-        type: "success",
-        message: navigator.onLine
-          ? "Manual attendance queued"
-          : "Saved offline",
-        name: student.person_name ?? undefined,
-        studentNumber: student.student_number ?? undefined,
-        sessionType: activeSession.session_type,
-        sessionName: activeSession.name,
-        timestamp: nowStr,
-      })
+      showResult(activeSession, "unverified", "Saved, not checked", student)
       toast.success(
         `Attendance queued - ${student.person_name ?? student.student_number}`,
       )
     } catch {
       toast.error("Failed to submit manual scan")
     } finally {
-      setShowManualPicker(false)
-      setManualResults([])
-      setManualSearch("")
+      closePicker()
     }
   }
 
@@ -1195,6 +1233,18 @@ function Scanner() {
     }, 300)
     return () => window.clearTimeout(timeout)
   }, [manualSearch, manualLookupMutation.mutate])
+
+  // With a saved list, search it: instant, offline, and accents do not matter.
+  const listMatches = syncStatus.roster
+    ? searchRoster(syncStatus.roster, manualSearch)
+    : null
+  // The server search only adds the section to these rows when online.
+  const sectionOf = new Map(
+    (manualLookupMutation.data?.students.data?.data ?? []).map((student) => [
+      student.student_number,
+      student.section_label,
+    ]),
+  )
 
   return (
     <div className="mx-auto grid w-full max-w-5xl grid-cols-1 gap-6 lg:grid-cols-2">
@@ -1294,49 +1344,29 @@ function Scanner() {
 
       {lastResult ? (
         <Card
-          className={`border-2 transition-all max-lg:order-3 ${
-            lastResult.type === "success"
-              ? "border-green-500 bg-green-50/50 dark:bg-green-950/20"
-              : lastResult.type === "duplicate"
-                ? "border-amber-500 bg-amber-50/50 dark:bg-amber-950/20"
-                : "border-destructive bg-destructive/10"
-          }`}
+          className={`border-2 transition-all max-lg:order-3 ${RESULT_STYLE[lastResult.type].card}`}
+          data-testid="scan-result"
         >
           <CardContent className="pt-6 flex items-start justify-between gap-4">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
                 <Badge
-                  variant={
-                    lastResult.type === "success"
-                      ? "default"
-                      : lastResult.type === "duplicate"
-                        ? "outline"
-                        : "destructive"
-                  }
+                  className={`border-transparent text-white ${RESULT_STYLE[lastResult.type].badge}`}
                 >
-                  {lastResult.type === "success"
-                    ? lastResult.sessionType
-                      ? `${getSessionLabel(lastResult.sessionType, lastResult.sessionName)} QUEUED`
-                      : "Queued"
-                    : lastResult.type === "duplicate"
-                      ? "Duplicate"
-                      : "Notice"}
+                  {RESULT_LABEL[lastResult.type]}
                 </Badge>
                 <span className="text-xs text-muted-foreground">
                   {lastResult.timestamp}
                 </span>
               </div>
-              <div className="text-lg font-semibold tracking-tight">
+              <div className="text-2xl font-bold tracking-tight">
                 {lastResult.name ?? lastResult.message}
               </div>
               {lastResult.name && (
                 <div className="text-sm text-muted-foreground">
-                  {lastResult.studentNumber && (
-                    <span className="font-mono mr-2">
-                      {lastResult.studentNumber}
-                    </span>
-                  )}
-                  <span>• {lastResult.message}</span>
+                  {[lastResult.studentNumber, lastResult.message]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </div>
               )}
             </div>
@@ -1479,17 +1509,54 @@ function Scanner() {
             }}
             className="w-full"
           />
-          {manualLookupMutation.isPending && (
+          {listMatches && manualSearch.trim() && (
+            <div className="mt-3 max-h-60 space-y-2 overflow-y-auto">
+              {listMatches.length === 0 && (
+                <p className="text-sm text-muted-foreground">
+                  No matching students on this event's list.
+                </p>
+              )}
+              {listMatches.slice(0, 10).map((entry) => (
+                <button
+                  key={entry.attendee_id}
+                  type="button"
+                  onClick={() => submitListed(entry)}
+                  className="w-full text-left px-3 py-2 rounded-md border hover:bg-accent transition-colors"
+                >
+                  <div className="font-medium">{entry.person_name}</div>
+                  <div className="text-sm text-muted-foreground">
+                    {[
+                      entry.student_number,
+                      sectionOf.get(entry.student_number ?? ""),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </div>
+                  {entry.attendance_status &&
+                    syncStatus.roster?.attendance_session_id ===
+                      syncStatus.activeSession?.id && (
+                      <Badge
+                        variant="outline"
+                        className={`mt-1 ${statusTone(entry.attendance_status)}`}
+                      >
+                        {attendanceLabel(entry.attendance_status)}
+                      </Badge>
+                    )}
+                </button>
+              ))}
+            </div>
+          )}
+          {!listMatches && manualLookupMutation.isPending && (
             <p className="text-sm text-muted-foreground" role="status">
               Searching students…
             </p>
           )}
-          {showManualPicker && manualResults.length === 0 && (
+          {!listMatches && showManualPicker && manualResults.length === 0 && (
             <p className="mt-3 text-sm text-muted-foreground">
               No matching students found.
             </p>
           )}
-          {showManualPicker && manualResults.length > 0 && (
+          {!listMatches && showManualPicker && manualResults.length > 0 && (
             <div className="mt-3 max-h-60 space-y-2 overflow-y-auto">
               {manualResults.map((s) => (
                 <button
@@ -1528,11 +1595,16 @@ function Scanner() {
         </CardContent>
       </Card>
 
-      <SyncStatusCard
+      <RecentScans
         className="max-lg:order-7"
+        scans={syncStatus.eventScans}
+        roster={syncStatus.roster}
+      />
+
+      <SyncStatusCard
+        className="max-lg:order-8"
         online={syncStatus.online}
         pendingScans={syncStatus.pendingScans}
-        eventScans={syncStatus.eventScans}
         unassignedPendingCount={syncStatus.unassignedPendingCount}
         otherAccountPendingCount={syncStatus.otherAccountPendingCount}
         isSyncing={syncStatus.isSyncing}
