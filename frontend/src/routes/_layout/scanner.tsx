@@ -1,9 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router"
-import type { Html5Qrcode } from "html5-qrcode"
 import {
-  Camera,
-  CameraOff,
   CheckCircle,
   CloudUpload,
   Download,
@@ -12,11 +9,9 @@ import {
   Search,
   TriangleAlert,
   Users,
-  Wifi,
   WifiOff,
-  XCircle,
 } from "lucide-react"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 import {
   type AttendancePublic,
@@ -31,11 +26,11 @@ import { attendanceLabel } from "@/components/Attendance/attendanceLabel"
 import { statusTone } from "@/components/Common/statusStyles"
 import { formatTime } from "@/components/Events/eventFormat"
 import { RecentScans } from "@/components/Scanner/RecentScans"
+import { ScannerCard } from "@/components/Scanner/ScannerCard"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
-import { LoadingButton } from "@/components/ui/loading-button"
 import {
   Select,
   SelectContent,
@@ -70,7 +65,7 @@ import {
   setupSyncStatusListener,
   syncNow,
 } from "@/data/sync"
-import { extractNfcCredential } from "@/lib/nfcCredential"
+import { playScanSound, type ScanSound } from "@/lib/scanSound"
 
 function getSessionLabel(
   sessionType?: AttendanceSession["session_type"],
@@ -105,6 +100,15 @@ const RESULT_LABEL: Record<ResultType, string> = {
   duplicate: "ALREADY IN",
   unverified: "NOT CHECKED",
   error: "NOT ACCEPTED",
+}
+
+const RESULT_SOUND: Record<ResultType, ScanSound> = {
+  in: "ok",
+  late: "ok",
+  out: "ok",
+  duplicate: "already",
+  unverified: "unchecked",
+  error: "rejected",
 }
 
 function formatClockTime(value: string): string {
@@ -640,25 +644,7 @@ function Scanner() {
     }
   }, [eventId, eventsLoaded, eventsResponse, navigate])
 
-  const [scanning, setScanning] = useState(false)
-  const [nfcUid, setNfcUid] = useState("")
-  const [nfcSupported, setNfcSupported] = useState(false)
-  // Start unknown and read the browser's current NFC permission state below.
-  // Do not trust a stale localStorage flag from an earlier browser session.
-  const [permissionGranted, setPermissionGranted] = useState(false)
-  const [permissionDenied, setPermissionDenied] = useState(false)
   const [manualSearch, setManualSearch] = useState("")
-  const ndefRef = useRef<any>(null)
-  const nfcHandlerRef = useRef<((event: any) => void) | null>(null)
-  const nfcTimeoutRef = useRef<number | null>(null)
-  const html5QrcodeRef = useRef<Html5Qrcode | null>(null)
-  const [qrScanning, setQrScanning] = useState(false)
-  const [qrSupported, setQrSupported] = useState(false)
-  const [qrPermissionGranted, setQrPermissionGranted] = useState(false)
-  const [lastScannedCredential, setLastScannedCredential] = useState<
-    string | null
-  >(null)
-  const [lastScanTime, setLastScanTime] = useState<number>(0)
   const [lastResult, setLastResult] = useState<{
     type: ResultType
     message: string
@@ -670,54 +656,10 @@ function Scanner() {
   } | null>(null)
 
   useEffect(() => {
-    let permissionStatus: PermissionStatus | null = null
-    let cancelled = false
-    const updatePermission = () => {
-      if (!permissionStatus || cancelled) return
-      const granted = permissionStatus.state === "granted"
-      setPermissionGranted(granted)
-      setPermissionDenied(permissionStatus.state === "denied")
-    }
-
-    if ("permissions" in navigator) {
-      void navigator.permissions
-        .query({ name: "nfc" as unknown as PermissionName })
-        .then((status) => {
-          if (cancelled) return
-          permissionStatus = status
-          updatePermission()
-          status.addEventListener("change", updatePermission)
-        })
-        .catch(() => {
-          // Some browsers expose Permissions API but not the NFC descriptor.
-          // The scan button can still request permission when clicked.
-        })
-    }
-
-    return () => {
-      cancelled = true
-      permissionStatus?.removeEventListener("change", updatePermission)
-    }
-  }, [])
-
-  useEffect(() => {
     if (!lastResult) return
     const timer = window.setTimeout(() => setLastResult(null), 3500)
     return () => window.clearTimeout(timer)
   }, [lastResult])
-
-  const stopNfcScanning = useCallback(() => {
-    if (nfcTimeoutRef.current !== null) {
-      window.clearTimeout(nfcTimeoutRef.current)
-      nfcTimeoutRef.current = null
-    }
-    if (ndefRef.current && nfcHandlerRef.current) {
-      ndefRef.current.removeEventListener("reading", nfcHandlerRef.current)
-    }
-    nfcHandlerRef.current = null
-    ndefRef.current = null
-    setScanning(false)
-  }, [])
 
   const showResult = useCallback(
     (
@@ -726,6 +668,7 @@ function Scanner() {
       message: string,
       entry?: { person_name?: string | null; student_number?: string | null },
     ) => {
+      playScanSound(RESULT_SOUND[type])
       setLastResult({
         type,
         message,
@@ -848,196 +791,20 @@ function Scanner() {
     [eventId, announce, showResult],
   )
 
-  const handleNfcLookup = useCallback(
-    async (uid: string) => {
-      await queueScan(uid, "nfc")
-    },
-    [queueScan],
-  )
-
-  const handleQrLookup = useCallback(
-    async (credentialValue: string) => {
-      await queueScan(credentialValue, "qr")
-    },
-    [queueScan],
-  )
-
-  const checkNfcSupport = useCallback(() => {
-    const supported = "NDEFReader" in window
-    setNfcSupported(supported)
-    return supported
-  }, [])
-
-  const scanNfc = useCallback(async () => {
-    if (!checkNfcSupport()) return
-    if (!syncStatus.activeSession) {
-      toast.error("Activate an attendance session before scanning")
-      return
-    }
-
-    try {
-      setScanning(true)
-      const ndef = new (window as any).NDEFReader()
-      await ndef.scan()
-      setPermissionGranted(true)
-      setPermissionDenied(false)
-
-      const handleReading = (event: any) => {
-        if (nfcTimeoutRef.current !== null) {
-          window.clearTimeout(nfcTimeoutRef.current)
-          nfcTimeoutRef.current = null
-        }
-
-        const credential = extractNfcCredential(event)
-        if (!credential) {
-          toast.error(
-            "No credential found. Ensure the tag contains an NDEF text record or exposes a serial number.",
-          )
-          ndef.removeEventListener("reading", handleReading)
-          nfcHandlerRef.current = null
-          ndefRef.current = null
-          setScanning(false)
-          return
-        }
-        setNfcUid(credential)
-        ndef.removeEventListener("reading", handleReading)
-        nfcHandlerRef.current = null
-        ndefRef.current = null
-        setScanning(false)
-        handleNfcLookup(credential)
-      }
-
-      ndef.addEventListener("reading", handleReading)
-      ndefRef.current = ndef
-      nfcHandlerRef.current = handleReading
-
-      nfcTimeoutRef.current = window.setTimeout(() => {
-        ndef.removeEventListener("reading", handleReading)
-        nfcHandlerRef.current = null
-        ndefRef.current = null
-        nfcTimeoutRef.current = null
-        setScanning(false)
-        toast.error("Scan timeout. Please try again.")
-      }, 30000)
-    } catch (error) {
-      if (nfcTimeoutRef.current !== null) {
-        window.clearTimeout(nfcTimeoutRef.current)
-        nfcTimeoutRef.current = null
-      }
-      setScanning(false)
-      ndefRef.current = null
-      if (error instanceof Error) {
-        if (error.name === "NotAllowedError") {
-          toast.error(
-            "NFC permission denied. Please allow NFC access in browser settings.",
-          )
-          setPermissionGranted(false)
-          setPermissionDenied(true)
-        } else {
-          toast.error(`NFC error: ${error.message}`)
-        }
-      }
-    }
-  }, [checkNfcSupport, handleNfcLookup, syncStatus.activeSession])
-
-  useEffect(() => {
-    return () => {
-      if (nfcTimeoutRef.current !== null)
-        window.clearTimeout(nfcTimeoutRef.current)
-      if (ndefRef.current && nfcHandlerRef.current) {
-        ndefRef.current.removeEventListener("reading", nfcHandlerRef.current)
-      }
-      if (html5QrcodeRef.current) {
-        html5QrcodeRef.current.stop().catch(() => {})
-        html5QrcodeRef.current = null
-      }
-    }
-  }, [])
-
-  const checkQrSupport = useCallback(() => {
-    const supported = Boolean(navigator.mediaDevices?.getUserMedia)
-    setQrSupported(supported)
-    return supported
-  }, [])
-
-  useEffect(() => {
-    checkNfcSupport()
-    checkQrSupport()
-  }, [checkNfcSupport, checkQrSupport])
-
-  const scanQr = useCallback(async () => {
-    if (!checkQrSupport()) return
-    if (!syncStatus.activeSession) {
-      toast.error("Activate an attendance session before scanning")
-      return
-    }
-
-    try {
-      setQrScanning(true)
-      const { Html5Qrcode } = await import("html5-qrcode")
-      const html5Qrcode = new Html5Qrcode("qr-reader")
-      html5QrcodeRef.current = html5Qrcode
-
-      await html5Qrcode.start(
-        { facingMode: "environment" },
-        {
-          fps: 10,
-          qrbox: { width: 250, height: 250 },
-        },
-        async (decodedText, _decodedResult) => {
-          // Prevent duplicate scans within 2 seconds
-          const now = Date.now()
-          if (
-            decodedText === lastScannedCredential &&
-            now - lastScanTime < 2000
-          ) {
-            return
+  const manualInputRef = useRef<HTMLInputElement>(null)
+  // The same result, laid over the camera so the officer's eyes stay there.
+  const overlay = useMemo(
+    () =>
+      lastResult
+        ? {
+            className: RESULT_STYLE[lastResult.type].badge,
+            label: RESULT_LABEL[lastResult.type],
+            title: lastResult.name ?? lastResult.message,
+            detail: lastResult.name ? lastResult.message : undefined,
           }
-          setLastScannedCredential(decodedText)
-          setLastScanTime(now)
-
-          html5Qrcode.stop().catch(() => {})
-          html5QrcodeRef.current = null
-          setQrScanning(false)
-          setQrPermissionGranted(true)
-          handleQrLookup(decodedText)
-        },
-        (_errorMessage) => {
-          // Ignore scan errors (no QR code in frame)
-        },
-      )
-      setQrPermissionGranted(true)
-    } catch (error) {
-      setQrScanning(false)
-      if (error instanceof Error) {
-        if (
-          error.name === "NotAllowedError" ||
-          error.message.includes("permission")
-        ) {
-          toast.error(
-            "Camera permission denied. Please allow camera access in browser settings.",
-          )
-          setQrPermissionGranted(false)
-        } else {
-          toast.error(`QR scan error: ${error.message}`)
-        }
-      }
-    }
-  }, [
-    checkQrSupport,
-    lastScannedCredential,
-    lastScanTime,
-    handleQrLookup,
-    syncStatus.activeSession,
-  ])
-
-  const stopQrScanning = useCallback(() => {
-    if (html5QrcodeRef.current) {
-      html5QrcodeRef.current.stop().catch(() => {})
-      html5QrcodeRef.current = null
-      setQrScanning(false)
-    }
-  }, [])
+        : null,
+    [lastResult],
+  )
 
   const manualLookupRequestIdRef = useRef(0)
   const manualLookupMutation = useMutation({
@@ -1344,7 +1111,7 @@ function Scanner() {
 
       {lastResult ? (
         <Card
-          className={`border-2 transition-all max-lg:order-3 ${RESULT_STYLE[lastResult.type].card}`}
+          className={`border-2 transition-all max-lg:order-4 ${RESULT_STYLE[lastResult.type].card}`}
           data-testid="scan-result"
         >
           <CardContent className="pt-6 flex items-start justify-between gap-4">
@@ -1381,7 +1148,7 @@ function Scanner() {
           </CardContent>
         </Card>
       ) : (
-        <div className="flex items-center justify-center gap-2 py-3 px-4 rounded-lg border border-dashed text-sm text-muted-foreground bg-muted/30 max-lg:order-3">
+        <div className="flex items-center justify-center gap-2 py-3 px-4 rounded-lg border border-dashed text-sm text-muted-foreground bg-muted/30 max-lg:order-4">
           <CheckCircle className="h-4 w-4 text-green-500" />
           <span>
             {!eventId
@@ -1393,103 +1160,19 @@ function Scanner() {
         </div>
       )}
 
-      <Card className={nfcSupported ? "max-lg:order-5" : "max-lg:order-6"}>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            {permissionGranted ? (
-              <Wifi className="h-5 w-5 text-green-500" />
-            ) : (
-              <Wifi className="h-5 w-5 text-muted-foreground" />
-            )}
-            NFC Scanner
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {!nfcSupported && (
-            <p className="text-sm text-muted-foreground">
-              Web NFC is not supported in this browser. Use QR scanning or
-              manual search instead.
-            </p>
-          )}
-          <div className="flex items-center gap-2">
-            <Input
-              placeholder="Card code"
-              value={nfcUid}
-              onChange={(e) => setNfcUid(e.target.value.toUpperCase())}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && nfcUid.trim()) {
-                  e.preventDefault()
-                  void handleNfcLookup(nfcUid.trim().toUpperCase())
-                }
-              }}
-              disabled={scanning || !eventId}
-              className="flex-1 font-mono"
-            />
-            <LoadingButton
-              loading={scanning}
-              onClick={scanNfc}
-              disabled={scanning || !nfcSupported || !eventId}
-              title={eventId ? undefined : "Pick an event first"}
-            >
-              {permissionDenied ? "Request Permission" : "Scan NFC Tag"}
-            </LoadingButton>
-            {scanning && (
-              <Button variant="outline" onClick={stopNfcScanning}>
-                <XCircle className="mr-1 h-4 w-4" />
-                Cancel
-              </Button>
-            )}
-          </div>
-        </CardContent>
-      </Card>
+      <ScannerCard
+        className="max-lg:order-3"
+        eventId={eventId}
+        hasSession={Boolean(syncStatus.activeSession)}
+        overlay={overlay}
+        onCode={queueScan}
+        onCameraUnavailable={() => {
+          manualInputRef.current?.focus()
+          manualInputRef.current?.scrollIntoView({ block: "center" })
+        }}
+      />
 
-      <Card className={nfcSupported ? "max-lg:order-6" : "max-lg:order-5"}>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Camera className="h-5 w-5" />
-            QR Scanner
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {!qrSupported ? (
-            <div className="flex items-center gap-3 text-muted-foreground">
-              <CameraOff className="h-6 w-6" />
-              <p className="text-sm">
-                QR scanning is not supported in this browser or device.
-              </p>
-            </div>
-          ) : (
-            <>
-              <div id="qr-reader" className="overflow-hidden rounded-lg" />
-              <div className="flex gap-2">
-                <LoadingButton
-                  loading={qrScanning}
-                  onClick={scanQr}
-                  disabled={qrScanning || !eventId}
-                  title={eventId ? undefined : "Pick an event first"}
-                  className="flex-1"
-                >
-                  Start QR Scanner
-                </LoadingButton>
-                <Button
-                  variant="outline"
-                  onClick={stopQrScanning}
-                  disabled={!qrScanning}
-                >
-                  Stop
-                </Button>
-              </div>
-              {!qrPermissionGranted && (
-                <p className="text-sm text-muted-foreground">
-                  Camera permission is requested when scanning starts.
-                </p>
-              )}
-            </>
-          )}
-        </CardContent>
-      </Card>
-
-      <Card className="max-lg:order-4">
+      <Card className="max-lg:order-6">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Search className="h-5 w-5" />
@@ -1498,6 +1181,7 @@ function Scanner() {
         </CardHeader>
         <CardContent>
           <Input
+            ref={manualInputRef}
             placeholder="Search by student number or name..."
             value={manualSearch}
             aria-label="Search students for manual attendance"
@@ -1596,13 +1280,13 @@ function Scanner() {
       </Card>
 
       <RecentScans
-        className="max-lg:order-7"
+        className="max-lg:order-5"
         scans={syncStatus.eventScans}
         roster={syncStatus.roster}
       />
 
       <SyncStatusCard
-        className="max-lg:order-8"
+        className="max-lg:order-7"
         online={syncStatus.online}
         pendingScans={syncStatus.pendingScans}
         unassignedPendingCount={syncStatus.unassignedPendingCount}

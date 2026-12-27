@@ -804,7 +804,7 @@ test.describe("Manual attendance scan", () => {
     ).toHaveCount(0)
   })
 
-  test("NFC and QR buttons explain missing session instead of being disabled", async ({
+  test("Start scanning explains a missing session instead of being disabled", async ({
     page,
     mockHttp,
   }) => {
@@ -832,24 +832,14 @@ test.describe("Manual attendance scan", () => {
     })
     await page.goto("/scanner?event_id=evt-1")
 
-    const nfcButton = page.getByRole("button", {
-      name: /Scan NFC Tag|Request Permission/,
-    })
-    const qrButton = page.getByRole("button", { name: "Start QR Scanner" })
-
-    await expect(nfcButton).toBeEnabled()
-    await expect(qrButton).toBeEnabled()
-
-    const missingSessionToast = page.getByText(
-      "Activate an attendance session before scanning",
-    )
-    await nfcButton.click()
-    await expect(missingSessionToast).toBeVisible()
-    await expect(missingSessionToast).toBeHidden({ timeout: 5000 })
-
-    await qrButton.click()
-    await expect(missingSessionToast).toBeVisible()
+    const start = page.getByRole("button", { name: "Start scanning" })
+    await expect(start).toBeEnabled()
+    await start.click()
+    await expect(
+      page.getByText("Activate an attendance session before scanning"),
+    ).toBeVisible()
   })
+
   test("does not expose temporary NFC diagnostic details", async ({
     page,
     mockHttp,
